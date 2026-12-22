@@ -4,7 +4,10 @@
    ============================================================ */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
-  getAuth, signInAnonymously, onAuthStateChanged
+  getAuth, signInAnonymously, onAuthStateChanged, signOut,
+  signInWithEmailAndPassword, sendPasswordResetEmail, updateProfile,
+  GoogleAuthProvider, EmailAuthProvider,
+  linkWithCredential, linkWithPopup, signInWithPopup, signInWithCredential
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
@@ -29,6 +32,14 @@ const db = getFirestore(app);
 
 /* ---------- 상태 ---------- */
 let uid = null;
+let currentUser = null;
+let subscribedUid = null;
+let unsubUser = null;
+let unsubOrders = null;
+let globalSubsStarted = false;
+let authMode = 'login';
+let authBusy = false;
+let afterAuthTarget = null;
 let state = {
   slates: 3,
   settings: { ...DEFAULT_SETTINGS },
@@ -74,6 +85,268 @@ function showModal({ title, msg, imgSrc, buttons }) {
 function closeModal() { $('modalBack').classList.remove('open'); }
 $('modalBack').addEventListener('click', (e) => { if (e.target === $('modalBack')) closeModal(); });
 
+/* ---------- 회원 인증 (이메일/비밀번호 · Google · 게스트 uid 승격) ---------- */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function isGuest() { return !currentUser || currentUser.isAnonymous; }
+
+function memberLabel(user) {
+  if (!user || user.isAnonymous) return '';
+  const pd = (user.providerData && user.providerData[0]) || {};
+  const dn = String(user.displayName || pd.displayName || '').trim();
+  if (dn) return dn;
+  const em = String(user.email || pd.email || '').trim();
+  if (em) return em.split('@')[0];
+  return '회원';
+}
+function shortName(s, max = 10) {
+  const t = String(s || '');
+  return t.length > max ? t.slice(0, max) + '…' : t;
+}
+
+function renderAuthArea() {
+  const area = $('authArea');
+  if (!area) return;
+  if (!isGuest()) {
+    const name = memberLabel(currentUser);
+    area.innerHTML = `<span class="user-chip"><span class="user-name">${esc(shortName(name))}</span><button class="logout-btn" id="logoutBtn" type="button">로그아웃</button></span>`;
+    const lb = $('logoutBtn');
+    if (lb) lb.onclick = handleLogout;
+  } else {
+    area.innerHTML = `<button class="auth-pill" id="authBtn" type="button">로그인</button>`;
+    const ab = $('authBtn');
+    if (ab) ab.onclick = () => openAuthModal('login');
+  }
+}
+
+async function handleLogout() {
+  if (authBusy) return;
+  authBusy = true;
+  try {
+    await signOut(auth);
+    switchView('home');
+    toast('로그아웃했어요. 게스트로 계속 둘러볼 수 있어요.');
+  } catch (e) {
+    console.warn('[miyeonsi] signOut', e);
+    toast('로그아웃에 실패했어요. 잠시 후 다시 시도해 주세요.');
+  } finally { authBusy = false; }
+}
+
+const AUTH_COPY = {
+  login: { title: '로그인', sub: '로그인하면 기기 변경 후에도 슬레이트와 해금한 콘텐츠가 그대로 유지돼요.', submit: '로그인', google: 'Google로 계속하기' },
+  signup: { title: '회원가입', sub: '가입하면 지금 게스트 상태에서 모은 슬레이트와 해금 기록이 그대로 이어져요.', submit: '회원가입', google: 'Google로 회원가입' },
+  reset: { title: '비밀번호 찾기', sub: '가입한 이메일로 비밀번호 재설정 링크를 보내 드려요.', submit: '재설정 이메일 보내기', google: '' }
+};
+
+function setAuthMsg(msg, kind) {
+  const el = $('authMsg');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.className = 'auth-msg' + (kind ? ' ' + kind : '');
+}
+function setAuthBusy(busy) {
+  authBusy = !!busy;
+  const sub = $('authSubmitBtn'), g = $('authGoogleBtn');
+  if (sub) sub.disabled = authBusy;
+  if (g) g.disabled = authBusy;
+}
+
+function openAuthModal(mode = 'login', then = null) {
+  authMode = AUTH_COPY[mode] ? mode : 'login';
+  afterAuthTarget = then || null;
+  $('authEmail').value = '';
+  $('authPw').value = '';
+  $('authPw2').value = '';
+  $('authNick').value = '';
+  renderAuthModal();
+  $('authBack').classList.add('open');
+  setTimeout(() => { try { $('authEmail').focus(); } catch {} }, 60);
+}
+function closeAuthModal() {
+  $('authBack').classList.remove('open');
+  setAuthMsg('');
+}
+
+function renderAuthModal() {
+  const copy = AUTH_COPY[authMode];
+  const isReset = authMode === 'reset';
+  const isSignup = authMode === 'signup';
+  $('authTitle').textContent = copy.title;
+  $('authSub').textContent = copy.sub;
+  document.querySelectorAll('.auth-tab').forEach(t => {
+    const on = t.dataset.authTab === authMode;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $('authNickRow').style.display = isSignup ? 'block' : 'none';
+  $('authPwWrap').style.display = isReset ? 'none' : 'block';
+  $('authPw2Wrap').style.display = isSignup ? 'block' : 'none';
+  $('authPw').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+  $('authPw').placeholder = isSignup ? '6자 이상 입력' : '비밀번호';
+  $('authOr').style.display = isReset ? 'none' : 'flex';
+  $('authGoogleBtn').style.display = isReset ? 'none' : 'inline-flex';
+  $('authGoogleLabel').textContent = copy.google;
+  $('authSubmitBtn').textContent = copy.submit;
+  setAuthMsg('');
+}
+
+function mapAuthError(code) {
+  switch (code) {
+    case 'auth/invalid-email':
+    case 'auth/missing-email': return '이메일 형식이 올바르지 않아요. (예: name@example.com)';
+    case 'auth/weak-password': return '비밀번호는 6자 이상으로 만들어 주세요.';
+    case 'auth/email-already-in-use': return '이미 가입된 이메일이에요. 로그인하거나 비밀번호 찾기를 이용해 주세요.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found': return '이메일 또는 비밀번호가 일치하지 않아요.';
+    case 'auth/too-many-requests': return '시도가 너무 많아요. 잠시 후 다시 시도해 주세요.';
+    case 'auth/network-request-failed': return '인터넷 연결을 확인하고 다시 시도해 주세요.';
+    case 'auth/operation-not-allowed': return '지금은 이 로그인 방법을 사용할 수 없어요.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request': return '로그인 창이 닫혔어요. 다시 시도해 주세요.';
+    case 'auth/popup-blocked': return '브라우저가 팝업을 차단했어요. 팝업 차단을 해제하거나 이메일로 가입해 주세요.';
+    case 'auth/unauthorized-domain': return '지금 주소에서는 이 로그인 방법을 사용할 수 없어요.';
+    case 'auth/user-disabled': return '이용이 제한된 계정이에요.';
+    default: return '문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
+  }
+}
+
+async function finishAuth(kind) {
+  const target = afterAuthTarget;
+  currentUser = auth.currentUser;
+  renderAuthArea();
+  afterAuthTarget = null;
+  closeAuthModal();
+  setAuthBusy(false);
+  renderAll();
+  const name = memberLabel(currentUser);
+  if (kind === 'signup') toast(`${name}님, 회원가입 완료!`);
+  else if (kind === 'switch') toast('이미 있던 계정으로 로그인했어요.');
+  else toast(`${name}님, 로그인했어요!`);
+  if (target === 'shop') switchView('shop');
+}
+
+async function doEmailLogin(email, pw) {
+  setAuthBusy(true);
+  try {
+    await signInWithEmailAndPassword(auth, email, pw);
+    await finishAuth('login');
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+      setAuthMsg('이메일 또는 비밀번호가 일치하지 않아요.\n아직 계정이 없다면 「회원가입」에서 만들어 주세요.', 'err');
+    } else {
+      setAuthMsg(mapAuthError(code), 'err');
+    }
+  } finally { setAuthBusy(false); }
+}
+
+async function doEmailSignup(email, pw, nick) {
+  if (!auth.currentUser) { setAuthMsg('연결 준비 중이에요. 잠시 후 다시 시도해 주세요.', 'err'); return; }
+  if (!auth.currentUser.isAnonymous) { setAuthMsg('이미 로그인되어 있어요. 로그아웃 후 다시 시도해 주세요.', 'err'); return; }
+  setAuthBusy(true);
+  try {
+    const cred = EmailAuthProvider.credential(email, pw);
+    // 익명(게스트) uid 에 이메일 자격증명을 연결 → 보유 슬레이트·해금 기록 유지
+    const res = await linkWithCredential(auth.currentUser, cred);
+    const display = nick || email.split('@')[0];
+    try { await updateProfile(res.user, { displayName: display }); } catch (e) { console.warn('[miyeonsi] updateProfile', e); }
+    currentUser = auth.currentUser;
+    await finishAuth('signup');
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'auth/email-already-in-use' || code === 'auth/credential-already-in-use' || code === 'auth/provider-already-linked') {
+      // 이미 있는 계정 → 입력한 이메일·비밀번호로 로그인 전환해 기존 계정 데이터를 불러옴
+      try {
+        await signInWithEmailAndPassword(auth, email, pw);
+        await finishAuth('switch');
+      } catch (e2) {
+        const c2 = e2 && e2.code;
+        if (c2 === 'auth/wrong-password' || c2 === 'auth/invalid-credential' || c2 === 'auth/user-not-found') {
+          setAuthMsg('이미 가입된 이메일이에요.\n입력한 비밀번호가 기존 계정과 달라 로그인하지 못했어요.\n기존 비밀번호로 로그인하거나 「비밀번호 찾기」를 이용해 주세요.', 'err');
+        } else {
+          setAuthMsg(mapAuthError(c2), 'err');
+        }
+      }
+    } else if (code === 'auth/weak-password') {
+      setAuthMsg('비밀번호는 6자 이상으로 만들어 주세요.', 'err');
+    } else {
+      setAuthMsg(mapAuthError(code), 'err');
+    }
+  } finally { setAuthBusy(false); }
+}
+
+async function doPasswordReset(email) {
+  setAuthBusy(true);
+  try {
+    await sendPasswordResetEmail(auth, email);
+    setAuthMsg('비밀번호 재설정 이메일을 보냈어요.\n메일함(스팸함 포함)에서 링크를 눌러 새 비밀번호를 만들어 주세요.', 'ok');
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'auth/user-not-found') setAuthMsg('가입되지 않은 이메일이에요. 이메일을 확인하거나 먼저 회원가입해 주세요.', 'err');
+    else setAuthMsg(mapAuthError(code), 'err');
+  } finally { setAuthBusy(false); }
+}
+
+async function doGoogleAuth() {
+  setAuthBusy(true);
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const guest = auth.currentUser;
+  try {
+    if (guest && guest.isAnonymous) {
+      try {
+        // 게스트 uid 에 Google 계정을 연결(linkWithPopup) → 데이터 유지
+        await linkWithPopup(guest, provider);
+        await finishAuth(authMode === 'signup' ? 'signup' : 'login');
+      } catch (e1) {
+        const c1 = e1 && e1.code;
+        if (c1 === 'auth/credential-already-in-use' || c1 === 'auth/email-already-in-use' || c1 === 'auth/provider-already-linked') {
+          let cred = null;
+          try { cred = GoogleAuthProvider.credentialFromError(e1); } catch {}
+          if (!cred && e1 && e1.credential) cred = e1.credential;
+          if (cred) {
+            // 이미 존재하는 Google 계정 → 그 계정으로 전환 로그인해 데이터 로드
+            await signInWithCredential(auth, cred);
+            await finishAuth('switch');
+            return;
+          }
+          setAuthMsg('이미 가입된 Google 계정이에요. 「로그인」 탭에서 Google로 계속하기를 다시 눌러 주세요.', 'err');
+          return;
+        }
+        throw e1;
+      }
+    } else {
+      await signInWithPopup(auth, provider);
+      await finishAuth(authMode === 'signup' ? 'signup' : 'login');
+    }
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'auth/account-exists-with-different-credential') {
+      setAuthMsg('이 이메일은 이미 다른 방법으로 가입되어 있어요. 이메일·비밀번호로 로그인해 주세요.', 'err');
+    } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      setAuthMsg('Google 로그인 창이 닫혔어요. 다시 시도해 주세요.', 'err');
+    } else {
+      setAuthMsg(mapAuthError(code), 'err');
+    }
+  } finally { setAuthBusy(false); }
+}
+
+function showLoginGuide() {
+  showModal({
+    title: '로그인이 필요해요',
+    msg: '슬레이트 충전과 입금 요청은 로그인 후 이용할 수 있어요.\n\n로그인하면 기기 변경 시에도 보유 슬레이트·충전 내역·해금한 콘텐츠가 그대로 유지돼요.',
+    buttons: [
+      { label: '나중에 할게요', cls: 'ghost' },
+      { label: '로그인 · 회원가입', onClick: () => openAuthModal('login', 'shop') }
+    ]
+  });
+}
+function openShopGuarded() {
+  if (isGuest()) { showLoginGuide(); return; }
+  switchView('shop');
+}
+
 /* ---------- Firestore: 사용자 문서 보장 ---------- */
 async function ensureUserDoc(uid) {
   const ref = doc(db, 'miyeonsi_users', uid);
@@ -90,8 +363,10 @@ async function ensureUserDoc(uid) {
   });
 }
 
-function subscribeUser() {
-  onSnapshot(doc(db, 'miyeonsi_users', uid), (snap) => {
+function subscribeUser(userUid) {
+  if (unsubUser) { unsubUser(); unsubUser = null; }
+  unsubUser = onSnapshot(doc(db, 'miyeonsi_users', userUid), (snap) => {
+    if (userUid !== uid) return;
     if (!snap.exists()) return;
     const d = snap.data();
     state.slates = Number(d.slates || 0);
@@ -124,10 +399,11 @@ function subscribeChars() {
   }, (e) => console.warn('[miyeonsi] chars snapshot', e));
 }
 
-function subscribeOrders() {
-  if (!uid) return;
-  const q = query(collection(db, 'miyeonsi_orders'), where('uid', '==', uid));
-  onSnapshot(q, (snap) => {
+function subscribeOrders(userUid) {
+  if (unsubOrders) { unsubOrders(); unsubOrders = null; }
+  const q = query(collection(db, 'miyeonsi_orders'), where('uid', '==', userUid));
+  unsubOrders = onSnapshot(q, (snap) => {
+    if (userUid !== uid) return;
     const arr = snap.docs.map(d => {
       const v = d.data();
       return {
@@ -224,7 +500,7 @@ function confirmSpend(cost, title, desc, payload, onOk) {
     showModal({
       title: '슬레이트가 부족해요',
       msg: `${desc}\n필요: ${cost}개 / 현재 보유: ${state.slates}개\n충전 상점으로 이동할까요?`,
-      buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => switchView('shop') }]
+      buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => openShopGuarded() }]
     });
     return;
   }
@@ -246,7 +522,7 @@ function confirmSpend(cost, title, desc, payload, onOk) {
               showModal({
                 title: '슬레이트가 부족해요',
                 msg: `필요: ${e.needed}개 / 보유: ${e.balance}개\n충전 상점으로 이동할까요?`,
-                buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => switchView('shop') }]
+                buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => openShopGuarded() }]
               });
             } else {
               console.error(e);
@@ -507,6 +783,7 @@ function renderShop() {
 }
 
 $('submitOrderBtn').addEventListener('click', async () => {
+  if (isGuest()) { showLoginGuide(); return; }
   const dep = $('depositorInput').value.trim();
   if (!dep) { toast('입금자명을 입력해 주세요.'); return; }
   if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
@@ -524,7 +801,38 @@ $('submitOrderBtn').addEventListener('click', async () => {
 });
 
 $('goHomeBtn').onclick = () => switchView('home');
-$('openShopBtn').onclick = () => switchView('shop');
+$('openShopBtn').onclick = () => openShopGuarded();
+
+/* ---------- 인증 모달 이벤트 ---------- */
+document.querySelectorAll('.auth-tab').forEach(t => t.addEventListener('click', () => {
+  if (authBusy) return;
+  authMode = AUTH_COPY[t.dataset.authTab] ? t.dataset.authTab : 'login';
+  renderAuthModal();
+}));
+$('authForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (authBusy) return;
+  const email = $('authEmail').value.trim();
+  const pw = $('authPw').value;
+  const pw2 = $('authPw2').value;
+  const nick = $('authNick').value.trim();
+  setAuthMsg('');
+  if (!email) { setAuthMsg('이메일을 입력해 주세요.', 'err'); $('authEmail').focus(); return; }
+  if (!EMAIL_RE.test(email)) { setAuthMsg('이메일 형식이 올바르지 않아요. (예: name@example.com)', 'err'); $('authEmail').focus(); return; }
+  if (authMode === 'reset') { doPasswordReset(email); return; }
+  if (!pw) { setAuthMsg('비밀번호를 입력해 주세요.', 'err'); $('authPw').focus(); return; }
+  if (authMode === 'signup') {
+    if (pw.length < 6) { setAuthMsg('비밀번호는 6자 이상으로 만들어 주세요.', 'err'); $('authPw').focus(); return; }
+    if (pw !== pw2) { setAuthMsg('비밀번호가 서로 달라요. 두 칸을 똑같이 입력해 주세요.', 'err'); $('authPw2').focus(); return; }
+    doEmailSignup(email, pw, nick);
+  } else {
+    doEmailLogin(email, pw);
+  }
+});
+$('authGoogleBtn').addEventListener('click', doGoogleAuth);
+$('authCloseBtn').addEventListener('click', closeAuthModal);
+$('authBack').addEventListener('click', (e) => { if (e.target === $('authBack')) closeAuthModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('authBack').classList.contains('open')) closeAuthModal(); });
 $('backFromPlayBtn').onclick = () => switchView('home');
 $('backFromShopBtn').onclick = () => switchView(lastView);
 $('resetRouteBtn').onclick = () => {
@@ -534,10 +842,38 @@ $('resetRouteBtn').onclick = () => {
 document.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { currentSubTab = b.dataset.sub; renderPlay(); }));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
 
-/* ---------- 부팅: 익명 로그인 → 내 문서 보장 → 실시간 구독 ---------- */
+/* ---------- 부팅: 익명 게스트 → 회원 로그인/가입(uid 승격) → 내 문서 보장 → 실시간 구독 ---------- */
+function resetUserState() {
+  state.slates = 0;
+  state.unlocks = emptyUnlocks();
+  state.progress = {};
+  state.orders = [];
+}
+function cleanupUserSubs() {
+  try { if (unsubUser) unsubUser(); } catch {}
+  try { if (unsubOrders) unsubOrders(); } catch {}
+  unsubUser = null; unsubOrders = null;
+}
+function startGlobalSubs() {
+  if (globalSubsStarted) return;
+  globalSubsStarted = true;
+  subscribeSettings();
+  subscribeChars();
+}
+
 renderAll();
+renderAuthArea();
+
 onAuthStateChanged(auth, async (user) => {
+  currentUser = user || null;
+  renderAuthArea();
   if (!user) {
+    // 로그아웃(또는 첫 방문) → 새 게스트(익명) 세션 시작
+    uid = null;
+    subscribedUid = null;
+    cleanupUserSubs();
+    resetUserState();
+    renderAll();
     try {
       await signInAnonymously(auth);
     } catch (e) {
@@ -546,14 +882,20 @@ onAuthStateChanged(auth, async (user) => {
     }
     return;
   }
+  startGlobalSubs();
+  if (user.uid === subscribedUid) { renderTop(); renderAll(); return; }
+  subscribedUid = user.uid;
   uid = user.uid;
+  cleanupUserSubs();
+  resetUserState();
+  renderTop();
+  renderAll();
   try {
-    await ensureUserDoc(uid);
+    await ensureUserDoc(user.uid);
   } catch (e) {
     console.error('[miyeonsi] ensureUserDoc', e);
   }
-  subscribeUser();
-  subscribeSettings();
-  subscribeChars();
-  subscribeOrders();
+  if (subscribedUid !== user.uid) return;
+  subscribeUser(user.uid);
+  subscribeOrders(user.uid);
 });

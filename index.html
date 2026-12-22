@@ -308,6 +308,68 @@
   .modal img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 14px; margin-bottom: 12px; }
   .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 
+  /* ---- 회원 로그인·회원가입 ---- */
+  .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .auth-pill {
+    height: 38px; padding: 0 13px; border-radius: 999px;
+    border: 1px solid rgba(244, 134, 176, 0.45);
+    background: rgba(255,255,255,0.94); color: var(--pink-deep);
+    font-family: inherit; font-weight: 800; font-size: 13.5px; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(244, 134, 176, 0.14);
+    transition: transform 0.12s ease; white-space: nowrap;
+  }
+  .auth-pill:active { transform: scale(0.95); }
+  .user-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 38px; padding: 0 6px 0 12px; border-radius: 999px;
+    border: 1px solid rgba(92, 184, 245, 0.38); background: rgba(255,255,255,0.94);
+    box-shadow: 0 4px 14px rgba(37, 125, 192, 0.08); max-width: 190px;
+  }
+  .user-name { font-size: 13px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 104px; }
+  .logout-btn {
+    border: 0; height: 26px; padding: 0 9px; border-radius: 999px;
+    background: var(--sky-soft); color: var(--sky-deep);
+    font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+  }
+  .logout-btn:active { transform: scale(0.95); }
+
+  .modal.auth-modal {
+    max-width: 400px; text-align: left; position: relative; padding: 22px 20px 20px;
+    background: rgba(255,255,255,0.97); border: 1.5px solid rgba(255,255,255,0.95);
+    background-image: linear-gradient(160deg, rgba(230,245,255,0.72) 0%, rgba(255,255,255,0.96) 34%, rgba(255,239,245,0.78) 100%);
+    max-height: 92vh; overflow-y: auto;
+  }
+  .auth-modal h3 { text-align: center; font-size: 21px; margin: 0 0 6px; }
+  .auth-modal p.auth-sub { text-align: center; font-size: 12.5px; line-height: 1.55; margin: 0 0 14px; color: var(--ink-soft); white-space: pre-line; }
+  .auth-close {
+    position: absolute; right: 12px; top: 12px; width: 32px; height: 32px; border-radius: 999px; border: 0;
+    background: var(--sky-soft); color: var(--sky-deep); font-size: 15px; font-weight: 800; cursor: pointer; line-height: 1;
+  }
+  .auth-tabs {
+    display: flex; gap: 4px; padding: 4px; border-radius: 14px;
+    background: linear-gradient(135deg, var(--sky-soft), var(--pink-soft)); margin-bottom: 14px;
+  }
+  .auth-tab {
+    flex: 1; min-height: 36px; border: 0; border-radius: 11px; background: transparent;
+    color: var(--ink-soft); font-family: inherit; font-weight: 800; font-size: 12.5px; cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+  }
+  .auth-tab.active { background: #fff; color: var(--ink); box-shadow: 0 4px 12px rgba(37,125,192,0.14); }
+  .auth-label { display: block; font-size: 12px; font-weight: 800; color: var(--ink-soft); margin: 0 2px 4px; }
+  .auth-modal .input.auth-input { margin: 0 0 10px; }
+  .auth-modal p.auth-msg {
+    min-height: 18px; margin: 2px 2px 10px; font-size: 12.5px; line-height: 1.5;
+    font-weight: 700; white-space: pre-line; color: var(--ink-soft); text-align: left;
+  }
+  .auth-modal p.auth-msg.err { color: var(--pink-deep); }
+  .auth-modal p.auth-msg.ok { color: #0e7a4f; }
+  .auth-submit { min-height: 46px; font-size: 15px; }
+  .auth-submit:disabled, .auth-google:disabled { opacity: 0.6; cursor: default; }
+  .auth-or { display: flex; align-items: center; gap: 10px; margin: 12px 0 10px; font-size: 11.5px; color: var(--ink-soft); font-weight: 700; }
+  .auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: rgba(92,184,245,0.3); }
+  .auth-google { background: #fff; color: var(--ink); border: 1.5px solid rgba(92,184,245,0.38); font-weight: 800; gap: 8px; }
+  .auth-google:hover { background: var(--sky-soft); }
+
   .toast { position: fixed; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%) translateY(16px); background: rgba(24,36,56,0.92); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: 0.2s; z-index: 100; white-space: nowrap; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -317,7 +379,13 @@
     .pack-grid { grid-template-columns: 1fr; }
     .stage { min-height: 480px; }
     .sprite { max-height: 325px; }
-    .brand-title { max-width: 180px; }
+    .topbar { padding: 10px 12px; gap: 6px; }
+    .top-actions { gap: 6px; }
+    .brand-title { max-width: 112px; font-size: 15px; }
+    .auth-pill { padding: 0 11px; font-size: 12.5px; }
+    .slate-pill { padding: 0 10px; }
+    .user-chip { max-width: 148px; padding: 0 6px 0 10px; }
+    .user-name { max-width: 64px; }
   }
 </style>
 </head>
@@ -333,14 +401,17 @@
       </span>
       <span class="brand-title" id="headerTitle">EDIT : 너와 나의 편집점</span>
     </button>
-    <button class="slate-pill" id="openShopBtn" aria-label="슬레이트 충전">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#257dc0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z"/>
-        <path d="m4 11 1.5-5L19 3l1.5 5-16.5 3Z"/>
-      </svg>
-      <span id="slateBalance">3</span>
-      <span class="slate-plus">+</span>
-    </button>
+    <div class="top-actions">
+      <div id="authArea"></div>
+      <button class="slate-pill" id="openShopBtn" aria-label="슬레이트 충전">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#257dc0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z"/>
+          <path d="m4 11 1.5-5L19 3l1.5 5-16.5 3Z"/>
+        </svg>
+        <span id="slateBalance">3</span>
+        <span class="slate-plus">+</span>
+      </button>
+    </div>
   </header>
 
   <main class="view active" id="viewHome">
@@ -449,6 +520,42 @@
     <img id="modalImg" class="lightbox" style="display:none;" alt="미리보기">
     <p id="modalMsg"></p>
     <div class="row" id="modalActions"></div>
+  </div>
+</div>
+
+<div class="modal-back" id="authBack" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="modal auth-modal">
+    <button class="auth-close" id="authCloseBtn" type="button" aria-label="닫기">✕</button>
+    <h3 id="authTitle">로그인</h3>
+    <p class="auth-sub" id="authSub">로그인하면 기기 변경 후에도 슬레이트와 해금한 콘텐츠가 그대로 유지돼요.</p>
+    <div class="auth-tabs" role="tablist" aria-label="로그인·회원가입">
+      <button class="auth-tab active" type="button" data-auth-tab="login" role="tab" aria-selected="true">로그인</button>
+      <button class="auth-tab" type="button" data-auth-tab="signup" role="tab" aria-selected="false">회원가입</button>
+      <button class="auth-tab" type="button" data-auth-tab="reset" role="tab" aria-selected="false">비밀번호 찾기</button>
+    </div>
+    <form id="authForm" novalidate>
+      <label class="auth-label" for="authEmail">이메일</label>
+      <input class="input auth-input" id="authEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+      <div id="authNickRow" style="display:none;">
+        <label class="auth-label" for="authNick">닉네임 (선택)</label>
+        <input class="input auth-input" id="authNick" type="text" maxlength="16" autocomplete="nickname" placeholder="게임에 표시할 이름">
+      </div>
+      <div id="authPwWrap">
+        <label class="auth-label" for="authPw">비밀번호</label>
+        <input class="input auth-input" id="authPw" type="password" autocomplete="current-password" placeholder="6자 이상">
+      </div>
+      <div id="authPw2Wrap" style="display:none;">
+        <label class="auth-label" for="authPw2">비밀번호 확인</label>
+        <input class="input auth-input" id="authPw2" type="password" autocomplete="new-password" placeholder="한 번 더 입력">
+      </div>
+      <p class="auth-msg" id="authMsg" role="alert" aria-live="polite"></p>
+      <button class="btn full auth-submit" id="authSubmitBtn" type="submit">로그인</button>
+    </form>
+    <div class="auth-or" id="authOr"><span>또는</span></div>
+    <button class="btn full auth-google" id="authGoogleBtn" type="button">
+      <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.3h5.9c-.3 1.4-1.1 2.6-2.3 3.4v2.8h3.7c2.2-2 3.2-5 3.2-8.3Z"/><path fill="#34A853" d="M12 23c3 0 5.6-1 7.4-2.6l-3.7-2.8c-1 .7-2.3 1.1-3.7 1.1-2.9 0-5.4-2-6.3-4.6H2v2.9C3.8 20.5 7.6 23 12 23Z"/><path fill="#FBBC05" d="M5.7 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V7H2c-.7 1.5-1 3.2-1 5s.3 3.5 1 5l3.7-2.9Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.3 1.7l3.2-3.2C17.6 2 15 1 12 1 7.6 1 3.8 3.5 2 7l3.7 2.9C6.6 7.4 9.1 5.4 12 5.4Z"/></svg>
+      <span id="authGoogleLabel">Google로 계속하기</span>
+    </button>
   </div>
 </div>
 <div class="toast" id="toast"></div>
