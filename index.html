@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>EDIT : 너와 나의 편집점</title>
+<meta name="description" content="EDIT : 너와 나의 편집점 — 방과 후 방송실 청춘 로맨스 비주얼 노벨. 슬레이트로 DJ 루트를 열고 히든 단서·비공개 컷·보이스를 해금하세요.">
+<meta name="theme-color" content="#6fc0f5">
+<meta property="og:title" content="EDIT : 너와 나의 편집점">
+<meta property="og:description" content="방과 후 방송실에서 시작되는 청춘 로맨스 미연시 — 공략할 DJ를 골라 이야기를 열어 보세요.">
+<meta property="og:type" content="website">
+<style>
+  :root {
+    --sky-100: #eaf7ff;
+    --sky-200: #cceaff;
+    --sky-400: #6fc0f5;
+    --sky-600: #2b86c5;
+    --pink-100: #fff0f6;
+    --pink-200: #ffd6e6;
+    --pink-400: #f48fb1;
+    --pink-600: #d14d80;
+    --ink: #243044;
+    --ink-soft: #596982;
+    --card: rgba(255, 255, 255, 0.88);
+    --line: rgba(111, 192, 245, 0.35);
+    --shadow: 0 12px 30px rgba(43, 134, 197, 0.14);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 12% 8%, rgba(255, 214, 230, 0.85), transparent 46%),
+      radial-gradient(circle at 88% 12%, rgba(169, 222, 255, 0.9), transparent 48%),
+      linear-gradient(165deg, #e7f5ff 0%, #f8f2ff 52%, #ffeef5 100%);
+    background-attachment: fixed;
+  }
+  .app {
+    max-width: 960px; margin: 0 auto; min-height: 100vh;
+    display: flex; flex-direction: column;
+    padding-top: var(--safe-t);
+    padding-bottom: calc(20px + var(--safe-b));
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.74);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+    cursor: pointer; border: 0; background: transparent; padding: 4px 0; color: var(--ink); text-align: left;
+  }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--sky-400), var(--pink-400));
+    display: grid; place-items: center; color: #fff; flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(244, 143, 177, 0.35);
+  }
+  .brand-title {
+    font-family: "Jua", "Pretendard", sans-serif; font-size: 17px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .slate-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 40px; padding: 0 12px; border-radius: 999px;
+    border: 1.5px solid rgba(111, 192, 245, 0.5); background: #fff; color: var(--ink);
+    font-weight: 700; font-size: 14px; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(43, 134, 197, 0.08);
+  }
+  .slate-plus {
+    display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--sky-400), var(--pink-400)); color: #fff; font-size: 13px;
+  }
+  .icon-btn {
+    min-width: 40px; height: 40px; padding: 0 12px; border-radius: 12px;
+    border: 1px solid rgba(111, 192, 245, 0.35); background: rgba(255, 255, 255, 0.9);
+    color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .view { display: none; padding: 16px; flex: 1; animation: fadeIn 0.2s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .hero {
+    position: relative; border-radius: 26px; overflow: hidden; min-height: 220px;
+    display: flex; flex-direction: column; justify-content: flex-end; padding: 22px 20px;
+    box-shadow: var(--shadow); margin-bottom: 18px; background: #d8eeff;
+  }
+  .hero img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hero::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(28, 42, 66, 0.58) 100%);
+  }
+  .hero-content { position: relative; z-index: 2; color: #fff; }
+  .hero h1 { font-family: "Jua", "Pretendard", sans-serif; font-size: 27px; margin: 0 0 6px; text-shadow: 0 2px 10px rgba(0,0,0,0.22); }
+  .hero p { margin: 0; font-size: 14px; line-height: 1.5; opacity: 0.96; }
+
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 16px 2px 10px; }
+  .section-head h2 { font-family: "Jua", "Pretendard", sans-serif; font-size: 19px; margin: 0; }
+  .section-head span { font-size: 12px; color: var(--ink-soft); }
+
+  .char-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .char-card {
+    background: var(--card); border: 1.5px solid rgba(255,255,255,0.92);
+    border-radius: 24px; overflow: hidden; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; cursor: pointer; transition: transform 0.14s ease;
+  }
+  .char-card:active { transform: scale(0.985); }
+  .char-thumb { position: relative; aspect-ratio: 4 / 3; background: linear-gradient(135deg, var(--sky-200), var(--pink-200)); overflow: hidden; }
+  .char-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+  .char-tag { position: absolute; left: 12px; top: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,0.92); color: var(--sky-600); font-size: 12px; font-weight: 700; }
+  .char-status { position: absolute; right: 12px; top: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(36, 48, 68, 0.74); color: #fff; font-size: 12px; font-weight: 700; }
+  .char-status.unlocked { background: linear-gradient(135deg, var(--sky-600), var(--pink-600)); }
+  .char-body { padding: 15px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .char-name-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .char-name { font-family: "Jua", "Pretendard", sans-serif; font-size: 21px; margin: 0; }
+  .char-role { font-size: 12px; color: var(--pink-600); font-weight: 700; }
+  .char-desc { font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); margin: 0; flex: 1; }
+  .char-quote { font-size: 13px; color: var(--ink); background: linear-gradient(90deg, var(--sky-100), var(--pink-100)); padding: 9px 12px; border-radius: 12px; font-style: italic; }
+  .char-cta {
+    margin-top: 4px; min-height: 46px; border: 0; border-radius: 14px;
+    background: linear-gradient(135deg, var(--sky-400), var(--pink-400));
+    color: #fff; font-weight: 800; font-size: 14.5px; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(111, 192, 245, 0.35);
+  }
+
+  .rule-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 18px; }
+  .rule-item { background: rgba(255,255,255,0.8); border-radius: 16px; padding: 13px 14px; border: 1px solid rgba(255,255,255,0.92); }
+  .rule-item .lbl { font-size: 12px; color: var(--ink-soft); margin-bottom: 3px; }
+  .rule-item .val { font-size: 14px; font-weight: 800; color: var(--ink); }
+
+  .vn-wrap { display: flex; flex-direction: column; gap: 12px; }
+  .vn-subtabs { display: flex; gap: 8px; overflow-x: auto; }
+  .subtab {
+    flex: 1; min-width: 82px; min-height: 44px; padding: 0 12px; border-radius: 14px;
+    border: 1.5px solid rgba(111, 192, 245, 0.3); background: rgba(255,255,255,0.85);
+    color: var(--ink-soft); font-weight: 700; font-size: 13.5px; cursor: pointer; white-space: nowrap;
+  }
+  .subtab.active { background: linear-gradient(135deg, var(--sky-400), var(--pink-400)); color: #fff; border-color: transparent; }
+
+  .vn-stage {
+    position: relative; border-radius: 26px; overflow: hidden; min-height: 500px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    background: #d8eeff; box-shadow: var(--shadow);
+  }
+  .vn-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .vn-sprite-layer { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; padding-bottom: 110px; }
+  .vn-sprite { max-height: 360px; max-width: 88%; object-fit: contain; border-radius: 22px; filter: drop-shadow(0 12px 24px rgba(36, 48, 68, 0.25)); }
+  .vn-hud { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: linear-gradient(180deg, rgba(28, 42, 66, 0.52), transparent); color: #fff; }
+  .affinity-box { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.22); backdrop-filter: blur(8px); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+  .affinity-bar { width: 72px; height: 8px; border-radius: 999px; background: rgba(255,255,255,0.35); overflow: hidden; }
+  .affinity-fill { height: 100%; background: linear-gradient(90deg, #ffd6e6, #ff6fa2); border-radius: 999px; transition: width 0.3s ease; }
+
+  .vn-bottom { position: relative; z-index: 5; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  .choice-btn {
+    min-height: 48px; padding: 11px 15px; border-radius: 16px;
+    border: 1.5px solid rgba(255,255,255,0.92); background: rgba(255,255,255,0.94);
+    color: var(--ink); font-weight: 700; font-size: 14px; text-align: left; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    box-shadow: 0 6px 16px rgba(36, 48, 68, 0.14);
+  }
+  .choice-btn.hidden-clue { background: linear-gradient(135deg, #fff0f6, #eaf7ff); border-color: var(--pink-400); color: var(--pink-600); }
+  .dialogue-box {
+    background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(12px);
+    border: 2px solid rgba(255,255,255,0.95); border-radius: 22px; padding: 14px 16px 16px;
+    box-shadow: 0 10px 26px rgba(36, 48, 68, 0.18); cursor: pointer;
+    min-height: 118px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .speaker-name {
+    display: inline-block; align-self: flex-start; padding: 4px 11px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--sky-400), var(--pink-400)); color: #fff;
+    font-family: "Jua", "Pretendard", sans-serif; font-size: 14px; margin-bottom: 7px;
+  }
+  .dialogue-text { font-size: 15px; line-height: 1.6; color: var(--ink); margin: 0; }
+  .dialogue-next { align-self: flex-end; font-size: 12px; color: var(--pink-600); font-weight: 700; margin-top: 6px; }
+  .clue-banner {
+    background: linear-gradient(135deg, var(--pink-100), var(--sky-100));
+    border: 1.5px solid var(--pink-400); border-radius: 16px; padding: 11px 13px;
+    font-size: 13px; color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+
+  .panel { background: var(--card); border: 1.5px solid rgba(255,255,255,0.92); border-radius: 22px; padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px; }
+  .panel h3 { font-family: "Jua", "Pretendard", sans-serif; font-size: 18px; margin: 0 0 8px; }
+  .muted { font-size: 13px; color: var(--ink-soft); line-height: 1.5; margin: 0; }
+
+  .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+  .gallery-item { position: relative; border-radius: 18px; overflow: hidden; aspect-ratio: 4 / 3; background: #e6f2ff; border: 1.5px solid rgba(255,255,255,0.9); cursor: pointer; }
+  .gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter 0.25s ease; }
+  .gallery-item.locked img { filter: blur(18px) brightness(0.85); transform: scale(1.08); }
+  .gallery-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center; background: rgba(36, 48, 68, 0.42); color: #fff; }
+  .gallery-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 10px; background: linear-gradient(transparent, rgba(28,42,66,0.72)); color: #fff; font-size: 12.5px; font-weight: 700; }
+
+  .voice-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .voice-card { background: #fff; border: 1.5px solid rgba(111, 192, 245, 0.28); border-radius: 18px; padding: 13px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .voice-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .voice-title { font-weight: 800; font-size: 15px; }
+  .voice-meta { font-size: 12.5px; color: var(--ink-soft); }
+  .voice-card audio { width: 100%; height: 38px; }
+
+  .pack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+  .pack-card { background: #fff; border: 2px solid rgba(111, 192, 245, 0.35); border-radius: 20px; padding: 16px; text-align: center; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+  .pack-card.selected { border-color: var(--pink-400); background: linear-gradient(160deg, var(--sky-100), var(--pink-100)); transform: translateY(-2px); }
+  .pack-count { font-family: "Jua", "Pretendard", sans-serif; font-size: 22px; color: var(--sky-600); }
+  .pack-price { font-size: 18px; font-weight: 800; color: var(--ink); }
+  .pack-unit { font-size: 12px; color: var(--pink-600); font-weight: 700; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
+  .field label { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
+  .field input { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 13px; border: 1.5px solid rgba(111, 192, 245, 0.4); background: #fff; color: var(--ink); font-family: inherit; font-size: 14px; }
+
+  .btn { min-height: 46px; padding: 0 16px; border-radius: 14px; border: 0; background: linear-gradient(135deg, var(--sky-400), var(--pink-400)); color: #fff; font-weight: 800; font-size: 14.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn.full { width: 100%; }
+  .btn.sm { min-height: 38px; padding: 0 12px; font-size: 13px; border-radius: 11px; }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1.5px solid rgba(111, 192, 245, 0.45); }
+  .btn.ok { background: #e1f5fe; color: #1368a8; border: 1px solid #8fd0fa; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .order-item { background: #fff; border: 1px solid rgba(111, 192, 245, 0.3); border-radius: 15px; padding: 12px 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .status-chip { display: inline-block; padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; }
+  .status-chip.pending { background: #fff3cd; color: #8c6400; }
+  .status-chip.approved { background: #dcf5ea; color: #0e7a4f; }
+  .status-chip.rejected { background: #ffe5ec; color: #c23363; }
+
+  .ending-card { background: linear-gradient(155deg, rgba(234,247,255,0.96), rgba(255,240,246,0.96)); border: 2px solid var(--pink-400); border-radius: 22px; padding: 20px; text-align: center; box-shadow: var(--shadow); }
+  .ending-card h3 { font-family: "Jua", "Pretendard", sans-serif; font-size: 23px; margin: 0 0 8px; color: var(--pink-600); }
+
+  .modal-back { position: fixed; inset: 0; z-index: 80; background: rgba(24, 34, 52, 0.54); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal-back.open { display: flex; }
+  .modal { width: 100%; max-width: 400px; background: #fff; border-radius: 24px; padding: 20px; box-shadow: 0 20px 50px rgba(24, 34, 52, 0.26); text-align: center; }
+  .modal h3 { font-family: "Jua", "Pretendard", sans-serif; font-size: 20px; margin: 0 0 8px; }
+  .modal p { margin: 0 0 16px; font-size: 14px; line-height: 1.55; color: var(--ink-soft); white-space: pre-line; }
+  .modal img.lightbox { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 14px; margin-bottom: 12px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%) translateY(20px); background: rgba(36, 48, 68, 0.92); color: #fff; padding: 11px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 700; z-index: 120; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 520px) {
+    .hero h1 { font-size: 23px; }
+    .vn-stage { min-height: 460px; }
+    .vn-sprite { max-height: 310px; }
+    .brand-title { font-size: 15px; max-width: 170px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="brand" id="goHomeBtn" aria-label="홈으로">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z"/>
+          <path d="m4 11 1.5-5L19 3l1.5 5-16.5 3Z"/>
+          <path d="m9 5 2 4"/><path d="m14 4 2 4"/>
+        </svg>
+      </span>
+      <span class="brand-title" id="headerTitle">EDIT : 너와 나의 편집점</span>
+    </button>
+    <button class="slate-pill" id="openShopBtn" aria-label="슬레이트 충전">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2b86c5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z"/>
+        <path d="m4 11 1.5-5L19 3l1.5 5-16.5 3Z"/>
+      </svg>
+      <span id="slateBalance">3</span>
+      <span class="slate-plus">+</span>
+    </button>
+  </header>
+
+  <main class="view active" id="viewHome">
+    <section class="hero">
+      <img class="bg" src="assets/bg-campus.png" alt="하늘색과 연분홍 고등학교 배경">
+      <div class="hero-content">
+        <h1 id="heroTitle">EDIT : 너와 나의 편집점</h1>
+        <p>시작할 DJ를 고르면 방과 후 방송실에서 이야기가 열려요.<br>슬레이트를 사용해 히든 단서·비공개 컷·보이스를 열어 보세요.</p>
+      </div>
+    </section>
+
+    <div class="section-head">
+      <h2>공략할 DJ 선택</h2>
+      <span id="charCountLabel">현재 1명</span>
+    </div>
+
+    <div class="char-grid" id="charGrid"></div>
+
+    <div class="rule-strip">
+      <div class="rule-item">
+        <div class="lbl">슬레이트 가격</div>
+        <div class="val">1개 2,200 / 5개 10,000 / 10개 20,000</div>
+      </div>
+      <div class="rule-item">
+        <div class="lbl">음성 잠금 해제</div>
+        <div class="val">10초당 1개 (19초=1개 · 20초=2개)</div>
+      </div>
+      <div class="rule-item">
+        <div class="lbl">충전 안내</div>
+        <div class="val">계좌 입금 후 관리자 확인 즉시 충전</div>
+      </div>
+    </div>
+  </main>
+
+  <main class="view" id="viewPlay">
+    <div class="vn-wrap">
+      <div class="row" style="justify-content:space-between;">
+        <button class="icon-btn" id="backFromPlayBtn">← DJ 선택</button>
+        <strong id="playCharHeader" style="font-family:'Jua',sans-serif;font-size:18px;">하루</strong>
+        <button class="icon-btn" id="resetRouteBtn">처음부터</button>
+      </div>
+
+      <div class="vn-subtabs">
+        <button class="subtab active" data-sub="story">스토리</button>
+        <button class="subtab" data-sub="gallery">비공개 컷</button>
+        <button class="subtab" data-sub="voice">보이스 룸</button>
+      </div>
+
+      <section id="subStory">
+        <div id="clueNotice" class="clue-banner" style="display:none;margin-bottom:10px;"></div>
+        <div id="endingContainer" style="display:none;margin-bottom:10px;"></div>
+        <div class="vn-stage">
+          <img class="vn-bg" id="vnBg" src="assets/bg-campus.png" alt="배경">
+          <div class="vn-hud">
+            <div class="affinity-box">
+              <span>호감도</span>
+              <div class="affinity-bar"><div class="affinity-fill" id="affinityFill" style="width:20%;"></div></div>
+              <span id="affinityText">20</span>
+            </div>
+            <div class="affinity-box" id="sceneLabel">방송실 앞 복도</div>
+          </div>
+          <div class="vn-sprite-layer">
+            <img class="vn-sprite" id="vnSprite" src="assets/dj-haru-normal.png" alt="캐릭터">
+          </div>
+          <div class="vn-bottom">
+            <div class="choices" id="vnChoices"></div>
+            <div class="dialogue-box" id="dialogueBox">
+              <div>
+                <span class="speaker-name" id="speakerName">하루</span>
+                <p class="dialogue-text" id="dialogueText"></p>
+              </div>
+              <span class="dialogue-next" id="dialogueNext">탭해서 다음 ▶</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="subGallery" style="display:none;">
+        <div class="panel">
+          <h3>비공개 일러스트 · 사진</h3>
+          <p class="muted">잠긴 컷은 슬레이트로 잠금 해제한 뒤 크게 소장할 수 있어요.</p>
+          <div class="gallery-grid" id="galleryGrid"></div>
+        </div>
+      </section>
+
+      <section id="subVoice" style="display:none;">
+        <div class="panel">
+          <h3>보이스 룸</h3>
+          <p class="muted">음성 파일은 <strong>10초당 슬레이트 1개</strong>가 소모돼요. (예: 12초·19초 = 1개, 20초·25초 = 2개)</p>
+          <div class="voice-list" id="voiceList"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <main class="view" id="viewShop">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+      <button class="icon-btn" id="backFromShopBtn">← 돌아가기</button>
+      <strong style="font-family:'Jua',sans-serif;font-size:19px;">슬레이트 충전</strong>
+      <span style="width:72px;"></span>
+    </div>
+
+    <div class="panel">
+      <h3>슬레이트 패키지 선택</h3>
+      <p class="muted">구매 신청 후 안내된 개인 계좌로 입금해 주시면 확인 즉시 충전해 드려요.</p>
+      <div class="pack-grid" id="packGrid"></div>
+
+      <div style="margin-top:16px;padding:13px;border-radius:15px;background:var(--sky-100);border:1px solid var(--line);">
+        <div style="font-size:12px;color:var(--ink-soft);font-weight:700;margin-bottom:4px;">입금 계좌 안내</div>
+        <div id="bankInfoText" style="font-size:14.5px;font-weight:800;color:var(--ink);"></div>
+      </div>
+
+      <div class="field" style="margin-top:14px;">
+        <label for="depositorInput">입금자명 (확인용)</label>
+        <input id="depositorInput" type="text" placeholder="예: 홍길동 / 닉네임">
+      </div>
+      <button class="btn full" id="submitOrderBtn">입금 확인 요청하기</button>
+    </div>
+
+    <div class="panel">
+      <h3>내 충전 요청 내역</h3>
+      <div id="shopOrderList"></div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-back" id="modalBack">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <img id="modalImg" class="lightbox" style="display:none;" alt="일러스트 미리보기">
+    <p id="modalMsg"></p>
+    <div class="row" style="justify-content:center;" id="modalActions"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
