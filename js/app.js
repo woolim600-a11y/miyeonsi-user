@@ -386,6 +386,8 @@ function subscribeUser(userUid) {
     if (userUid !== uid) return;
     if (!snap.exists()) return;
     const d = snap.data();
+    // 로컬에서 더 최신 updatedAt으로 저장한 뒤 도착한 과거 스냅샷 에코는 무시 (연속 저장 레이스 방지)
+    if (Number(d.updatedAt || 0) < lastLocalUpdatedAt) return;
     state.slates = Number(d.slates || 0);
     state.unlocks = d.unlocks || emptyUnlocks();
     state.progress = d.progress || {};
@@ -447,24 +449,27 @@ function getMeta() {
 }
 function setMeta(patch, opts) {
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), ...patch } };
-  saveProgress(opts);
+  if (!(opts && opts.silent)) saveProgress(opts);
 }
 
 let progressSaveTimer = null;
+let lastLocalUpdatedAt = 0;
+function nextUpdatedAt() { lastLocalUpdatedAt = Math.max(Date.now(), lastLocalUpdatedAt + 1); return lastLocalUpdatedAt; }
+function writeProgress() {
+  if (!uid) return;
+  const at = nextUpdatedAt();
+  updateDoc(doc(db, 'miyeonsi_users', uid), { unlocks: state.unlocks, progress: state.progress, updatedAt: at })
+    .catch(e => console.warn('[miyeonsi] saveProgress', e));
+}
 function saveProgress(opts) {
   if (!uid) return;
   if (opts && opts.immediate) {
     clearTimeout(progressSaveTimer); progressSaveTimer = null;
-    updateDoc(doc(db, 'miyeonsi_users', uid), { unlocks: state.unlocks, progress: state.progress, updatedAt: Date.now() })
-      .catch(e => console.warn('[miyeonsi] saveProgress', e));
+    writeProgress();
     return;
   }
   clearTimeout(progressSaveTimer);
-  progressSaveTimer = setTimeout(() => {
-    if (!uid) return;
-    updateDoc(doc(db, 'miyeonsi_users', uid), { unlocks: state.unlocks, progress: state.progress, updatedAt: Date.now() })
-      .catch(e => console.warn('[miyeonsi] saveProgress', e));
-  }, 90);
+  progressSaveTimer = setTimeout(() => { progressSaveTimer = null; writeProgress(); }, 90);
 }
 
 function getChar(id) { return state.chars.find(c => c.id === id) || state.chars[0]; }
@@ -482,6 +487,7 @@ function estimateCost(payload) {
 
 async function slateTx(payload) {
   const userRef = doc(db, 'miyeonsi_users', uid);
+  let txAt = 0;
   const res = await runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
     if (!snap.exists()) throw new Error('user_doc_missing');
@@ -543,7 +549,8 @@ async function slateTx(payload) {
     if (have < cost) {
       const e = new Error('insufficient_slates'); e.code = 'INSUFFICIENT'; e.needed = cost; e.balance = have; throw e;
     }
-    tx.update(userRef, { slates: have - cost, unlocks: nextUnlocks, progress: nextProgress, updatedAt: Date.now() });
+    txAt = nextUpdatedAt();
+    tx.update(userRef, { slates: have - cost, unlocks: nextUnlocks, progress: nextProgress, updatedAt: txAt });
     if (cost > 0) {
       const logRef = doc(collection(db, 'miyeonsi_spend_logs'));
       tx.set(logRef, {
@@ -730,7 +737,6 @@ function consumeQuestion(cb) {
   const inv = { ...(m.inv || {}) };
   inv.question = Math.max(0, Number(inv.question || 0) - 1);
   state.progress = { ...(state.progress || {}), meta: { ...m, inv } };
-  saveProgress();
   if (cb) cb();
 }
 
@@ -789,7 +795,6 @@ function handleChoice(c, sc, scId, ch) {
       consumeQuestion(() => {
         applyAff(p, 25); p.flags.rescued = true;
         toast(`질문권 사용! 호감도 +25 (현재 ${p.aff})`);
-        saveProgress({ immediate: true });
         goScene(cid, ch.next);
       });
     });
@@ -804,7 +809,6 @@ function handleChoice(c, sc, scId, ch) {
         consumeQuestion(() => {
           applyAff(p, 25); p.flags.rescued = true;
           toast(`질문권 사용! 호감도 +25 (현재 ${p.aff})`);
-          saveProgress({ immediate: true });
           goScene(cid, ch.next);
         });
       }
@@ -815,11 +819,10 @@ function handleChoice(c, sc, scId, ch) {
     const p = ensureProg(cid);
     if (p.aff < ITEM_AFF_MIN) { toast(`호감도 ${ITEM_AFF_MIN}% 이상 필요해요 (현재 ${p.aff}%)`); return; }
     if (meta.coins < ITEM_COIN_COST) { toast(`인게임 코인이 ${ITEM_COIN_COST}개 필요해요 (보유 ${meta.coins}개). 출근해서 모아 보세요!`); return; }
-    setMeta({ coins: meta.coins - ITEM_COIN_COST });
+    setMeta({ coins: meta.coins - ITEM_COIN_COST }, { silent: true });
     applyAff(p, ch.aff || 15); p.flags.itemUsed = true;
     const got = grantCards(['n3']);
     toast(`특수 아이템 전달! 호감도 +${ch.aff || 15}${got.length ? ' · 노말 카드 「티타임 브레이크」 해금' : ''}`);
-    saveProgress({ immediate: true });
     goScene(cid, ch.next);
     return;
   }
@@ -834,7 +837,6 @@ function handleChoice(c, sc, scId, ch) {
       const p = ensureProg(cid);
       consumeQuestion(() => {
         applyAff(p, 10);
-        saveProgress({ immediate: true });
         resolveEnding(cid, 'confess');
       });
     });
@@ -869,7 +871,6 @@ function handleChoice(c, sc, scId, ch) {
     } else {
       applyAff(p, ch.aff || 0);
     }
-    saveProgress({ immediate: true, });
     if (ch.ending) { resolveEnding(cid, ch.ending); return; }
     goScene(cid, ch.next);
   }
@@ -1082,7 +1083,7 @@ function renderAll() {
 function renderHome() {
   renderMbti();
   renderCharGrid();
-  setWorkUI(!!jobTimer, jobTimer ? 0 : 100);
+  setWorkUI(!!jobTimer, 0);
   const m = getMeta();
   $('coinBalance2').textContent = m.coins;
   $('invSummary').textContent = `세이브 ${m.inv.save} · 질문권 ${m.inv.question}`;
@@ -1143,7 +1144,7 @@ function renderPlay() {
   if (!c) return;
   $('playCharHeader').textContent = c.name;
   renderStory(c);
-  setWorkUI(!!jobTimer, jobTimer ? 0 : 100);
+  setWorkUI(!!jobTimer, 0);
   const m = getMeta();
   $('playToolNote').textContent = `🪙 코인 ${m.coins}개 · 💾 세이브 아이템 ${m.inv.save}개 · 🎟 질문권 ${m.inv.question}개 — 인게임 코인은 슬레이트와 분리된 무료 재화예요.`;
 }
@@ -1601,6 +1602,7 @@ function resetUserState() {
   state.unlocks = emptyUnlocks();
   state.progress = {};
   state.orders = [];
+  lastLocalUpdatedAt = 0;
 }
 function cleanupUserSubs() {
   try { if (unsubUser) unsubUser(); } catch {}
