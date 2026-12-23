@@ -1061,6 +1061,14 @@ function switchView(name) {
   if (!VIEW_IDS[name]) name = 'home';
   if (name !== 'shop') lastView = name;
   currentView = name;
+  // 첫 스토리 입장 시 노말 카드 「첫 만남」 자동 해금 (첫 만남 장면 도달 연동)
+  if (name === 'play') {
+    const cc = getChar(activeCharId);
+    if (cc && cc.id === 'haru' && state.unlocks?.routes?.haru && !hasCard('n1')) {
+      const got = grantCards(['n1']);
+      if (got.length) { toast('노말 카드 「첫 만남」 해금'); saveProgress(); }
+    }
+  }
   Object.keys(VIEW_IDS).forEach(k => $('view' + k.charAt(0).toUpperCase() + k.slice(1))?.classList.toggle('active', k === name));
   renderTabs();
   renderAll();
