@@ -139,8 +139,8 @@
   background: #1a1626;
   filter: drop-shadow(0 22px 36px rgba(0,0,0,.38));
   box-shadow: 0 24px 60px rgba(4,6,20,.5), 0 0 0 1px rgba(168,156,255,.16), 0 0 46px rgba(108,86,232,.24);
-  -webkit-mask-image: radial-gradient(ellipse 82% 86% at 50% 44%, #000 50%, rgba(0,0,0,.94) 66%, rgba(0,0,0,.62) 82%, rgba(0,0,0,.22) 93%, transparent 100%);
-  mask-image: radial-gradient(ellipse 82% 86% at 50% 44%, #000 50%, rgba(0,0,0,.94) 66%, rgba(0,0,0,.62) 82%, rgba(0,0,0,.22) 93%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 66% 74% at 50% 42%, #000 32%, rgba(0,0,0,.93) 52%, rgba(0,0,0,.58) 72%, rgba(0,0,0,.2) 88%, transparent 100%);
+  mask-image: radial-gradient(ellipse 66% 74% at 50% 42%, #000 32%, rgba(0,0,0,.93) 52%, rgba(0,0,0,.58) 72%, rgba(0,0,0,.2) 88%, transparent 100%);
   animation: spriteBreathe 4.6s ease-in-out infinite;
   transition: filter .45s ease, opacity .28s ease, transform .45s cubic-bezier(.22,.8,.36,1);
   will-change: transform;
