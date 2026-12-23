@@ -223,11 +223,11 @@ service cloud.firestore {
       allow get: if miyeonsiAdmin() || (miyeonsiSignedIn() && request.auth.uid == uid);
       allow list: if miyeonsiAdmin();
       allow create: if miyeonsiSignedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['slates','baseSlates','unlocks','progress','createdAt','updatedAt'])
+        && request.resource.data.keys().hasOnly(['slates','baseSlates','unlocks','progress','createdAt','updatedAt','betaSlate99Granted'])
         && request.resource.data.keys().hasAll(['slates','baseSlates','unlocks','progress','createdAt','updatedAt'])
         && request.resource.data.slates is int
-        && request.resource.data.slates == 3
-        && request.resource.data.baseSlates == 3
+        && request.resource.data.slates == 99
+        && request.resource.data.baseSlates == 99
         && miyeonsiUnlockKeysOk(request.resource.data.unlocks)
         && request.resource.data.unlocks.routes.size() == 0
         && request.resource.data.unlocks.clues.size() == 0
@@ -239,10 +239,19 @@ service cloud.firestore {
         && request.resource.data.updatedAt is int;
       allow update: if miyeonsiAdmin() || (
         miyeonsiSignedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slates','unlocks','progress','updatedAt'])
         && request.resource.data.slates is int
         && request.resource.data.slates >= 0
-        && request.resource.data.slates <= resource.data.slates
+        && (
+          // 일반 업데이트(소모·진행 저장): 슬레이트는 감소만
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slates','unlocks','progress','updatedAt'])
+            && request.resource.data.slates <= resource.data.slates)
+          ||
+          // 베타 1회 99개 지급: 아직 플래그가 없는 유저만 max(현재, 99)로 정확히 1회 상향 + 플래그 저장 (재지급 불가)
+          (resource.data.get('betaSlate99Granted', false) != true
+            && request.resource.data.betaSlate99Granted == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slates','betaSlate99Granted','updatedAt'])
+            && request.resource.data.slates == (resource.data.slates < 99 ? 99 : resource.data.slates))
+        )
         && request.resource.data.baseSlates == resource.data.baseSlates
         && request.resource.data.createdAt == resource.data.createdAt
         && miyeonsiUnlockKeysOk(request.resource.data.unlocks)

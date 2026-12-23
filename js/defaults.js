@@ -4,6 +4,7 @@
    ============================================================ */
 
 export const BRAND = '팔레트 : 미연시';
+export const DEFAULT_SLATES = 99;                        // 신규/기본 유저 초기 슬레이트 (베타 1회 99개 지급)
 
 export const PACKS = [
   { id: 'p1', count: 1, price: 2200, label: '가볍게 체험 · 프로토타입 예시값' },

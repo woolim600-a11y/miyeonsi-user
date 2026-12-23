@@ -16,14 +16,14 @@ import {
   collection, query, where, orderBy, limit, runTransaction, addDoc
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import {
-  BRAND, PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost, safeTitle,
+  BRAND, DEFAULT_SLATES, PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost, safeTitle,
   MBTI_LIST, HARU_MBTI, compatOf, ENDINGS, endingById, CARDS, cardById, CARD_TIERS,
   LIMITED_NOTICE, VOICE_CLIPS, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
 } from "./defaults.js";
-import { HARU_STORY as STORY } from "./story-haru.js?v=geukya6";
-import { vnAudio } from "./audio.js?v=geukya5";
+import { HARU_STORY as STORY } from "./story-haru.js?v=geukya9";
+import { vnAudio } from "./audio.js?v=geukya9";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -49,7 +49,7 @@ let authMode = 'login';
 let authBusy = false;
 let afterAuthTarget = null;
 let state = {
-  slates: 3,
+  slates: DEFAULT_SLATES,
   settings: { ...DEFAULT_SETTINGS },
   unlocks: emptyUnlocks(),
   progress: {},
@@ -476,13 +476,28 @@ async function ensureUserDoc(userUid) {
   if (snap.exists()) return;
   const now = Date.now();
   await setDoc(ref, {
-    slates: 3,
-    baseSlates: 3,
+    slates: DEFAULT_SLATES,
+    baseSlates: DEFAULT_SLATES,
+    betaSlate99Granted: true,
     unlocks: emptyUnlocks(),
     progress: {},
     createdAt: now,
     updatedAt: now
   });
+}
+
+/* ---------- 베타 1회 슬레이트 99개 지급 (기존 유저 포함 · betaSlate99Granted 플래그로 무한 리필 방지) ---------- */
+let betaGrantPending = false;
+async function applyBetaSlate99Grant(userUid, d) {
+  if (betaGrantPending) return;
+  betaGrantPending = true;
+  const cur = Number(d.slates || 0);
+  const next = Math.max(cur, DEFAULT_SLATES);
+  try {
+    await updateDoc(doc(db, 'miyeonsi_users', userUid), { slates: next, betaSlate99Granted: true, updatedAt: nextUpdatedAt() });
+    if (userUid === uid) { state.slates = next; renderTop(); }
+  } catch (e) { console.warn('[miyeonsi] beta slate grant', e); }
+  finally { betaGrantPending = false; }
 }
 
 function subscribeUser(userUid) {
@@ -496,6 +511,7 @@ function subscribeUser(userUid) {
     state.slates = Number(d.slates || 0);
     state.unlocks = d.unlocks || emptyUnlocks();
     state.progress = d.progress || {};
+    if (d.betaSlate99Granted !== true) applyBetaSlate99Grant(userUid, d);
     renderAll();
   }, (e) => console.warn('[miyeonsi] user snapshot', e));
 }
@@ -831,10 +847,37 @@ function ensureProg(cid) {
   if (typeof p.line !== 'number') p.line = 0;
   return p;
 }
+function freshProg() { return { scene: STORY.start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null }; }
 function resetProg(cid) {
-  const p = { scene: STORY.start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null };
+  const p = freshProg();
   state.progress = { ...(state.progress || {}), [cid]: p };
   saveProgress();
+}
+
+/* ---------- ↺ 처음부터 다시하기: 스토리 진행(Ch.1-1) + 세이브 슬롯 전체 초기화 ----------
+   유지: 계정·닉네임·MBTI/변경 횟수·코인·슬레이트(betaSlate99Granted 포함)·엔딩 도감·카드·보이스/DLC·BGM/SFX 설정 */
+function resetStoryAndSlots() {
+  const cid = activeCharId;
+  state.progress = { ...(state.progress || {}), [cid]: freshProg() };
+  state.progress = { ...state.progress, meta: { ...metaRaw(), saves: {} } };
+  vnHistory = []; vnSeen = new Set();
+  resetVnTransient();
+  closeVnDrawer();
+  saveProgress({ immediate: true });
+  if (currentView !== 'play') switchView('play'); else renderAll();
+  toast('스토리와 세이브 슬롯이 초기화되었습니다.');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function confirmResetStory() {
+  closeVnDrawer();
+  showModal({
+    title: '↺ 처음부터 다시하기',
+    msg: '스토리 진행과 저장된 세이브 슬롯이 모두 초기화됩니다. (계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?',
+    buttons: [
+      { label: '취소', cls: 'ghost' },
+      { label: '초기화하고 Ch.1-1부터', onClick: () => resetStoryAndSlots() }
+    ]
+  });
 }
 
 function goScene(cid, sceneId) {
@@ -1413,7 +1456,7 @@ function renderStory(c) {
         <div class="row" style="justify-content:center;margin-top:12px;">
           <button class="btn sm ghost" id="endToCollection">엔딩 도감</button>
           <button class="btn sm ghost" id="endToCards">카드 컬렉션</button>
-          <button class="btn sm" id="endReplay">다시 플레이</button>
+          <button class="btn sm" id="endReplay">↺ 처음부터 다시하기</button>
         </div>
       </div>`;
     if (endingEnterPending) {
@@ -1422,7 +1465,7 @@ function renderStory(c) {
     }
     $('endToCollection').onclick = () => { collectionTab = 'endings'; switchView('collection'); };
     $('endToCards').onclick = () => { collectionTab = 'cards'; switchView('collection'); };
-    $('endReplay').onclick = () => { resetProg(c.id); toast('처음부터 다시 시작해요!'); renderPlay(); };
+    $('endReplay').onclick = confirmResetStory;
   } else {
     endEl.style.display = 'none';
     endEl.innerHTML = '';
@@ -2148,10 +2191,9 @@ $('goHomeBtn').onclick = () => switchView('home');
 $('openShopBtn').onclick = () => openShopGuarded();
 $('backFromPlayBtn').onclick = () => switchView('home');
 $('backFromShopBtn').onclick = () => switchView(lastView);
-$('resetRouteBtn').onclick = () => {
-  if (!confirm('처음부터 다시 시작할까요? (호감도 20 · 진행도 초기화 · 해금한 카드/엔딩은 유지)')) return;
-  resetProg(activeCharId); vnHistory = []; vnSeen = new Set(); toast('처음 장면으로 돌아왔어요.'); renderPlay();
-};
+$('resetRouteBtn') && ($('resetRouteBtn').onclick = confirmResetStory);
+$('vnResetBtn')?.addEventListener('click', confirmResetStory);
+$('vnResetTopBtn')?.addEventListener('click', confirmResetStory);
 
 /* ---------- VN 컨트롤 바 (AUTO · SKIP · LOG · HIDE · BGM/SFX · 메뉴) ---------- */
 $('btnAuto').onclick = () => {
@@ -2278,6 +2320,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rend
 
 /* ---------- 부팅: 익명 게스트 → 회원 로그인/가입(uid 승격) → 내 문서 보장 → 실시간 구독 ---------- */
 function resetUserState() {
+  betaGrantPending = false;
   state.slates = 0;
   state.unlocks = emptyUnlocks();
   state.progress = {};
