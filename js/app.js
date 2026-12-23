@@ -23,7 +23,7 @@ import {
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
 } from "./defaults.js";
 import { HARU_STORY as STORY } from "./story-haru.js";
-import { vnAudio } from "./audio.js?v=geukya4";
+import { vnAudio } from "./audio.js?v=geukya5";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -71,7 +71,7 @@ const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥
 
 /* ---------- 유틸 ---------- */
 /* 극야 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
-const GEUKYA_V = 'geukya4';
+const GEUKYA_V = 'geukya5';
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
   return u.replace(/^(assets\/(?:dj-haru-(?:normal|secret)|geukya-[a-z]+)\.png)(?:\?[^#]*)?/, `$1?v=${GEUKYA_V}`);
@@ -113,6 +113,8 @@ function applyGeukyaExpr(expr) {
   void el.offsetWidth;
   el.src = GEUKYA_EXPR[key];
   el.classList.add(`expr-${key}`, 'expr-swap');
+  // 01~05는 투명 배경 컷아웃(카드 프레임 없음) · 06-hidden은 기존 심야 부스 프레임 유지
+  if (key !== 'hidden') el.classList.add('vn-sprite--alpha');
 }
 /* 6종 프리로드 — 표정 전환 시 깜빡임 방지 */
 Object.values(GEUKYA_EXPR).forEach(s => { const im = new Image(); im.src = s; });
@@ -1285,7 +1287,7 @@ function renderCharGrid() {
     card.className = 'char-card';
     card.innerHTML = `
       <div class="char-thumb">
-        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya4')}" alt="${esc(c.name)}">
+        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya5')}" alt="${esc(c.name)}">
         <span class="char-tag">${esc(c.tag || '가상 샘플 DJ')}</span>
         <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost ?? 1}개`}</span>
       </div>
@@ -1316,7 +1318,7 @@ function renderStory(c) {
   if (c.id !== 'haru') {
     // 관리자에서 추가된 다른 크리에이터: v4 데모 시나리오 준비 안내
     $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
-    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya4';
+    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya5';
     $('vnSprite').className = 'sprite';
     $('vnSprite').dataset.expr = '';
     $('sceneLabel').textContent = '준비 중';
@@ -1339,7 +1341,7 @@ function renderStory(c) {
   const compat = compatOf(m.mbti);
 
   const sceneBg = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png')
-    : sc.bg === 'convenience' ? 'assets/bg-convenience.png?v=geukya4'
+    : sc.bg === 'convenience' ? 'assets/bg-convenience.png?v=geukya5'
     : (c.normalBg || 'assets/bg-campus.png');
   if ($('vnBg').dataset.src !== sceneBg) { $('vnBg').src = sceneBg; $('vnBg').dataset.src = sceneBg; }
   const stageEl = $('stageBox');

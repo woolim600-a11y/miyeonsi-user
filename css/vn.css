@@ -147,17 +147,23 @@
 }
 /* 장면 밝기에 맞춘 스프라이트 톤 보정 — 낮·오후는 살짝 밝고 부드럽게 */
 .vn-stage.mood-morning .sprite-wrap,
-.vn-stage.mood-noon .sprite-wrap { filter: brightness(1.1) contrast(.96) saturate(1.04); }
+.vn-stage.mood-noon .sprite-wrap { filter: brightness(1.06) contrast(.98) saturate(1.03); }
 .vn-stage.mood-sunset .sprite-wrap,
-.vn-stage.mood-dusk .sprite-wrap { filter: brightness(1.05) saturate(1.03) sepia(.04); }
-.vn-stage.mood-convenience .sprite-wrap { filter: brightness(1.08) contrast(.97) saturate(1.03); }
-.vn-stage.mood-rain .sprite-wrap { filter: brightness(1.03) saturate(.98); }
-/* 1팀장이 투명 PNG를 넘겨주면 이 클래스만 붙이면 됨 (페더링·박스 배경 해제) */
+.vn-stage.mood-dusk .sprite-wrap { filter: brightness(1.03) saturate(1.03) sepia(.03); }
+.vn-stage.mood-convenience .sprite-wrap { filter: brightness(1.04) contrast(.98) saturate(1.02); }
+.vn-stage.mood-rain .sprite-wrap { filter: brightness(1.02) saturate(.98); }
+/* 투명 배경 컷아웃 PNG(01~05): 사각 카드 배경·페더링 마스크·박스 섀도우 제거 — 실루엣을 따라가는 드롭 섀도우만 */
 .vn-stage .sprite.vn-sprite--alpha {
   background: transparent; border-radius: 0;
   -webkit-mask-image: none; mask-image: none;
   box-shadow: none;
-  filter: drop-shadow(0 22px 36px rgba(0,0,0,.42)) drop-shadow(0 0 28px rgba(160,140,255,.25));
+  filter: drop-shadow(0 18px 26px rgba(8,10,28,.5)) drop-shadow(0 0 22px rgba(120,96,220,.18));
+}
+/* 06-hidden(심야 부스 배경)만 기존 프레임 카드 스타일 유지 */
+.vn-stage .sprite.expr-hidden {
+  border-radius: 22px; background: #1a1626;
+  -webkit-mask-image: radial-gradient(ellipse 66% 74% at 50% 42%, #000 32%, rgba(0,0,0,.93) 52%, rgba(0,0,0,.58) 72%, rgba(0,0,0,.2) 88%, transparent 100%);
+  mask-image: radial-gradient(ellipse 66% 74% at 50% 42%, #000 32%, rgba(0,0,0,.93) 52%, rgba(0,0,0,.58) 72%, rgba(0,0,0,.2) 88%, transparent 100%);
 }
 @keyframes exprSwap {
   0% { opacity: .34; transform: scale(1.022) translateY(2px); }
@@ -178,6 +184,8 @@
 .vn-stage .sprite.expr-night { filter: saturate(.95) brightness(.86) hue-rotate(-8deg) drop-shadow(0 22px 40px rgba(80,120,255,.30)); }
 .vn-stage .sprite.expr-sad, .vn-stage .sprite.sad { filter: grayscale(.55) brightness(.8) drop-shadow(0 22px 36px rgba(0,0,0,.45)); }
 .vn-stage .sprite.expr-default { filter: drop-shadow(0 22px 36px rgba(0,0,0,.42)); }
+/* 컷아웃(투명) 스프라이트에서는 표현별 사각 박스 섀도우를 걷어내고 실루엣 드롭 섀도우만 남긴다 */
+.vn-stage .sprite-wrap .sprite.vn-sprite--alpha { box-shadow: none; background: transparent; }
 @media (max-width: 560px) { .vn-stage .sprite { border-radius: 18px; max-height: min(60vh, 480px); max-width: 82%; } }
 
 /* HUD */
