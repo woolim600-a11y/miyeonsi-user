@@ -69,6 +69,11 @@ const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
 
 /* ---------- 유틸 ---------- */
+/* 극야 일러스트 교체 캐시 버스트 — DB에 저장된 옛 경로에도 자동 적용 */
+function geukyaV(u) {
+  return typeof u === 'string' ? u.replace(/^(assets\/dj-haru-(?:normal|secret)\.png)(?!\?)/, '$1?v=geukya1') : u;
+}
+
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
@@ -497,7 +502,7 @@ async function slateTx(payload) {
     const progress = ud.progress || {};
     const c = getChar(payload.charId || activeCharId) || state.chars[0];
     const charId = c ? c.id : 'haru';
-    const charName = c ? c.name : '하루';
+    const charName = c ? c.name : '극야';
 
     const nextUnlocks = {
       routes: { ...(unlocks.routes || {}) }, clues: { ...(unlocks.clues || {}) },
@@ -667,8 +672,8 @@ function selectMbti(type) {
   doSpend({ kind: 'mbti', mbti: type }, {
     title: isChange ? 'MBTI 변경' : 'MBTI 선택',
     desc: isChange
-      ? `MBTI를 ${meta.mbti} → ${type}(으)로 변경해요.\n하루(${HARU_MBTI})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}\n※ 변경 최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개 (프로토타입 예시값)`
-      : `MBTI를 ${type}(으)로 선택해요. (최초 선택 무료)\n하루(${HARU_MBTI})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}`,
+      ? `MBTI를 ${meta.mbti} → ${type}(으)로 변경해요.\n극야(${HARU_MBTI})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}\n※ 변경 최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개 (프로토타입 예시값)`
+      : `MBTI를 ${type}(으)로 선택해요. (최초 선택 무료)\n극야(${HARU_MBTI})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}`,
     onDone: (res) => {
       if (res.already) return;
       toast(isChange ? `MBTI 변경 완료 → ${type} (${c.tone}·${c.diff})` : `MBTI 선택 완료 → ${type} (${c.tone}·${c.diff})`);
@@ -799,7 +804,7 @@ function handleChoice(c, sc, scId, ch) {
     return;
   }
   if (kind === 'questionEdge') {
-    promptTicketPurchase('배드엔딩 직전 — 질문권으로 하루의 진심을 물어보세요.', () => {
+    promptTicketPurchase('배드엔딩 직전 — 질문권으로 극야의 진심을 물어보세요.', () => {
       const p = ensureProg(cid);
       consumeQuestion(() => {
         applyAff(p, 25); p.flags.rescued = true;
@@ -842,7 +847,7 @@ function handleChoice(c, sc, scId, ch) {
     return;
   }
   if (kind === 'questionFinal') {
-    promptTicketPurchase('마지막 선택 — 질문권으로 하루의 진심을 확인해요.', () => {
+    promptTicketPurchase('마지막 선택 — 질문권으로 극야의 진심을 확인해요.', () => {
       const p = ensureProg(cid);
       consumeQuestion(() => {
         applyAff(p, 10);
@@ -1117,7 +1122,7 @@ function renderMbti() {
   if (m.mbti) {
     cur.innerHTML = `<span class="mbti-big">${esc(m.mbti)}</span>${compatChipHTML(m.mbti)}<span class="muted" style="flex-basis:100%;">${esc(c.desc)}</span>`;
   } else {
-    cur.innerHTML = `<span class="mbti-big" style="color:var(--ink-soft);">MBTI 미선택</span><span class="compat-chip compat-미설정">상성 미판정</span><span class="muted" style="flex-basis:100%;">16개 MBTI 중 하나를 고르면 하루(${HARU_MBTI})와의 상성이 실시간으로 판정돼요. (최초 선택 무료)</span>`;
+    cur.innerHTML = `<span class="mbti-big" style="color:var(--ink-soft);">MBTI 미선택</span><span class="compat-chip compat-미설정">상성 미판정</span><span class="muted" style="flex-basis:100%;">16개 MBTI 중 하나를 고르면 극야(${HARU_MBTI})와의 상성이 실시간으로 판정돼요. (최초 선택 무료)</span>`;
   }
   const grid = $('mbtiGrid');
   grid.innerHTML = '';
@@ -1143,7 +1148,7 @@ function renderCharGrid() {
     card.className = 'char-card';
     card.innerHTML = `
       <div class="char-thumb">
-        <img src="${esc(c.avatar || 'assets/dj-haru-normal.png')}" alt="${esc(c.name)}">
+        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya1')}" alt="${esc(c.name)}">
         <span class="char-tag">${esc(c.tag || '가상 샘플 DJ')}</span>
         <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost ?? 1}개`}</span>
       </div>
@@ -1174,7 +1179,7 @@ function renderStory(c) {
   if (c.id !== 'haru') {
     // 관리자에서 추가된 다른 크리에이터: v4 데모 시나리오 준비 안내
     $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
-    $('vnSprite').src = c.avatar || 'assets/dj-haru-normal.png';
+    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya1';
     $('vnSprite').className = 'sprite';
     $('sceneLabel').textContent = '준비 중';
     $('speakerName').textContent = c.name;
@@ -1197,7 +1202,7 @@ function renderStory(c) {
 
   $('vnBg').src = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png') : (c.normalBg || 'assets/bg-campus.png');
   const useSecret = sc.img === 'secret' || sc.img === 'night';
-  $('vnSprite').src = useSecret ? 'assets/dj-haru-secret.png' : (c.avatar || 'assets/dj-haru-normal.png');
+  $('vnSprite').src = useSecret ? 'assets/dj-haru-secret.png?v=geukya1' : (geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya1');
   $('vnSprite').className = `sprite expr-${sc.img || 'normal'}${(sc.img === 'sad' || p.aff < 25) ? ' sad' : ''}`;
   const stageEl = $('stageBox');
   if (stageEl) stageEl.className = `vn-stage mood-${sc.mood || 'noon'}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
@@ -1351,7 +1356,7 @@ function effectiveLines(sc) {
     const m = getMeta();
     const key = m.mbti ? compatOf(m.mbti).diff : '보통';
     const bt = sc.mbtiBranch.lines[key];
-    if (bt) base.splice(Math.min(sc.mbtiBranch.at ?? 0, base.length), 0, { who: '하루', text: bt, branch: true });
+    if (bt) base.splice(Math.min(sc.mbtiBranch.at ?? 0, base.length), 0, { who: '극야', text: bt, branch: true });
   }
   return base;
 }
@@ -1489,7 +1494,7 @@ function renderCards() {
     div.className = 'card-item' + (owned ? ' got' : ' locked');
     div.innerHTML = `
       <div class="ci-thumb">
-        <img class="${esc(card.fx)}" src="${esc(card.src)}" alt="${esc(card.name)}">
+        <img class="${esc(card.fx)}" src="${esc(geukyaV(card.src))}" alt="${esc(card.name)}">
         <span class="ci-tier tier-${TIER_KEY[card.tier]}">${esc(card.tier)}</span>
         ${owned ? '<span class="ci-owned">보유</span>' : `<div class="ci-lock">슬레이트 ${cost}개로 소장</div>`}
       </div>
@@ -1499,7 +1504,7 @@ function renderCards() {
       </div>`;
     div.onclick = () => {
       if (owned) {
-        showModal({ title: `[${card.tier}] ${card.name}`, msg: card.hint, imgSrc: card.src, buttons: [{ label: '닫기' }] });
+        showModal({ title: `[${card.tier}] ${card.name}`, msg: card.hint, imgSrc: geukyaV(card.src), buttons: [{ label: '닫기' }] });
       } else {
         doSpend({ kind: 'card', itemId: card.id, charId: 'haru' }, {
           title: `${card.tier} 카드 소장`,
@@ -1716,7 +1721,7 @@ $('playQuestionBtn').onclick = () => {
   const m = getMeta();
   showModal({
     title: `질문권 ${m.inv.question}개 보유`,
-    msg: `질문권은 배드엔딩 직전(호감도 25 미만) 또는 마지막 선택에서 사용해요.\n위기를 넘기거나 하루의 진심을 물어볼 수 있어요.\n\n보유 슬레이트 ${state.slates}개 · 질문권 단가 슬레이트 ${ITEM_PRICES.question}개 (프로토타입 예시값)`,
+    msg: `질문권은 배드엔딩 직전(호감도 25 미만) 또는 마지막 선택에서 사용해요.\n위기를 넘기거나 극야의 진심을 물어볼 수 있어요.\n\n보유 슬레이트 ${state.slates}개 · 질문권 단가 슬레이트 ${ITEM_PRICES.question}개 (프로토타입 예시값)`,
     buttons: [{ label: '닫기', cls: 'ghost' }, { label: '질문권 1개 구매', onClick: () => buyItem('question') }]
   });
 };
