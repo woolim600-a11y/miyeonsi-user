@@ -23,6 +23,7 @@ import {
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
 } from "./defaults.js";
 import { HARU_STORY as STORY } from "./story-haru.js";
+import { vnAudio } from "./audio.js?v=geukya4";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -69,19 +70,21 @@ const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
 
 /* ---------- 유틸 ---------- */
-/* 극야 일러스트 교체 캐시 버스트 — DB에 저장된 옛 경로에도 자동 적용 */
+/* 극야 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
+const GEUKYA_V = 'geukya4';
 function geukyaV(u) {
-  return typeof u === 'string' ? u.replace(/^(assets\/dj-haru-(?:normal|secret)\.png)(?!\?)/, '$1?v=geukya3') : u;
+  if (typeof u !== 'string') return u;
+  return u.replace(/^(assets\/(?:dj-haru-(?:normal|secret)|geukya-[a-z]+)\.png)(?:\?[^#]*)?/, `$1?v=${GEUKYA_V}`);
 }
 
 /* 극야 표정 세트 6종 (864×1152 · 보라-인디고 야간 배경 통일) — 장면 태그 + 대사 문맥 연동 */
 const GEUKYA_EXPR = {
-  default:   'assets/geukya-default.png?v=geukya3',
-  cold:      'assets/geukya-cold.png?v=geukya3',
-  sleepy:    'assets/geukya-sleepy.png?v=geukya3',
-  smirk:     'assets/geukya-smirk.png?v=geukya3',
-  flustered: 'assets/geukya-flustered.png?v=geukya3',
-  hidden:    'assets/geukya-hidden.png?v=geukya3',
+  default:   `assets/geukya-default.png?v=${GEUKYA_V}`,
+  cold:      `assets/geukya-cold.png?v=${GEUKYA_V}`,
+  sleepy:    `assets/geukya-sleepy.png?v=${GEUKYA_V}`,
+  smirk:     `assets/geukya-smirk.png?v=${GEUKYA_V}`,
+  flustered: `assets/geukya-flustered.png?v=${GEUKYA_V}`,
+  hidden:    `assets/geukya-hidden.png?v=${GEUKYA_V}`,
 };
 /* 기존 장면 표정 태그(img) → 신규 6종 매핑 */
 const GEUKYA_TAG = { normal: 'default', smile: 'smirk', blush: 'flustered', serious: 'cold', secret: 'hidden', night: 'hidden', sad: 'cold' };
@@ -113,6 +116,60 @@ function applyGeukyaExpr(expr) {
 }
 /* 6종 프리로드 — 표정 전환 시 깜빡임 방지 */
 Object.values(GEUKYA_EXPR).forEach(s => { const im = new Image(); im.src = s; });
+
+/* ---------- 장면 메타: 세부 챕터(Ch.1-1 · Ch.1-2 …) + 전체 진행률 ----------
+   기존 39장면을 줄이지 않고, 메인 경로 기준으로 각 챕터 안의 파트 번호를 매긴다.
+   오답 분기 노드(d5_w*, d5_bad)는 직전 파트 번호에 b를 붙여 표시. */
+const SCENE_SEQ = Object.keys(STORY.scenes);
+const SCENE_META = (() => {
+  const scenes = STORY.scenes;
+  const meta = {};
+  const chOf = id => scenes[id].ch || `Ch.${scenes[id].day || 1}`;
+  const mainPath = [];
+  const seen = new Set();
+  let cur = STORY.start;
+  while (cur && scenes[cur] && !seen.has(cur)) {
+    seen.add(cur); mainPath.push(cur);
+    const sc = scenes[cur];
+    let nxt = sc.next || null;
+    if (!nxt && Array.isArray(sc.choices)) {
+      const ch = sc.choices.find(x => x.next) || null;
+      nxt = ch ? ch.next : null;
+    }
+    cur = nxt;
+  }
+  const chCount = {};
+  mainPath.forEach(id => {
+    const ch = chOf(id); chCount[ch] = (chCount[ch] || 0) + 1;
+    meta[id] = { label: `${ch}-${chCount[ch]}`, sub: chCount[ch], ch };
+  });
+  let guard = 0;
+  while (Object.keys(meta).length < SCENE_SEQ.length && guard++ < 6) {
+    SCENE_SEQ.forEach(id => {
+      if (meta[id]) return;
+      const ch = chOf(id);
+      for (const pid of SCENE_SEQ) {
+        if (!meta[pid] || chOf(pid) !== ch) continue;
+        const ps = scenes[pid];
+        const outs = new Set();
+        if (ps.next) outs.add(ps.next);
+        (ps.choices || []).forEach(x => { if (x.next) outs.add(x.next); });
+        if (outs.has(id)) {
+          const pl = meta[pid];
+          meta[id] = { label: pl.branch ? pl.label : `${pl.label}b`, sub: pl.sub, ch, branch: true };
+          return;
+        }
+      }
+    });
+  }
+  SCENE_SEQ.forEach(id => {
+    if (meta[id]) return;
+    const ch = chOf(id); chCount[ch] = (chCount[ch] || 0) + 1;
+    meta[id] = { label: `${ch}-${chCount[ch]}`, sub: chCount[ch], ch };
+  });
+  SCENE_SEQ.forEach((id, i) => { meta[id].index = i + 1; meta[id].total = SCENE_SEQ.length; });
+  return meta;
+})();
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -681,6 +738,38 @@ function rollDropId(compat) {
   return id;
 }
 
+/* ---------- 마이크로 피드백: 호감도 플로팅 토스트 · 화면 펄스/글로우 ---------- */
+let vnFxTimer = null;
+const vnHiddenSeen = new Set();
+let endingEnterPending = false;
+function vnPulse(kind = 'good') {
+  const layer = $('vnFxLayer'); if (!layer) return;
+  layer.classList.remove('pulse-good', 'pulse-bad', 'pulse-hidden');
+  void layer.offsetWidth;
+  layer.classList.add(kind === 'bad' ? 'pulse-bad' : kind === 'hidden' ? 'pulse-hidden' : 'pulse-good');
+  clearTimeout(vnFxTimer);
+  vnFxTimer = setTimeout(() => layer.classList.remove('pulse-good', 'pulse-bad', 'pulse-hidden'), 1150);
+}
+function floatAff(delta) {
+  if (currentView !== 'play') return;
+  const layer = $('affFloatLayer'); if (!layer) return;
+  const n = Number(delta) || 0;
+  if (!n) return;
+  const el = document.createElement('span');
+  el.className = `aff-float ${n > 0 ? 'up' : 'down'}`;
+  el.textContent = n > 0 ? `♥ +${n}` : `♥ ${n}`;
+  const chip = $('affinityFill')?.closest('.aff-chip');
+  const stage = $('stageBox');
+  if (chip && stage) {
+    const r = chip.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    el.style.right = `${Math.max(10, Math.round(sr.right - r.right))}px`;
+    el.style.top = `${Math.max(6, Math.round(r.bottom - sr.top + 4))}px`;
+  }
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 1250);
+}
+
 /* ---------- MBTI 상성 · 호감도 ---------- */
 function applyAff(p, delta) {
   const compat = compatOf(getMeta().mbti);
@@ -690,6 +779,10 @@ function applyAff(p, delta) {
     else if (compat.diff === '어려움') d = Math.round(d * 0.8);
   }
   p.aff = Math.max(0, Math.min(100, (Number(p.aff) || 0) + d));
+  if (d !== 0) {
+    floatAff(d);
+    if (d > 0) vnAudio.playSfx('affup');
+  }
   return p.aff;
 }
 
@@ -918,8 +1011,10 @@ function handleChoice(c, sc, scId, ch) {
         p.flags.memoryOk = true;
         const got = grantCards(['n2']);
         toast(`기억 체크 성공! 호감도 +${ch.aff || 18}${got.length ? ' · 노말 카드 「복도의 아침」 해금' : ''}`);
+        vnPulse('good');
       } else {
         p.aff = 0; p.flags.memoryOk = false;
+        vnPulse('bad');
         showModal({ title: '기억 체크 실패!', msg: '복숭아 알레르기를 기억하지 못했어요.\n호감도가 0으로 폭락했습니다! (경고)\n\n배드엔딩 직전에서 질문권으로만 구제할 수 있어요.', buttons: [{ label: '계속' }] });
       }
     } else {
@@ -949,6 +1044,8 @@ function resolveEnding(cid, kind) {
     else endingId = 'bad_cold';
   }
   const e = endingById(endingId) || ENDINGS[0];
+  endingEnterPending = true;
+  vnAudio.playSfx('ending');
   const prevEnds = meta.endings || {};
   const firstTime = !prevEnds[endingId];
   const newEnds = { ...prevEnds, [endingId]: prevEnds[endingId] || Date.now() };
@@ -1116,7 +1213,7 @@ function renderTabs() {
 function switchView(name) {
   if (!VIEW_IDS[name]) name = 'home';
   if (name !== 'shop') lastView = name;
-  if (name !== 'play') resetVnTransient();
+  if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); }
   currentView = name;
   // 첫 스토리 입장 시 노말 카드 「첫 만남」 자동 해금 (첫 만남 장면 도달 연동)
   if (name === 'play') {
@@ -1188,7 +1285,7 @@ function renderCharGrid() {
     card.className = 'char-card';
     card.innerHTML = `
       <div class="char-thumb">
-        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya3')}" alt="${esc(c.name)}">
+        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya4')}" alt="${esc(c.name)}">
         <span class="char-tag">${esc(c.tag || '가상 샘플 DJ')}</span>
         <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost ?? 1}개`}</span>
       </div>
@@ -1219,7 +1316,7 @@ function renderStory(c) {
   if (c.id !== 'haru') {
     // 관리자에서 추가된 다른 크리에이터: v4 데모 시나리오 준비 안내
     $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
-    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya3';
+    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya4';
     $('vnSprite').className = 'sprite';
     $('vnSprite').dataset.expr = '';
     $('sceneLabel').textContent = '준비 중';
@@ -1241,10 +1338,18 @@ function renderStory(c) {
   const m = getMeta();
   const compat = compatOf(m.mbti);
 
-  $('vnBg').src = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png') : (c.normalBg || 'assets/bg-campus.png');
+  const sceneBg = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png')
+    : sc.bg === 'convenience' ? 'assets/bg-convenience.png?v=geukya4'
+    : (c.normalBg || 'assets/bg-campus.png');
+  if ($('vnBg').dataset.src !== sceneBg) { $('vnBg').src = sceneBg; $('vnBg').dataset.src = sceneBg; }
   const stageEl = $('stageBox');
-  if (stageEl) stageEl.className = `vn-stage mood-${sc.mood || 'noon'}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
-  const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sc.ch} · ${sc.title || ''}` : '';
+  if (stageEl) stageEl.className = `vn-stage mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
+  vnAudio.setScene(sc.mood || 'noon');
+  const sm = SCENE_META[scId] || { index: 1, total: SCENE_SEQ.length, label: sc.ch || '' };
+  const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sm.label || sc.ch} · ${sc.title || ''}` : '';
+  const spFill = $('sceneProgressFill'), spLabel = $('sceneProgressLabel');
+  if (spFill) spFill.style.width = `${Math.round(((sm.index || 1) / (sm.total || SCENE_SEQ.length)) * 1000) / 10}%`;
+  if (spLabel) spLabel.textContent = `${sm.index || 1} / ${sm.total || SCENE_SEQ.length}`;
   $('sceneLabel').textContent = sc.place || '';
   $('affinityFill').style.width = `${Math.max(0, Math.min(100, p.aff))}%`;
   $('affinityText').textContent = p.aff;
@@ -1258,6 +1363,9 @@ function renderStory(c) {
     const hl = sc.hiddenLine;
     const unlocked = !!state.unlocks?.clues?.[hl.id];
     hn.style.display = 'flex';
+    hn.classList.add('show');
+    const hk = `${scId}:${hl.id}`;
+    if (!vnHiddenSeen.has(hk)) { vnHiddenSeen.add(hk); vnAudio.playSfx('hidden'); vnPulse('hidden'); }
     if (unlocked) {
       hn.innerHTML = `<span class="hb-text">📖 히든 대사 — “${esc(hl.text)}”<small>해금 완료 · 「${esc(hl.label)}」</small></span>`;
     } else {
@@ -1282,6 +1390,7 @@ function renderStory(c) {
     }
   } else {
     hn.style.display = 'none';
+    hn.classList.remove('show');
     hn.innerHTML = '';
   }
 
@@ -1304,6 +1413,10 @@ function renderStory(c) {
           <button class="btn sm" id="endReplay">다시 플레이</button>
         </div>
       </div>`;
+    if (endingEnterPending) {
+      endingEnterPending = false;
+      endEl.classList.remove('end-enter'); void endEl.offsetWidth; endEl.classList.add('end-enter');
+    }
     $('endToCollection').onclick = () => { collectionTab = 'endings'; switchView('collection'); };
     $('endToCards').onclick = () => { collectionTab = 'cards'; switchView('collection'); };
     $('endReplay').onclick = () => { resetProg(c.id); toast('처음부터 다시 시작해요!'); renderPlay(); };
@@ -1358,7 +1471,8 @@ function renderStory(c) {
       if (disabled) cls += ' locked';
       btn.className = cls;
       btn.innerHTML = `<span>${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}</span><span>${disabled ? '🔒' : '›'}</span>`;
-      btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } handleChoice(c, sc, scId, ch); };
+      btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } vnAudio.playSfx('choice'); handleChoice(c, sc, scId, ch); };
+      btn.addEventListener('pointerenter', () => { if (!disabled) vnAudio.playSfx('hover'); });
       choiceBox.appendChild(btn);
     });
   }
@@ -1418,11 +1532,13 @@ function startTyping(text, cb) {
   const dbox = $('dialogueBox'); if (dbox) dbox.classList.add('typing');
   if (vnSkip) { finishTyping(); return; }
   let i = 0;
+  // 타이핑: 경쾌하게 (18ms → 13ms, 약 1.4배) — 클릭으로 즉시 완성하지 않고 자연스럽게 출력
+  const TYPING_MS = 13;
   vnTyping = setInterval(() => {
     i += 1;
     if (i >= vnFullText.length) { finishTyping(); return; }
     el.textContent = vnFullText.slice(0, i);
-  }, 18);
+  }, TYPING_MS);
 }
 
 function scheduleAuto() {
@@ -1448,22 +1564,26 @@ function advanceStory() {
   const c = getChar(activeCharId); if (!c || c.id !== 'haru') return;
   const p = ensureProg(c.id); if (p.ended) return;
   const sc = STORY.scenes[p.scene]; if (!sc) return;
-  if (!vnTypingDone) { finishTyping(); return; }
+  // 타이핑 중에는 클릭/탭/스페이스로 즉시 완성하지 않음 — 자연 완료를 기다렸다가 다음 줄로
+  if (!vnTypingDone) return;
   const lines = effectiveLines(sc);
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
   if (li < lines.length - 1) {
-    p.line = li + 1; saveProgress(); renderPlay(); return;
+    p.line = li + 1; vnAudio.playSfx('advance'); saveProgress(); renderPlay(); return;
   }
   if (hasChoices) return; // 선택지 대기
   if (sc.ending) { resolveEnding(c.id, sc.ending); return; }
-  if (sc.next) goScene(c.id, sc.next);
+  if (sc.next) { vnAudio.playSfx('advance'); goScene(c.id, sc.next); }
 }
 
 function syncVnControls() {
   const a = $('btnAuto'), s = $('btnSkip');
   if (a) { a.classList.toggle('on', vnAuto); a.textContent = vnAuto ? 'AUTO ●' : 'AUTO'; }
   if (s) { s.classList.toggle('on', vnSkip); s.textContent = vnSkip ? 'SKIP ▶▶' : 'SKIP'; }
+  const bg = $('btnBgm'), sf = $('btnSfx');
+  if (bg) { const on = vnAudio.bgmOn; bg.classList.toggle('on', on); bg.textContent = on ? 'BGM ON' : 'BGM OFF'; bg.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (sf) { const on = vnAudio.sfxOn; sf.classList.toggle('on', on); sf.textContent = on ? 'SFX ON' : 'SFX OFF'; sf.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 }
 
 function openVnLog() {
@@ -1488,6 +1608,7 @@ function resetVnTransient() {
   vnUiHidden = false;
   $('vnLogBack')?.classList.remove('open');
   $('vnDrawer')?.classList.remove('open');
+  $('vnDrawerScrim')?.classList.remove('open');
   $('stageBox')?.classList.remove('ui-hidden');
   syncVnControls();
 }
@@ -1719,11 +1840,12 @@ $('resetRouteBtn').onclick = () => {
   resetProg(activeCharId); vnHistory = []; vnSeen = new Set(); toast('처음 장면으로 돌아왔어요.'); renderPlay();
 };
 
-/* ---------- VN 컨트롤 바 (AUTO · SKIP · LOG · HIDE · 메뉴) ---------- */
+/* ---------- VN 컨트롤 바 (AUTO · SKIP · LOG · HIDE · BGM/SFX · 메뉴) ---------- */
 $('btnAuto').onclick = () => {
   vnAuto = !vnAuto; if (vnAuto) vnSkip = false;
   syncVnControls();
-  if (vnAuto) { if (!vnTypingDone) finishTyping(); else scheduleAuto(); }
+  // 타이핑 중 AUTO를 누르면 즉시 완성하지 않고, 현재 줄이 자연 완료되면 자동 진행 시작
+  if (vnAuto) scheduleAuto();
 };
 $('btnSkip').onclick = () => {
   vnSkip = !vnSkip; if (vnSkip) vnAuto = false;
@@ -1735,14 +1857,25 @@ $('vnLogClose').onclick = closeVnLog;
 $('vnLogBack').addEventListener('click', (e) => { if (e.target === $('vnLogBack')) closeVnLog(); });
 $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); };
 $('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); };
-$('vnMenuBtn').onclick = () => $('vnDrawer')?.classList.toggle('open');
-$('vnDrawerClose').onclick = () => $('vnDrawer')?.classList.remove('open');
+$('btnBgm').onclick = () => { vnAudio.toggleBgm(); syncVnControls(); };
+$('btnSfx').onclick = () => { vnAudio.toggleSfx(); syncVnControls(); };
+
+/* 메뉴 드로어 — X는 pointerdown에서도 즉시 닫고, 배경(스킬) 탭·Esc로도 닫힌다 */
+function openVnDrawer() { $('vnDrawer')?.classList.add('open'); $('vnDrawerScrim')?.classList.add('open'); }
+function closeVnDrawer() { $('vnDrawer')?.classList.remove('open'); $('vnDrawerScrim')?.classList.remove('open'); }
+function toggleVnDrawer() { if ($('vnDrawer')?.classList.contains('open')) closeVnDrawer(); else openVnDrawer(); }
+$('vnMenuBtn').onclick = toggleVnDrawer;
+$('vnDrawerClose').onclick = (e) => { e.preventDefault(); e.stopPropagation(); closeVnDrawer(); };
+$('vnDrawerClose').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); closeVnDrawer(); });
+$('vnDrawerClose').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); closeVnDrawer(); }, { passive: false });
+$('vnDrawerScrim')?.addEventListener('pointerdown', () => closeVnDrawer());
+$('vnDrawerScrim')?.addEventListener('click', closeVnDrawer);
 $('playSaveBtn').onclick = () => { openSaveSheet(); };
 document.addEventListener('keydown', (e) => {
   if (currentView !== 'play') return;
   if (e.key === 'Escape') {
     if ($('vnLogBack')?.classList.contains('open')) closeVnLog();
-    $('vnDrawer')?.classList.remove('open');
+    closeVnDrawer();
     return;
   }
   if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
@@ -1842,6 +1975,7 @@ function startGlobalSubs() {
   subscribeChars();
 }
 
+syncVnControls();
 renderAll();
 renderAuthArea();
 

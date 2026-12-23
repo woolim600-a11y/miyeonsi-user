@@ -332,7 +332,7 @@
     .user-chip { max-width: 128px; } .user-name { max-width: 52px; }
   }
 </style>
-<link rel="stylesheet" href="css/vn.css">
+<link rel="stylesheet" href="css/vn.css?v=geukya4">
 </head>
 <body>
 <div class="app">
@@ -372,7 +372,7 @@
     </div>
     <section class="hero hero-cinema">
       <img class="hero-bg" src="assets/bg-campus.png" alt="하늘색과 연분홍 스튜디오 배경">
-      <img class="hero-char" src="assets/dj-haru-secret.png?v=geukya3" alt="극야">
+      <img class="hero-char" src="assets/dj-haru-secret.png?v=geukya4" alt="극야">
       <div class="hero-in">
         <span class="hero-eyebrow">7일 · 풀스토리 청춘 로맨스 비주얼 노벨</span>
         <h1 id="heroTitle">팔레트 : 미연시</h1>
@@ -446,7 +446,9 @@
         </div>
       </div>
 
-      <div class="sprite-wrap"><img class="sprite" id="vnSprite" src="assets/geukya-default.png?v=geukya3" alt="극야"></div>
+      <div class="sprite-wrap"><img class="sprite" id="vnSprite" src="assets/geukya-default.png?v=geukya4" alt="극야"></div>
+      <div class="vn-fx-layer" id="vnFxLayer" aria-hidden="true"></div>
+      <div class="aff-float-layer" id="affFloatLayer" aria-hidden="true"></div>
 
       <div id="endingContainer" style="display:none;"></div>
 
@@ -454,6 +456,8 @@
         <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
         <div class="choices" id="vnChoices"></div>
         <div class="dialogue" id="dialogueBox">
+          <div class="scene-progress" aria-hidden="true"><span class="sp-fill" id="sceneProgressFill"></span></div>
+          <span class="scene-progress-label" id="sceneProgressLabel" aria-hidden="true">1 / 39</span>
           <span class="speaker" id="speakerName">극야</span>
           <p class="line-text" id="dialogueText"></p>
           <span class="next-hint" id="dialogueNext">다음 ▾</span>
@@ -465,11 +469,14 @@
           <button class="vn-ctrl" id="playSaveBtn">SAVE</button>
           <button class="vn-ctrl" id="playLoadBtn">LOAD</button>
           <button class="vn-ctrl" id="btnHide">HIDE</button>
+          <button class="vn-ctrl on" id="btnBgm" aria-pressed="true">BGM ON</button>
+          <button class="vn-ctrl on" id="btnSfx" aria-pressed="true">SFX ON</button>
         </div>
       </div>
 
       <button class="vn-unhide" id="btnUnhide" aria-label="UI 다시 보기">▣</button>
 
+      <div class="vn-drawer-scrim" id="vnDrawerScrim" aria-hidden="true"></div>
       <aside class="vn-drawer" id="vnDrawer">
         <div class="drawer-head"><strong id="playCharHeader">극야</strong><button class="vn-icon-btn" id="vnDrawerClose" aria-label="닫기">✕</button></div>
         <div class="tool-row" style="margin-top:0;">
@@ -647,6 +654,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/audio.js?v=geukya4"></script>
+<script type="module" src="js/app.js?v=geukya4"></script>
 </body>
 </html>
