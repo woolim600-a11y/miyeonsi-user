@@ -17,11 +17,12 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import {
   BRAND, PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost, safeTitle,
-  MBTI_LIST, HARU_MBTI, compatOf, STORY, ENDINGS, endingById, CARDS, cardById, CARD_TIERS,
+  MBTI_LIST, HARU_MBTI, compatOf, ENDINGS, endingById, CARDS, cardById, CARD_TIERS,
   LIMITED_NOTICE, VOICE_CLIPS, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
 } from "./defaults.js";
+import { HARU_STORY as STORY } from "./story-haru.js";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -699,18 +700,26 @@ function resetProg(cid) {
 function goScene(cid, sceneId) {
   const p = ensureProg(cid);
   let sid = sceneId;
-  if (sid === 's9' && p.aff >= 25) { sid = 's10'; toast('호감도가 충분해서 위기를 넘겼어요!'); }
+  let sc = STORY.scenes[sid];
+  // 배드엔딩 직전 장면: 호감도가 충분하면 위기를 자동으로 넘김
+  if (sc && sc.badEdge && p.aff >= 25 && sc.badEdgePass) {
+    sid = sc.badEdgePass; sc = STORY.scenes[sid];
+    toast('호감도가 충분해서 위기를 넘겼어요!');
+  }
   p.scene = sid; p.line = 0; p.ended = false; p.endingId = null;
-  const sc = STORY.scenes[sid];
   if (sc && sc.hiddenLine && p.hiddenRoll[sid] === undefined) {
     let show = Math.random() < 0.65;
     const anyShown = Object.keys(p.hiddenRoll).some(k => p.hiddenRoll[k] === true);
-    if (!show && sid === 's7' && !anyShown) show = true; // 데모에서 최소 1회 등장 보장
+    if (!show && !anyShown) show = true; // 첫 히든 대사 최소 1회 등장 보장
     p.hiddenRoll[sid] = show;
   }
-  if (sid === 's9') {
+  if (sc && sc.badEdge) {
     const got = grantCards(['n5']);
     if (got.length) toast('노말 카드 「흐린 날의 스튜디오」 해금');
+  }
+  if (sc && sc.grantCard) {
+    const got = grantCards([sc.grantCard]);
+    if (got.length) toast(`[${got[0].tier}] 카드 「${got[0].name}」 해금`);
   }
   saveProgress();
   renderAll();
@@ -1042,6 +1051,8 @@ function renderTop() {
   $('slateBalance').textContent = state.slates;
   const m = getMeta();
   $('coinBalance').textContent = m.coins;
+  const vc = $('vnCoinHud'); if (vc) vc.textContent = m.coins;
+  const vs = $('vnSlateHud'); if (vs) vs.textContent = state.slates;
   const c2 = $('coinBalance2'); if (c2) c2.textContent = m.coins;
   const inv = $('invSummary'); if (inv) inv.textContent = `세이브 ${m.inv.save} · 질문권 ${m.inv.question}`;
   const isc = $('invSaveCount'); if (isc) isc.textContent = m.inv.save;
@@ -1060,6 +1071,7 @@ function renderTabs() {
 function switchView(name) {
   if (!VIEW_IDS[name]) name = 'home';
   if (name !== 'shop') lastView = name;
+  if (name !== 'play') resetVnTransient();
   currentView = name;
   // 첫 스토리 입장 시 노말 카드 「첫 만남」 자동 해금 (첫 만남 장면 도달 연동)
   if (name === 'play') {
@@ -1184,8 +1196,12 @@ function renderStory(c) {
   const compat = compatOf(m.mbti);
 
   $('vnBg').src = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png') : (c.normalBg || 'assets/bg-campus.png');
-  $('vnSprite').src = c.avatar || 'assets/dj-haru-normal.png';
-  $('vnSprite').className = 'sprite' + ((sc.img === 'sad' || p.aff < 25) ? ' sad' : '');
+  const useSecret = sc.img === 'secret' || sc.img === 'night';
+  $('vnSprite').src = useSecret ? 'assets/dj-haru-secret.png' : (c.avatar || 'assets/dj-haru-normal.png');
+  $('vnSprite').className = `sprite expr-${sc.img || 'normal'}${(sc.img === 'sad' || p.aff < 25) ? ' sad' : ''}`;
+  const stageEl = $('stageBox');
+  if (stageEl) stageEl.className = `vn-stage mood-${sc.mood || 'noon'}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
+  const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sc.ch} · ${sc.title || ''}` : '';
   $('sceneLabel').textContent = sc.place || '';
   $('affinityFill').style.width = `${Math.max(0, Math.min(100, p.aff))}%`;
   $('affinityText').textContent = p.aff;
@@ -1253,22 +1269,26 @@ function renderStory(c) {
     endEl.innerHTML = '';
   }
 
-  // 대사
-  const lines = sc.lines || [];
+  // 대사 (타이핑 · AUTO/SKIP · LOG)
+  const lines = effectiveLines(sc);
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const line = lines[li] || { who: c.name, text: sc.text || '' };
   $('speakerName').textContent = line.who || c.name;
-  $('dialogueText').textContent = line.text || '';
+  const dbox = $('dialogueBox');
+  dbox.classList.toggle('is-narrator', line.who === '나레이터');
+  dbox.classList.toggle('is-mine', line.who === '나');
   const atLastLine = li >= lines.length - 1;
   const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
-  $('dialogueNext').style.display = p.ended ? 'none' : ((!atLastLine || (!hasChoices && !sc.ending)) ? 'inline' : 'none');
-  if (p.ended) $('dialogueNext').style.display = 'none';
-  $('dialogueNext').textContent = atLastLine && !hasChoices && !p.ended ? (sc.ending ? '엔딩 보기 ▶' : '계속 ▶') : '다음 ▶';
+  const nextEl = $('dialogueNext');
+  nextEl.style.display = p.ended ? 'none' : ((!atLastLine || (!hasChoices && !sc.ending)) ? 'inline' : 'none');
+  nextEl.textContent = atLastLine && !hasChoices && !p.ended ? (sc.ending ? '엔딩 보기 ▶' : '계속 ▾') : '다음 ▾';
 
   // 선택지
   const choiceBox = $('vnChoices');
   choiceBox.innerHTML = '';
+  choiceBox.classList.remove('pending');
   if (!p.ended && atLastLine && hasChoices) {
+    choiceBox.classList.add('pending');
     sc.choices.forEach(ch => {
       const btn = document.createElement('button');
       let cls = 'choice-btn', sub = '', disabled = false;
@@ -1299,19 +1319,133 @@ function renderStory(c) {
     });
   }
 
-  $('dialogueBox').onclick = () => {
-    if (p.ended) return;
-    const pp = ensureProg(c.id);
-    if (pp.line < lines.length - 1) {
-      pp.line = pp.line + 1;
-      saveProgress();
-      renderPlay();
-      return;
-    }
-    if (hasChoices) return; // 선택지 대기
-    if (sc.ending) { resolveEnding(c.id, sc.ending); return; }
-    if (sc.next) goScene(c.id, sc.next);
-  };
+  // 백로그 기록 (같은 장면·줄은 한 번만)
+  const lk = `${c.id}|${scId}|${li}`;
+  if (!vnSeen.has(lk)) {
+    vnSeen.add(lk);
+    vnHistory.push({ who: line.who || c.name, text: line.text || '' });
+    if (vnHistory.length > 150) vnHistory.shift();
+  }
+
+  // 타이핑 시작 (한 줄씩 호흡 있게)
+  if (p.ended) {
+    if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+    vnTypingDone = true; vnFullText = line.text || '';
+    $('dialogueText').textContent = vnFullText;
+    clearTimeout(vnAutoTimer);
+  } else {
+    startTyping(line.text || '', () => { const cb = $('vnChoices'); if (cb) cb.classList.remove('pending'); });
+  }
+  $('dialogueBox').onclick = () => { advanceStory(); };
+}
+
+/* ---------- VN 연출 헬퍼 (타이핑 · AUTO · SKIP · LOG · 메뉴) ---------- */
+let vnTyping = null, vnTypingDone = true, vnFullText = '', vnTypeCb = null;
+let vnAuto = false, vnSkip = false, vnAutoTimer = null;
+let vnUiHidden = false;
+let vnHistory = [], vnSeen = new Set();
+
+function effectiveLines(sc) {
+  const base = Array.isArray(sc.lines) ? sc.lines.slice() : [];
+  if (sc.mbtiBranch && sc.mbtiBranch.lines) {
+    const m = getMeta();
+    const key = m.mbti ? compatOf(m.mbti).diff : '보통';
+    const bt = sc.mbtiBranch.lines[key];
+    if (bt) base.splice(Math.min(sc.mbtiBranch.at ?? 0, base.length), 0, { who: '하루', text: bt, branch: true });
+  }
+  return base;
+}
+
+function finishTyping() {
+  if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+  const el = $('dialogueText'); if (el) el.textContent = vnFullText;
+  const dbox = $('dialogueBox'); if (dbox) dbox.classList.remove('typing');
+  vnTypingDone = true;
+  const cb = vnTypeCb; vnTypeCb = null;
+  if (cb) cb();
+  scheduleAuto();
+}
+
+function startTyping(text, cb) {
+  if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+  vnFullText = text || ''; vnTypeCb = cb || null; vnTypingDone = false;
+  const el = $('dialogueText'); if (!el) return;
+  el.textContent = '';
+  const dbox = $('dialogueBox'); if (dbox) dbox.classList.add('typing');
+  if (vnSkip) { finishTyping(); return; }
+  let i = 0;
+  vnTyping = setInterval(() => {
+    i += 1;
+    if (i >= vnFullText.length) { finishTyping(); return; }
+    el.textContent = vnFullText.slice(0, i);
+  }, 18);
+}
+
+function scheduleAuto() {
+  clearTimeout(vnAutoTimer);
+  if ((!vnAuto && !vnSkip) || currentView !== 'play') return;
+  if ($('modalBack').classList.contains('open')) return;
+  if ($('vnLogBack')?.classList.contains('open')) return;
+  const c = getChar(activeCharId); if (!c || c.id !== 'haru') return;
+  const p = ensureProg(c.id); if (p.ended || !vnTypingDone) return;
+  const sc = STORY.scenes[p.scene]; if (!sc) return;
+  const lines = effectiveLines(sc);
+  const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
+  const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
+  if (li >= lines.length - 1 && hasChoices) return; // 선택지에서 정지
+  const wait = vnSkip ? 110 : Math.max(1500, (vnFullText.length || 20) * 48 + 600);
+  vnAutoTimer = setTimeout(() => { if (vnAuto || vnSkip) advanceStory(); }, wait);
+}
+
+function advanceStory() {
+  if (currentView !== 'play') return;
+  if ($('modalBack').classList.contains('open')) return;
+  if ($('vnLogBack')?.classList.contains('open')) return;
+  const c = getChar(activeCharId); if (!c || c.id !== 'haru') return;
+  const p = ensureProg(c.id); if (p.ended) return;
+  const sc = STORY.scenes[p.scene]; if (!sc) return;
+  if (!vnTypingDone) { finishTyping(); return; }
+  const lines = effectiveLines(sc);
+  const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
+  const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
+  if (li < lines.length - 1) {
+    p.line = li + 1; saveProgress(); renderPlay(); return;
+  }
+  if (hasChoices) return; // 선택지 대기
+  if (sc.ending) { resolveEnding(c.id, sc.ending); return; }
+  if (sc.next) goScene(c.id, sc.next);
+}
+
+function syncVnControls() {
+  const a = $('btnAuto'), s = $('btnSkip');
+  if (a) { a.classList.toggle('on', vnAuto); a.textContent = vnAuto ? 'AUTO ●' : 'AUTO'; }
+  if (s) { s.classList.toggle('on', vnSkip); s.textContent = vnSkip ? 'SKIP ▶▶' : 'SKIP'; }
+}
+
+function openVnLog() {
+  const list = $('vnLogList'); if (!list) return;
+  list.innerHTML = '';
+  if (!vnHistory.length) list.innerHTML = '<p class="muted" style="padding:16px;">아직 기록된 대사가 없어요.</p>';
+  vnHistory.forEach(h => {
+    const row = document.createElement('div');
+    row.className = 'log-row' + (h.who === '나레이터' ? ' narr' : h.who === '나' ? ' mine' : '');
+    row.innerHTML = `<span class="log-who">${esc(h.who)}</span><span class="log-text">${esc(h.text)}</span>`;
+    list.appendChild(row);
+  });
+  $('vnLogBack').classList.add('open');
+  list.scrollTop = list.scrollHeight;
+}
+function closeVnLog() { $('vnLogBack')?.classList.remove('open'); }
+
+function resetVnTransient() {
+  if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+  clearTimeout(vnAutoTimer);
+  vnAuto = false; vnSkip = false; vnTypingDone = true;
+  vnUiHidden = false;
+  $('vnLogBack')?.classList.remove('open');
+  $('vnDrawer')?.classList.remove('open');
+  $('stageBox')?.classList.remove('ui-hidden');
+  syncVnControls();
 }
 
 /* ---------- 렌더: 도감 (엔딩 · 카드) ---------- */
@@ -1538,8 +1672,42 @@ $('backFromPlayBtn').onclick = () => switchView('home');
 $('backFromShopBtn').onclick = () => switchView(lastView);
 $('resetRouteBtn').onclick = () => {
   if (!confirm('처음부터 다시 시작할까요? (호감도 20 · 진행도 초기화 · 해금한 카드/엔딩은 유지)')) return;
-  resetProg(activeCharId); toast('처음 장면으로 돌아왔어요.'); renderPlay();
+  resetProg(activeCharId); vnHistory = []; vnSeen = new Set(); toast('처음 장면으로 돌아왔어요.'); renderPlay();
 };
+
+/* ---------- VN 컨트롤 바 (AUTO · SKIP · LOG · HIDE · 메뉴) ---------- */
+$('btnAuto').onclick = () => {
+  vnAuto = !vnAuto; if (vnAuto) vnSkip = false;
+  syncVnControls();
+  if (vnAuto) { if (!vnTypingDone) finishTyping(); else scheduleAuto(); }
+};
+$('btnSkip').onclick = () => {
+  vnSkip = !vnSkip; if (vnSkip) vnAuto = false;
+  syncVnControls();
+  if (vnSkip) { if (!vnTypingDone) finishTyping(); else advanceStory(); }
+};
+$('btnLog').onclick = openVnLog;
+$('vnLogClose').onclick = closeVnLog;
+$('vnLogBack').addEventListener('click', (e) => { if (e.target === $('vnLogBack')) closeVnLog(); });
+$('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); };
+$('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); };
+$('vnMenuBtn').onclick = () => $('vnDrawer')?.classList.toggle('open');
+$('vnDrawerClose').onclick = () => $('vnDrawer')?.classList.remove('open');
+$('playSaveBtn').onclick = () => { openSaveSheet(); };
+document.addEventListener('keydown', (e) => {
+  if (currentView !== 'play') return;
+  if (e.key === 'Escape') {
+    if ($('vnLogBack')?.classList.contains('open')) closeVnLog();
+    $('vnDrawer')?.classList.remove('open');
+    return;
+  }
+  if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
+    const tag = document.activeElement?.tagName || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+    if ($('vnLogBack')?.classList.contains('open')) return;
+    e.preventDefault(); advanceStory();
+  }
+});
 $('workBtn').onclick = startWorkJob;
 $('playWorkBtn').onclick = startWorkJob;
 $('playSaveBtn').onclick = openSaveSheet;
@@ -1554,6 +1722,12 @@ $('playQuestionBtn').onclick = () => {
 };
 $('playToCollectionBtn').onclick = () => { collectionTab = 'endings'; switchView('collection'); };
 $('goShopItemsBtn').onclick = () => openShopGuarded();
+$('heroStartBtn')?.addEventListener('click', () => { activeCharId = 'haru'; startStoryFromHome(); });
+$('heroContinueBtn')?.addEventListener('click', () => {
+  activeCharId = 'haru';
+  if (state.unlocks?.routes?.haru) switchView('play');
+  else toast('아직 시작 전이에요. 「이야기 시작」을 눌러 주세요.');
+});
 
 document.querySelectorAll('.main-tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 document.querySelectorAll('[data-ctab]').forEach(b => b.addEventListener('click', () => { collectionTab = b.dataset.ctab; renderCollection(); }));

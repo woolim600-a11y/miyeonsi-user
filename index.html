@@ -332,6 +332,7 @@
     .user-chip { max-width: 128px; } .user-name { max-width: 52px; }
   }
 </style>
+<link rel="stylesheet" href="css/vn.css">
 </head>
 <body>
 <div class="app">
@@ -369,11 +370,17 @@
       <span class="nb-icon">🎉</span>
       <div><strong id="limitedTitle">한정 카드 「겨울 스튜디오」 해금 공지</strong><span class="nb-body" id="limitedBody"></span></div>
     </div>
-    <section class="hero">
-      <img src="assets/bg-campus.png" alt="하늘색과 연분홍 스튜디오 배경">
+    <section class="hero hero-cinema">
+      <img class="hero-bg" src="assets/bg-campus.png" alt="하늘색과 연분홍 스튜디오 배경">
+      <img class="hero-char" src="assets/dj-haru-secret.png" alt="하루">
       <div class="hero-in">
+        <span class="hero-eyebrow">7일 · 풀스토리 청춘 로맨스 비주얼 노벨</span>
         <h1 id="heroTitle">팔레트 : 미연시</h1>
-        <p>원하는 크리에이터를 골라 방과 후 스튜디오 이야기를 시작하세요.</p>
+        <p>방과 후 스튜디오, 밤 10시 주파수에서 시작되는 7일간의 이야기.</p>
+        <div class="hero-actions">
+          <button class="hero-btn primary" id="heroStartBtn">이야기 시작 ▶</button>
+          <button class="hero-btn ghost" id="heroContinueBtn">이어하기</button>
+        </div>
       </div>
     </section>
 
@@ -414,45 +421,73 @@
     <div class="footnote">일부 이미지·음성은 AI로 제작된 샘플 에셋입니다 · 음성 해금 기준: 10초당 슬레이트 1개<br>미결정 수치는 모두 "프로토타입 예시값"으로 표기되어 있어요.</div>
   </main>
 
-  <!-- PLAY -->
+  <!-- PLAY (v5 시네마틱 VN 풀스크린 스테이지) -->
   <main class="view" id="viewPlay">
-    <div class="nav-bar">
-      <button class="ghost-pill" id="backFromPlayBtn">← 홈</button>
-      <strong id="playCharHeader" style="font-family:'Jua',sans-serif;font-size:18px;">하루</strong>
-      <button class="ghost-pill" id="resetRouteBtn">처음부터</button>
-    </div>
-
-    <div id="endingContainer" style="display:none;"></div>
-
-    <div class="stage" id="stageBox">
+    <div class="vn-stage mood-morning" id="stageBox">
       <img class="stage-bg" id="vnBg" src="assets/bg-campus.png" alt="배경">
-      <div class="hud">
-        <div class="hud-left">
-          <div class="chip-glass"><span>호감도</span><div class="aff-track"><div class="aff-bar" id="affinityFill" style="width:20%;"></div></div><span id="affinityText">20</span></div>
-          <span class="compat-chip on-dark" id="compatChip">상성 미설정</span>
-        </div>
-        <div class="chip-glass" id="sceneLabel">스튜디오 앞 복도</div>
+      <div class="vn-ambient" aria-hidden="true">
+        <span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span>
+        <span class="bokeh b1"></span><span class="bokeh b2"></span><span class="bokeh b3"></span><span class="bokeh b4"></span><span class="bokeh b5"></span>
+        <span class="rain-layer"></span><span class="vignette"></span>
       </div>
-      <div class="sprite-wrap"><img class="sprite" id="vnSprite" src="assets/dj-haru-normal.png" alt="캐릭터"></div>
-      <div class="stage-bottom">
+
+      <div class="vn-hud">
+        <div class="hud-left">
+          <button class="vn-icon-btn" id="backFromPlayBtn" aria-label="홈으로">←</button>
+          <span class="hud-chip day-chip" id="chapterChip">Ch.1 · 첫 만남</span>
+          <span class="hud-chip place-chip" id="sceneLabel">스튜디오 앞 복도</span>
+        </div>
+        <div class="hud-right">
+          <div class="hud-chip aff-chip"><span class="heart">♥</span><div class="aff-track"><div class="aff-bar" id="affinityFill" style="width:20%;"></div></div><span id="affinityText">20</span></div>
+          <span class="compat-chip on-dark" id="compatChip">상성 미설정</span>
+          <span class="hud-chip coin-chip">🪙 <b id="vnCoinHud">0</b></span>
+          <span class="hud-chip slate-chip">🎟 <b id="vnSlateHud">0</b></span>
+          <button class="vn-icon-btn" id="vnMenuBtn" aria-label="메뉴">☰</button>
+        </div>
+      </div>
+
+      <div class="sprite-wrap"><img class="sprite" id="vnSprite" src="assets/dj-haru-normal.png" alt="하루"></div>
+
+      <div id="endingContainer" style="display:none;"></div>
+
+      <div class="vn-bottom">
         <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
         <div class="choices" id="vnChoices"></div>
         <div class="dialogue" id="dialogueBox">
-          <div><span class="speaker" id="speakerName">하루</span><p class="line-text" id="dialogueText"></p></div>
-          <span class="next-hint" id="dialogueNext">다음 ▶</span>
+          <span class="speaker" id="speakerName">하루</span>
+          <p class="line-text" id="dialogueText"></p>
+          <span class="next-hint" id="dialogueNext">다음 ▾</span>
+        </div>
+        <div class="vn-controls">
+          <button class="vn-ctrl" id="btnAuto">AUTO</button>
+          <button class="vn-ctrl" id="btnSkip">SKIP</button>
+          <button class="vn-ctrl" id="btnLog">LOG</button>
+          <button class="vn-ctrl" id="playSaveBtn">SAVE</button>
+          <button class="vn-ctrl" id="playLoadBtn">LOAD</button>
+          <button class="vn-ctrl" id="btnHide">HIDE</button>
         </div>
       </div>
+
+      <button class="vn-unhide" id="btnUnhide" aria-label="UI 다시 보기">▣</button>
+
+      <aside class="vn-drawer" id="vnDrawer">
+        <div class="drawer-head"><strong id="playCharHeader">하루</strong><button class="vn-icon-btn" id="vnDrawerClose" aria-label="닫기">✕</button></div>
+        <div class="tool-row" style="margin-top:0;">
+          <button class="btn sm gold" id="playWorkBtn">🪙 출근해서 코인 벌기</button>
+          <button class="btn sm ghost" id="playQuestionBtn">🎟 질문권</button>
+          <button class="btn sm ghost" id="playToCollectionBtn">🖼 도감</button>
+          <button class="btn sm ghost" id="resetRouteBtn">↺ 처음부터</button>
+        </div>
+        <p class="muted" id="playToolNote"></p>
+      </aside>
     </div>
 
-    <div class="panel" style="margin-top:12px;">
-      <div class="tool-row" style="margin-top:0;">
-        <button class="btn sm ok" id="playSaveBtn">💾 세이브 아이템 사용</button>
-        <button class="btn sm ghost" id="playLoadBtn">📂 불러오기</button>
-        <button class="btn sm ghost" id="playQuestionBtn">🎟 질문권</button>
-        <button class="btn sm gold" id="playWorkBtn">🪙 출근해서 코인 벌기</button>
-        <button class="btn sm ghost" id="playToCollectionBtn">🖼 도감</button>
+    <!-- LOG 백로그 -->
+    <div class="vn-log-back" id="vnLogBack">
+      <div class="vn-log-modal">
+        <div class="log-head"><strong>📖 지난 대사 (백로그)</strong><button class="vn-icon-btn" id="vnLogClose" aria-label="닫기">✕</button></div>
+        <div class="log-list" id="vnLogList"></div>
       </div>
-      <p class="muted" id="playToolNote" style="margin-top:8px;"></p>
     </div>
   </main>
 
