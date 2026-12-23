@@ -22,7 +22,7 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
 } from "./defaults.js";
-import { HARU_STORY as STORY } from "./story-haru.js";
+import { HARU_STORY as STORY } from "./story-haru.js?v=geukya6";
 import { vnAudio } from "./audio.js?v=geukya5";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */

@@ -124,7 +124,7 @@ export const STORY = {
       place: '스튜디오 안', bg: 'campus', img: 'normal',
       lines: [
         { who: '극야', text: '…그걸 기억해 줬네? 좀 감동했어.' },
-        { who: '극야', text: '그럼 이어서 옥상 올라갈래? 오늘 하늘색이 딱 너랑 어울리는 분홍빛이야.' }
+        { who: '극야', text: '그럼 이어서 옥상 올라갈래? 오늘 하늘 빛깔이 딱 너랑 어울리는 분홍빛이야.' }
       ],
       next: 's5'
     },
@@ -170,7 +170,7 @@ export const STORY = {
       place: '하늘빛 옥상', bg: 'rooftop', img: 'normal',
       hiddenLine: { id: 'hl_s6', label: '대본 뒷장의 메모', text: '…그 노래, 사실 너랑 단둘이 들으려고 몇 주 전부터 연습해 둔 거야.' },
       lines: [
-        { who: '극야', text: '역시 눈치 빠르네. 잠깐 옥상 올라올래? 하늘 색이 딱 너랑 어울리는 분홍빛이야.' },
+        { who: '극야', text: '역시 눈치 빠르네. 잠깐 옥상 올라올래? 하늘 빛깔이 딱 너랑 어울리는 분홍빛이야.' },
         { who: '극야', text: '여기 앉아 봐. 바람이 딱 좋은 자리야.' }
       ],
       next: 's7'
