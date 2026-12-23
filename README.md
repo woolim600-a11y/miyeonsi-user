@@ -27,6 +27,14 @@ miyeonsi-user/
 | `miyeonsi_spend_logs/{logId}` | 슬레이트 소모 기록 `{ uid, charId, charName, category, itemTitle, slates, settled, settlementId, createdAt }` — 본인 생성, 관리자 정산 |
 | `miyeonsi_orders/{orderId}` | 개인 계좌 입금(슬레이트 충전) 요청 `{ uid, depositor, count, price, status, createdAt }` — 본인 생성, 관리자 승인 |
 | `miyeonsi_settlements/{settlementId}` | DJ 정산 기록 `{ charId, charName, slates, amount, settledLogIds, settledAt, settledBy }` — 관리자 전용 |
+| `miyeonsi_feedback/{feedbackId}` | 오류 제보·건의 게시글 `{ type, status, author, uid, sceneRef, title, body, adminReply, createdAt, updatedAt, userAgent }` — 누구나 읽기, 로그인한 유저만 작성(`status:'접수'`), 상태·답변 변경·삭제는 관리자만 |
+
+## 오류 제보 · 건의 게시판 (2026-12-23)
+
+- 메인 탭 「제보 · 게시판」: 유형 선택(오타·대사 오류 / 버그·작동 오류 / 이미지·소리 / 아이디어·건의 / 자유 의견) · 닉네임(회원은 프로필명 자동, 게스트는 직접 입력 또는 `익명 테스터`) · 관련 장면(선택) · 제목(−80자) · 내용(−2,000자) · 10초 연속 등록 쿨다운
+- 스토리 화면 ☰ 드로어의 「오류 제보하기 · 현재 장면 자동 입력」으로 들어오면 현재 장면(`Ch.X-Y · 장면제 · 현재/39`)이 `관련 장면` 칸에 자동으로 채워짐
+- 상단 요약 배지(전체 / 접수 / 확인 중 / 수정 완료=상태 필터), 분류 필터(전체 / 오타·대사 / 버그 / 이미지·소리 / 건의 / 자유), 최신순 목록, 클릭 시 본문 + 관리자 답변 박스 상세 보기
+- 모든 사용자 입력은 `textContent`로만 렌더링(XSS 방지) · 실시간 `onSnapshot`으로 게시판과 관리자 답변이 즉시 반영
 
 ## 규칙
 

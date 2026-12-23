@@ -13,7 +13,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
-  collection, query, where, runTransaction, addDoc
+  collection, query, where, orderBy, limit, runTransaction, addDoc
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import {
   BRAND, PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost, safeTitle,
@@ -65,7 +65,7 @@ let collectionTab = 'endings';
 let jobTimer = null;
 
 const $ = id => document.getElementById(id);
-const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', dlc: 'viewDlc', entry: 'viewEntry', shop: 'viewShop' };
+const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', dlc: 'viewDlc', entry: 'viewEntry', feedback: 'viewFeedback', shop: 'viewShop' };
 const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend' };
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
 
@@ -1240,6 +1240,7 @@ function renderAll() {
   else if (currentView === 'goods') renderGoods();
   else if (currentView === 'dlc') renderDlc();
   else if (currentView === 'entry') renderEntry();
+  else if (currentView === 'feedback') renderFeedback();
   else if (currentView === 'shop') renderShop();
 }
 
@@ -1816,6 +1817,316 @@ function renderShop() {
     </div>`).join('');
 }
 
+/* ---------- 오류 제보 · 건의 게시판 (Firestore miyeonsi_feedback) ----------
+   - 유저 작성(create) · 누구나 읽기 · 상태/답변/삭제는 관리자만(규칙)
+   - 사용자 입력은 전부 textContent 로만 렌더링해 XSS 원천 차단 (innerHTML 미사용) */
+const FEEDBACK_COLLECTION = 'miyeonsi_feedback';
+const FEEDBACK_TYPES = ['오타·대사 오류', '버그·작동 오류', '이미지·소리', '아이디어·건의', '자유 의견'];
+const FEEDBACK_TYPE_KEY = { '오타·대사 오류': 'typo', '버그·작동 오류': 'bug', '이미지·소리': 'media', '아이디어·건의': 'idea', '자유 의견': 'free' };
+const FEEDBACK_STATUS_KEY = { '접수': 1, '확인 중': 2, '수정 완료': 3 };
+const FEEDBACK_STATUSES = ['전체', '접수', '확인 중', '수정 완료'];
+const FEEDBACK_CATS = [
+  { key: '전체', label: '전체', types: null },
+  { key: '오타·대사', label: '오타·대사', types: ['오타·대사 오류'] },
+  { key: '버그', label: '버그', types: ['버그·작동 오류'] },
+  { key: '이미지·소리', label: '이미지·소리', types: ['이미지·소리'] },
+  { key: '건의', label: '건의', types: ['아이디어·건의'] },
+  { key: '자유', label: '자유', types: ['자유 의견'] }
+];
+const FEEDBACK_TITLE_MAX = 80;
+const FEEDBACK_BODY_MAX = 2000;
+const FEEDBACK_COOLDOWN_MS = 10000;
+
+let feedbackType = FEEDBACK_TYPES[0];
+let feedbackItems = [];
+let feedbackSubscribed = false;
+let fbFilterCat = '전체';
+let fbFilterStatus = '전체';
+let fbDetailId = null;
+let fbLastSubmitAt = 0;
+let fbCooldownTimer = null;
+let fbAuthorBound = null;
+
+function fbEl(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+function fbTypeKey(type) { return FEEDBACK_TYPE_KEY[type] || 'free'; }
+function fbStatusKey(status) { return FEEDBACK_STATUS_KEY[status] || 1; }
+function fbDate(ms) {
+  if (!ms) return '';
+  try {
+    const d = new Date(Number(ms));
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  } catch { return ''; }
+}
+function browserSummary() {
+  const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS X/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : '기타 OS';
+  const br = /Edg\//i.test(ua) ? 'Edge' : /OPR\//i.test(ua) ? 'Opera' : /Chrome\//i.test(ua) ? 'Chrome' : /Firefox\//i.test(ua) ? 'Firefox' : /Safari\//i.test(ua) ? 'Safari' : '브라우저';
+  return `${br} · ${os}${/Mobile/i.test(ua) ? ' · 모바일' : ''}`.slice(0, 60);
+}
+
+function subscribeFeedback() {
+  if (feedbackSubscribed) return;
+  feedbackSubscribed = true;
+  try {
+    const q = query(collection(db, FEEDBACK_COLLECTION), orderBy('createdAt', 'desc'), limit(100));
+    onSnapshot(q, (snap) => {
+      feedbackItems = snap.docs.map(d => {
+        const v = d.data() || {};
+        return {
+          id: d.id,
+          type: String(v.type || '자유 의견'),
+          status: String(v.status || '접수'),
+          author: String(v.author || '익명 테스터'),
+          sceneRef: String(v.sceneRef || ''),
+          title: String(v.title || ''),
+          body: String(v.body || ''),
+          adminReply: String(v.adminReply || ''),
+          createdAt: Number(v.createdAt || 0),
+          updatedAt: Number(v.updatedAt || 0)
+        };
+      }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (currentView === 'feedback') renderFeedback();
+    }, (e) => console.warn('[miyeonsi] feedback snapshot', e));
+  } catch (e) { console.warn('[miyeonsi] feedback subscribe', e); }
+}
+
+function syncFeedbackAuthor() {
+  const input = $('fbAuthor'); if (!input) return;
+  const member = !isGuest();
+  const key = member ? ('member:' + (uid || 'self')) : 'guest';
+  if (fbAuthorBound === key) return;
+  const prev = fbAuthorBound;
+  fbAuthorBound = key;
+  const note = $('fbAuthorNote');
+  if (member) {
+    input.value = memberLabel(currentUser);
+    input.readOnly = true;
+    if (note) note.textContent = '로그인 프로필명이 자동으로 들어가요.';
+  } else {
+    input.readOnly = false;
+    if (prev && prev.indexOf('member:') === 0) input.value = '';
+    if (note) note.textContent = "비워 두면 '익명 테스터'로 올라가요.";
+  }
+}
+
+function updateFeedbackCounters() {
+  const t = $('fbTitle'), b = $('fbBody');
+  const tc = $('fbTitleCount'), bc = $('fbBodyCount');
+  if (t && tc) { tc.textContent = `${t.value.length} / ${FEEDBACK_TITLE_MAX}`; tc.classList.toggle('over', t.value.length > FEEDBACK_TITLE_MAX); }
+  if (b && bc) { bc.textContent = `${b.value.length.toLocaleString()} / 2,000`; bc.classList.toggle('over', b.value.length > FEEDBACK_BODY_MAX); }
+}
+function fbFormError(msg) {
+  const el = $('fbFormMsg'); if (el) el.textContent = msg || '';
+  if (msg) toast(msg);
+}
+
+function buildFeedbackCard(it) {
+  const card = fbEl('button', 'fb-card');
+  card.type = 'button';
+  const top = fbEl('div', 'fb-card-top');
+  top.appendChild(fbEl('span', 'fb-badge fb-b-' + fbTypeKey(it.type), it.type));
+  top.appendChild(fbEl('span', 'fb-badge fb-s-' + fbStatusKey(it.status), it.status));
+  if (it.adminReply) top.appendChild(fbEl('span', 'fb-reply-flag', '💬 관리자 답변'));
+  card.appendChild(top);
+  card.appendChild(fbEl('div', 'fb-card-title', it.title));
+  const meta = fbEl('div', 'fb-card-meta');
+  meta.appendChild(fbEl('span', '', '✍ ' + it.author));
+  if (it.sceneRef) meta.appendChild(fbEl('span', '', '🎬 ' + it.sceneRef));
+  meta.appendChild(fbEl('span', '', '🕘 ' + fbDate(it.createdAt)));
+  card.appendChild(meta);
+  card.onclick = () => { fbDetailId = it.id; renderFeedback(); try { $('fbDetail')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} };
+  return card;
+}
+
+function renderFeedbackDetail() {
+  const box = $('fbDetail'); if (!box) return;
+  const it = feedbackItems.find(x => x.id === fbDetailId);
+  if (!it) { fbDetailId = null; box.style.display = 'none'; box.textContent = ''; return; }
+  box.style.display = 'block';
+  box.textContent = '';
+  const top = fbEl('div', 'fb-detail-top');
+  const back = fbEl('button', 'btn sm ghost', '← 목록으로');
+  back.type = 'button';
+  back.onclick = () => { fbDetailId = null; renderFeedback(); try { $('fbBoardPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} };
+  top.appendChild(back);
+  const badges = fbEl('div', 'fb-card-top');
+  badges.appendChild(fbEl('span', 'fb-badge fb-b-' + fbTypeKey(it.type), it.type));
+  badges.appendChild(fbEl('span', 'fb-badge fb-s-' + fbStatusKey(it.status), it.status));
+  top.appendChild(badges);
+  box.appendChild(top);
+  box.appendChild(fbEl('h3', 'fb-detail-title', it.title));
+  const meta = fbEl('div', 'fb-card-meta');
+  meta.appendChild(fbEl('span', '', '✍ ' + it.author));
+  if (it.sceneRef) meta.appendChild(fbEl('span', '', '🎬 ' + it.sceneRef));
+  meta.appendChild(fbEl('span', '', '🕘 ' + fbDate(it.createdAt)));
+  if (it.updatedAt && it.updatedAt !== it.createdAt) meta.appendChild(fbEl('span', '', '↻ ' + fbDate(it.updatedAt)));
+  box.appendChild(meta);
+  box.appendChild(fbEl('p', 'fb-detail-body', it.body));
+  const reply = fbEl('div', 'fb-reply-box' + (it.adminReply ? '' : ' none'));
+  reply.appendChild(fbEl('div', 'frb-label', it.adminReply ? '💬 관리자 답변' : '💬 관리자 답변 대기 중'));
+  reply.appendChild(fbEl('div', 'frb-text', it.adminReply || '아직 답변이 등록되지 않았어요. 접수된 제보는 확인 후 이곳에 답변과 상태가 표시돼요.'));
+  box.appendChild(reply);
+}
+
+function renderFeedback() {
+  syncFeedbackAuthor();
+  updateFeedbackCounters();
+
+  // 제보 유형 선택 칩
+  const tg = $('fbTypeGrid');
+  if (tg) {
+    tg.textContent = '';
+    FEEDBACK_TYPES.forEach(t => {
+      const b = fbEl('button', 'fb-chip' + (feedbackType === t ? ' active' : ''), t);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', feedbackType === t ? 'true' : 'false');
+      b.onclick = () => { feedbackType = t; renderFeedback(); };
+      tg.appendChild(b);
+    });
+  }
+
+  // 상단 요약 배지 (상태 필터 겸용)
+  const counts = { '전체': feedbackItems.length, '접수': 0, '확인 중': 0, '수정 완료': 0 };
+  feedbackItems.forEach(it => { if (counts[it.status] !== undefined) counts[it.status] += 1; else counts['접수'] += 1; });
+  const statsEl = $('fbStats');
+  if (statsEl) {
+    statsEl.textContent = '';
+    FEEDBACK_STATUSES.forEach(st => {
+      const b = fbEl('button', 'fb-stat' + (fbFilterStatus === st ? ' active' : ''));
+      b.type = 'button';
+      b.dataset.fbStatus = st;
+      b.setAttribute('aria-pressed', fbFilterStatus === st ? 'true' : 'false');
+      b.appendChild(fbEl('span', 'fsl', st));
+      b.appendChild(fbEl('strong', '', counts[st] || 0));
+      b.onclick = () => { fbFilterStatus = st; renderFeedback(); };
+      statsEl.appendChild(b);
+    });
+  }
+
+  // 분류 필터
+  const catEl = $('fbCatFilter');
+  if (catEl) {
+    catEl.textContent = '';
+    FEEDBACK_CATS.forEach(c => {
+      const b = fbEl('button', 'fb-chip sm' + (fbFilterCat === c.key ? ' active' : ''), c.label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', fbFilterCat === c.key ? 'true' : 'false');
+      b.onclick = () => { fbFilterCat = c.key; renderFeedback(); };
+      catEl.appendChild(b);
+    });
+  }
+
+  // 목록 (최신순 · 필터 적용)
+  const cat = FEEDBACK_CATS.find(c => c.key === fbFilterCat) || FEEDBACK_CATS[0];
+  const list = feedbackItems.filter(it => {
+    if (fbFilterStatus !== '전체' && it.status !== fbFilterStatus) return false;
+    if (cat.types && cat.types.indexOf(it.type) === -1) return false;
+    return true;
+  });
+  const listEl = $('fbList');
+  if (listEl) {
+    listEl.textContent = '';
+    if (!list.length) {
+      listEl.appendChild(fbEl('p', 'fb-empty', feedbackItems.length
+        ? '이 필터에 해당하는 제보가 없어요. 다른 분류나 상태를 눌러 보세요.'
+        : '아직 등록된 제보가 없어요. 첫 제보를 남겨 주세요!'));
+    } else {
+      list.forEach(it => listEl.appendChild(buildFeedbackCard(it)));
+    }
+  }
+
+  renderFeedbackDetail();
+}
+
+/* VN 드로어 「오류 제보하기」 — 현재 장면(Ch.X-Y · 장면명 · 현재/39)을 폼에 자동 입력 */
+function openFeedbackFromScene() {
+  let ref = '';
+  try {
+    const c = getChar(activeCharId);
+    if (c && c.id === 'haru') {
+      const p = ensureProg(c.id);
+      const scId = p.scene;
+      const sc = STORY.scenes[scId];
+      const sm = SCENE_META[scId];
+      if (sc && sm) ref = `${sm.label} · ${sc.title || ''} · ${sm.index || 1}/${sm.total || SCENE_SEQ.length}`;
+    }
+  } catch (e) { console.warn('[miyeonsi] feedback scene ref', e); }
+  closeVnDrawer();
+  const sceneInput = $('fbScene');
+  if (sceneInput) sceneInput.value = ref;
+  switchView('feedback');
+  if (ref) toast('현재 장면이 제보 폼에 자동 입력됐어요.');
+  setTimeout(() => { try { $('fbFormPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {} }, 320);
+}
+
+function startFeedbackCooldown() {
+  const btn = $('fbSubmitBtn'); if (!btn) return;
+  fbLastSubmitAt = Date.now();
+  clearInterval(fbCooldownTimer);
+  const tick = () => {
+    const left = FEEDBACK_COOLDOWN_MS - (Date.now() - fbLastSubmitAt);
+    if (left <= 0) {
+      clearInterval(fbCooldownTimer); fbCooldownTimer = null;
+      btn.disabled = false; btn.textContent = '제보 등록하기';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = `다음 제보까지 ${Math.ceil(left / 1000)}초…`;
+  };
+  tick();
+  fbCooldownTimer = setInterval(tick, 250);
+}
+
+async function submitFeedback() {
+  const type = feedbackType;
+  const member = !isGuest();
+  const author = member ? memberLabel(currentUser) : (($('fbAuthor')?.value || '').trim() || '익명 테스터');
+  const sceneRef = ($('fbScene')?.value || '').trim().slice(0, 120);
+  const title = ($('fbTitle')?.value || '').trim();
+  const body = ($('fbBody')?.value || '').trim();
+  const msgEl = $('fbFormMsg'); if (msgEl) msgEl.textContent = '';
+  if (FEEDBACK_TYPES.indexOf(type) === -1) { fbFormError('제보 유형을 골라 주세요.'); return; }
+  if (!title) { fbFormError('제목을 입력해 주세요.'); $('fbTitle')?.focus(); return; }
+  if (title.length > FEEDBACK_TITLE_MAX) { fbFormError(`제목은 ${FEEDBACK_TITLE_MAX}자까지 쓸 수 있어요.`); return; }
+  if (!body) { fbFormError('내용을 입력해 주세요.'); $('fbBody')?.focus(); return; }
+  if (body.length > FEEDBACK_BODY_MAX) { fbFormError('내용은 2,000자까지 쓸 수 있어요.'); return; }
+  if (author.length > 20) { fbFormError('닉네임은 20자까지 쓸 수 있어요.'); return; }
+  if (!uid) { fbFormError('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
+  const now = Date.now();
+  if (fbLastSubmitAt && now - fbLastSubmitAt < FEEDBACK_COOLDOWN_MS) {
+    const left = Math.ceil((FEEDBACK_COOLDOWN_MS - (now - fbLastSubmitAt)) / 1000);
+    fbFormError(`연속 등록은 잠시 쉬어 주세요 — ${left}초 후에 다시 등록할 수 있어요.`);
+    return;
+  }
+  const btn = $('fbSubmitBtn');
+  if (btn) btn.disabled = true;
+  try {
+    await addDoc(collection(db, FEEDBACK_COLLECTION), {
+      type, status: '접수', author, uid, sceneRef, title, body,
+      adminReply: '', createdAt: now, updatedAt: now, userAgent: browserSummary()
+    });
+    if ($('fbTitle')) $('fbTitle').value = '';
+    if ($('fbBody')) $('fbBody').value = '';
+    if ($('fbScene')) $('fbScene').value = '';
+    updateFeedbackCounters();
+    fbFilterCat = '전체';
+    fbFilterStatus = '전체';
+    toast('제보가 접수됐어요! 게시판에 바로 올라갑니다.');
+    startFeedbackCooldown();
+    renderFeedback();
+  } catch (e) {
+    console.error('[miyeonsi] feedback add', e);
+    if (btn) btn.disabled = false;
+    fbFormError('제보 등록에 실패했어요. 잠시 후 다시 시도해 주세요.');
+  }
+}
+
 /* ---------- 이벤트 연결 ---------- */
 $('submitOrderBtn').addEventListener('click', async () => {
   if (isGuest()) { showLoginGuide(); return; }
@@ -1900,6 +2211,14 @@ $('playQuestionBtn').onclick = () => {
   });
 };
 $('playToCollectionBtn').onclick = () => { collectionTab = 'endings'; switchView('collection'); };
+$('playFeedbackBtn').onclick = openFeedbackFromScene;
+$('fbScrollFormBtn').onclick = () => {
+  $('fbFormPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setTimeout(() => { try { $('fbTitle')?.focus({ preventScroll: true }); } catch {} }, 320);
+};
+$('fbTitle').addEventListener('input', updateFeedbackCounters);
+$('fbBody').addEventListener('input', updateFeedbackCounters);
+$('fbSubmitBtn').onclick = submitFeedback;
 $('goShopItemsBtn').onclick = () => openShopGuarded();
 $('heroStartBtn')?.addEventListener('click', () => { activeCharId = 'haru'; startStoryFromHome(); });
 $('heroContinueBtn')?.addEventListener('click', () => {
@@ -1975,6 +2294,7 @@ function startGlobalSubs() {
   globalSubsStarted = true;
   subscribeSettings();
   subscribeChars();
+  subscribeFeedback();
 }
 
 syncVnControls();

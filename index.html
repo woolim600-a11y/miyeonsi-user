@@ -319,7 +319,73 @@
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .footnote { margin: 18px 0 4px; text-align: center; font-size: 11px; color: var(--ink-soft); opacity: 0.9; line-height: 1.6; }
 
+  /* 오류 제보 · 건의 게시판 */
+  .fb-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 18px 20px; border-radius: 26px; margin-bottom: 12px; background: linear-gradient(135deg, rgba(92,184,245,0.2), rgba(244,134,176,0.2) 58%, rgba(255,255,255,0.9)); border: 1.5px solid rgba(255,255,255,0.94); box-shadow: var(--shadow); }
+  .fb-hero-txt { flex: 1; min-width: 200px; }
+  .fb-eyebrow { display: inline-block; font-size: 11px; font-weight: 800; color: var(--sky-deep); background: #fff; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(92,184,245,0.35); }
+  .fb-hero h2 { font-family: "Jua", "Pretendard", sans-serif; font-size: 22px; margin: 6px 0 3px; }
+  .fb-hero p { margin: 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.55; max-width: 560px; }
+  .fb-write-btn { flex-shrink: 0; }
+  .fb-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .fb-stat { border: 1.5px solid rgba(255,255,255,0.92); background: rgba(255,255,255,0.84); border-radius: 16px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font-family: inherit; color: var(--ink); box-shadow: 0 6px 16px rgba(37,125,192,0.08); transition: transform 0.12s ease; }
+  .fb-stat:active { transform: scale(0.97); }
+  .fb-stat .fsl { font-size: 11px; font-weight: 800; color: var(--ink-soft); }
+  .fb-stat strong { font-family: "Jua", "Pretendard", sans-serif; font-size: 20px; line-height: 1.15; }
+  .fb-stat[data-fb-status="접수"] strong { color: #b8791a; }
+  .fb-stat[data-fb-status="확인 중"] strong { color: var(--sky-deep); }
+  .fb-stat[data-fb-status="수정 완료"] strong { color: #0e7a4f; }
+  .fb-stat.active { background: linear-gradient(135deg, var(--sky), var(--pink)); border-color: transparent; box-shadow: 0 8px 18px rgba(92,184,245,0.26); }
+  .fb-stat.active .fsl, .fb-stat.active strong { color: #fff; }
+  .fb-label { display: block; font-size: 12px; font-weight: 800; color: var(--ink-soft); margin: 0 2px 5px; }
+  .fb-field { margin-top: 10px; }
+  .fb-type-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fb-chip { min-height: 38px; padding: 0 13px; border-radius: 999px; border: 1.5px solid rgba(92,184,245,0.3); background: #fff; color: var(--ink-soft); font-family: inherit; font-weight: 800; font-size: 12.5px; cursor: pointer; }
+  .fb-chip.sm { min-height: 32px; padding: 0 11px; font-size: 12px; }
+  .fb-chip.active { background: linear-gradient(135deg, var(--sky), var(--pink)); color: #fff; border-color: transparent; box-shadow: 0 5px 12px rgba(92,184,245,0.24); }
+  .fb-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fb-input { width: 100%; min-height: 46px; padding: 0 14px; border-radius: 14px; border: 1.5px solid rgba(92,184,245,0.38); background: #fff; font-family: inherit; font-size: 14px; color: var(--ink); }
+  textarea.fb-input { min-height: 132px; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+  .fb-input[readonly] { background: #f2f7fd; color: var(--ink-soft); }
+  .fb-input:focus { outline: none; border-color: var(--sky-deep); box-shadow: 0 0 0 3px rgba(92,184,245,0.2); }
+  .fb-counter { text-align: right; font-size: 11px; font-weight: 700; color: var(--ink-soft); margin-top: 3px; }
+  .fb-counter.over { color: var(--pink-deep); }
+  .fb-note { font-size: 11.5px; color: var(--ink-soft); font-weight: 700; margin: 4px 2px 0; }
+  .fb-form-msg { min-height: 18px; font-size: 12.5px; font-weight: 700; color: var(--pink-deep); margin: 8px 2px 0; }
+  .fb-filter-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 2px; }
+  .fb-filter-label { font-size: 11px; font-weight: 800; color: var(--ink-soft); margin-right: 2px; }
+  .fb-list { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+  .fb-card { width: 100%; text-align: left; background: #fff; border: 1.5px solid rgba(92,184,245,0.24); border-radius: 18px; padding: 13px 14px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; font-family: inherit; color: var(--ink); box-shadow: 0 6px 16px rgba(37,125,192,0.06); transition: transform 0.15s ease, border-color 0.15s ease; }
+  .fb-card:hover { transform: translateY(-2px); border-color: rgba(244,134,176,0.55); }
+  .fb-card-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fb-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+  .fb-b-typo { background: #e3f3ff; color: var(--sky-deep); }
+  .fb-b-bug { background: #ffe6ee; color: #c23363; }
+  .fb-b-media { background: #edf0ff; color: #4a4fb0; }
+  .fb-b-idea { background: #fff6df; color: #8c6400; }
+  .fb-b-free { background: #eef1f6; color: var(--ink-soft); }
+  .fb-s-1 { background: #fff4d6; color: #8c6400; }
+  .fb-s-2 { background: #e3f3ff; color: var(--sky-deep); }
+  .fb-s-3 { background: #def7ec; color: #0e7a4f; }
+  .fb-card-title { font-weight: 800; font-size: 14.5px; line-height: 1.45; word-break: break-word; }
+  .fb-card-meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-soft); font-weight: 700; }
+  .fb-reply-flag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: #0e7a4f; }
+  .fb-empty { text-align: center; padding: 26px 12px; color: var(--ink-soft); font-size: 12.5px; }
+  .fb-detail { margin-top: 12px; }
+  .fb-detail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .fb-detail-title { font-family: "Jua", "Pretendard", sans-serif; font-size: 19px; margin: 10px 0 4px; word-break: break-word; }
+  .fb-detail-body { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.7; margin: 10px 0 0; }
+  .fb-reply-box { margin-top: 14px; padding: 13px 14px; border-radius: 16px; background: linear-gradient(135deg, var(--sky-soft), var(--pink-soft)); border: 1.5px solid rgba(92,184,245,0.3); }
+  .fb-reply-box .frb-label { font-size: 11.5px; font-weight: 800; color: var(--sky-deep); margin-bottom: 4px; }
+  .fb-reply-box .frb-text { white-space: pre-wrap; word-break: break-word; font-size: 13.5px; line-height: 1.65; }
+  .fb-reply-box.none { background: #f4f7fb; border-color: rgba(92,184,245,0.16); }
+  .fb-reply-box.none .frb-label { color: var(--ink-soft); }
+  .fb-reply-box.none .frb-text { color: var(--ink-soft); }
+  .fb-drawer-btn { width: 100%; margin-top: 0; }
+
   @media (max-width: 480px) {
+    .fb-hero h2 { font-size: 19px; }
+    .fb-field-row { grid-template-columns: 1fr; }
+    .fb-stats { gap: 6px; }
     .hero { height: 180px; } .hero h1 { font-size: 23px; }
     .pack-grid { grid-template-columns: 1fr; }
     .stage { min-height: 500px; } .sprite { max-height: 300px; }
@@ -332,7 +398,7 @@
     .user-chip { max-width: 128px; } .user-name { max-width: 52px; }
   }
 </style>
-<link rel="stylesheet" href="css/vn.css?v=geukya5">
+<link rel="stylesheet" href="css/vn.css?v=geukya7">
 </head>
 <body>
 <div class="app">
@@ -361,6 +427,7 @@
     <button class="main-tab" data-view="goods">굿즈샵</button>
     <button class="main-tab" data-view="dlc">DLC·시즌</button>
     <button class="main-tab" data-view="entry">입점 안내</button>
+    <button class="main-tab" data-view="feedback">제보 · 게시판</button>
     <button class="main-tab" data-view="shop">충전</button>
   </nav>
 
@@ -485,6 +552,7 @@
           <button class="btn sm ghost" id="playToCollectionBtn">🖼 도감</button>
           <button class="btn sm ghost" id="resetRouteBtn">↺ 처음부터</button>
         </div>
+        <button class="btn sm full fb-drawer-btn" id="playFeedbackBtn">🐞 오류 제보하기 · 현재 장면 자동 입력</button>
         <p class="muted" id="playToolNote"></p>
       </aside>
     </div>
@@ -574,6 +642,64 @@
     </div>
   </main>
 
+  <!-- FEEDBACK (오류 제보 · 건의 게시판) -->
+  <main class="view" id="viewFeedback">
+    <div class="fb-hero">
+      <div class="fb-hero-txt">
+        <span class="fb-eyebrow">이야기를 만들며 발견한 것을 알려 주세요</span>
+        <h2>오류 제보 · 건의 게시판</h2>
+        <p>오타·대사 오류, 작동 버그, 이미지·소리 문제, 아이디어 무엇이든 남겨 주세요. 접수된 글에는 관리자 답변과 처리 상태가 같은 게시글에 표시돼요.</p>
+      </div>
+      <button class="btn sm fb-write-btn" id="fbScrollFormBtn" type="button">✍ 제보 글쓰기</button>
+    </div>
+
+    <div class="fb-stats" id="fbStats" role="group" aria-label="처리 상태별 제보 수 · 눌러서 상태 필터"></div>
+
+    <section class="panel" id="fbFormPanel">
+      <h3>① 오류 제보 · 글쓰기</h3>
+      <p class="muted">접수 즉시 게시판에 올라가요. 개인정보(실명·연락처)는 적지 말아 주세요.</p>
+      <div class="fb-field">
+        <span class="fb-label" id="fbTypeLabel">유형</span>
+        <div class="fb-type-grid" id="fbTypeGrid" role="group" aria-labelledby="fbTypeLabel"></div>
+      </div>
+      <div class="fb-field fb-field-row">
+        <div>
+          <label class="fb-label" for="fbAuthor">닉네임</label>
+          <input class="fb-input" id="fbAuthor" type="text" maxlength="20" autocomplete="nickname" placeholder="익명 테스터">
+          <p class="fb-note" id="fbAuthorNote"></p>
+        </div>
+        <div>
+          <label class="fb-label" for="fbScene">관련 장면 (선택)</label>
+          <input class="fb-input" id="fbScene" type="text" maxlength="120" placeholder="예: Ch.1-1 · 첫 만남 · 1/39">
+        </div>
+      </div>
+      <div class="fb-field">
+        <label class="fb-label" for="fbTitle">제목 (필수)</label>
+        <input class="fb-input" id="fbTitle" type="text" maxlength="80" placeholder="한 줄로 요약해 주세요">
+        <div class="fb-counter" id="fbTitleCount">0 / 80</div>
+      </div>
+      <div class="fb-field">
+        <label class="fb-label" for="fbBody">내용 (필수)</label>
+        <textarea class="fb-input" id="fbBody" maxlength="2000" placeholder="어떤 장면에서 무엇이 어땠는지 적어 주세요. (오타라면 해당 대사, 버그라면 누른 버튼 순서)"></textarea>
+        <div class="fb-counter" id="fbBodyCount">0 / 2,000</div>
+      </div>
+      <p class="fb-form-msg" id="fbFormMsg" role="alert"></p>
+      <button class="btn full" id="fbSubmitBtn" type="button">제보 등록하기</button>
+    </section>
+
+    <section class="panel" id="fbBoardPanel">
+      <h3>② 제보 게시판</h3>
+      <p class="muted">위 요약 배지를 누르면 상태별로, 아래 분류를 누르면 유형별로 볼 수 있어요.</p>
+      <div class="fb-filter-row">
+        <span class="fb-filter-label">분류</span>
+        <div class="fb-type-grid" id="fbCatFilter" role="group" aria-label="분류 필터"></div>
+      </div>
+      <div class="fb-list" id="fbList"></div>
+    </section>
+
+    <section class="panel fb-detail" id="fbDetail" style="display:none;"></section>
+  </main>
+
   <!-- SHOP -->
   <main class="view" id="viewShop">
     <div class="nav-bar">
@@ -654,7 +780,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/audio.js?v=geukya5"></script>
-<script type="module" src="js/app.js?v=geukya6"></script>
+<script type="module" src="js/audio.js?v=geukya7"></script>
+<script type="module" src="js/app.js?v=geukya7"></script>
 </body>
 </html>
