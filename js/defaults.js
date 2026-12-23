@@ -242,18 +242,18 @@ export function endingById(id) { return ENDINGS.find(e => e.id === id) || null; 
 
 /* ---------- 일러스트 등급 카드 컬렉션 (노말 5 · 에픽 4 · 레전더리 3) ---------- */
 export const CARDS = [
-  { id: 'n1', tier: '노말', name: '첫 만남', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
-  { id: 'n2', tier: '노말', name: '복도의 아침', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-morning', hint: '기억 체크(복숭아)를 성공하면' },
-  { id: 'n3', tier: '노말', name: '티타임 브레이크', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
-  { id: 'n4', tier: '노말', name: '비밀 메모', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
-  { id: 'n5', tier: '노말', name: '흐린 날의 스튜디오', src: 'assets/dj-haru-normal.png?v=geukya1', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
-  { id: 'e1', tier: '에픽', name: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
-  { id: 'e2', tier: '에픽', name: '밤 10시 주파수', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-night', hint: '엔딩 확률 획득' },
-  { id: 'e3', tier: '에픽', name: '약속의 옥상', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
-  { id: 'e4', tier: '에픽', name: '빗소리 스튜디오', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
-  { id: 'l1', tier: '레전더리', name: '주파수 너머', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
-  { id: 'l2', tier: '레전더리', name: '비밀 주파수 · 히든', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
-  { id: 'l3', tier: '레전더리', name: '한정 · 겨울 스튜디오', src: 'assets/dj-haru-secret.png?v=geukya1', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
+  { id: 'n1', tier: '노말', name: '첫 만남', src: 'assets/dj-haru-normal.png?v=geukya2', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
+  { id: 'n2', tier: '노말', name: '복도의 아침', src: 'assets/dj-haru-normal.png?v=geukya2', fx: 'fx-morning', hint: '기억 체크(복숭아)를 성공하면' },
+  { id: 'n3', tier: '노말', name: '티타임 브레이크', src: 'assets/dj-haru-normal.png?v=geukya2', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
+  { id: 'n4', tier: '노말', name: '비밀 메모', src: 'assets/dj-haru-normal.png?v=geukya2', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
+  { id: 'n5', tier: '노말', name: '흐린 날의 스튜디오', src: 'assets/dj-haru-normal.png?v=geukya2', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
+  { id: 'e1', tier: '에픽', name: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png?v=geukya2', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
+  { id: 'e2', tier: '에픽', name: '밤 10시 주파수', src: 'assets/dj-haru-secret.png?v=geukya2', fx: 'fx-night', hint: '엔딩 확률 획득' },
+  { id: 'e3', tier: '에픽', name: '약속의 옥상', src: 'assets/dj-haru-secret.png?v=geukya2', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
+  { id: 'e4', tier: '에픽', name: '빗소리 스튜디오', src: 'assets/dj-haru-secret.png?v=geukya2', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
+  { id: 'l1', tier: '레전더리', name: '주파수 너머', src: 'assets/dj-haru-secret.png?v=geukya2', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
+  { id: 'l2', tier: '레전더리', name: '비밀 주파수 · 히든', src: 'assets/dj-haru-secret.png?v=geukya2', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
+  { id: 'l3', tier: '레전더리', name: '한정 · 겨울 스튜디오', src: 'assets/dj-haru-secret.png?v=geukya2', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
 ];
 export const CARD_TIERS = ['노말', '에픽', '레전더리'];
 export function cardById(id) { return CARDS.find(c => c.id === id) || null; }
@@ -301,13 +301,13 @@ export const DEFAULT_CHARS = [
     clueCost: 1,
     description: '조용한 방과 후 스튜디오에서 혼자 멘트를 적다 네가 오면 금방 웃어 버리는 다정한 선배 느낌의 DJ.',
     quote: '오늘 복도에서 너랑 눈 마주친 순간부터, 멘트 첫 줄을 못 적겠더라.',
-    avatar: 'assets/dj-haru-normal.png?v=geukya1',
+    avatar: 'assets/dj-haru-normal.png?v=geukya2',
     normalBg: 'assets/bg-campus.png',
     rooftopBg: 'assets/bg-rooftop.png',
     clueText: '단서: 스튜디오 대본 맨 뒷장에 연필로 적힌 「방과 후 옥상, 네가 오면 트는 노래」 메모.',
     gallery: [
-      { id: 'n1', title: '첫 만남', src: 'assets/dj-haru-normal.png?v=geukya1', cost: 1, desc: '기본 공개 프로필 컷' },
-      { id: 'e1', title: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png?v=geukya1', cost: 2, desc: '에픽 시크릿 CG' }
+      { id: 'n1', title: '첫 만남', src: 'assets/dj-haru-normal.png?v=geukya2', cost: 1, desc: '기본 공개 프로필 컷' },
+      { id: 'e1', title: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png?v=geukya2', cost: 2, desc: '에픽 시크릿 CG' }
     ],
     voices: [
       { id: 'haru_v1', title: '방과 후 첫 멘트', seconds: 12, src: 'assets/voice-short.mp3' },

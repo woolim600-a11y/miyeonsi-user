@@ -125,11 +125,21 @@
 }
 .vn-stage .sprite {
   max-height: min(66vh, 560px); max-width: 78%; object-fit: contain;
+  border-radius: 22px;
+  background: #0e0d13;
   filter: drop-shadow(0 22px 36px rgba(0,0,0,.42));
+  box-shadow: 0 24px 60px rgba(4,6,20,.62), 0 0 0 1px rgba(168,156,255,.22), 0 0 46px rgba(108,86,232,.28);
   animation: spriteBreathe 4.6s ease-in-out infinite;
-  transition: filter .45s ease, opacity .35s ease, transform .45s cubic-bezier(.22,.8,.36,1);
+  transition: filter .45s ease, opacity .28s ease, transform .45s cubic-bezier(.22,.8,.36,1);
   will-change: transform;
 }
+@keyframes exprSwap { 0% { opacity: .32; transform: translateY(5px) scale(.992); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+.vn-stage .sprite.expr-swap { animation: exprSwap .32s ease, spriteBreathe 4.6s ease-in-out infinite; }
+.vn-stage .sprite.expr-cold { filter: saturate(.94) contrast(1.06) brightness(.96) drop-shadow(0 22px 36px rgba(0,0,0,.45)); box-shadow: 0 24px 60px rgba(4,6,20,.66), 0 0 0 1px rgba(150,160,255,.28), 0 0 40px rgba(70,90,220,.26); }
+.vn-stage .sprite.expr-sleepy { filter: brightness(.9) saturate(.9) drop-shadow(0 22px 36px rgba(0,0,0,.44)); box-shadow: 0 24px 60px rgba(4,6,20,.62), 0 0 0 1px rgba(170,150,255,.18), 0 0 38px rgba(110,80,200,.22); }
+.vn-stage .sprite.expr-smirk { filter: brightness(1.04) saturate(1.08) drop-shadow(0 22px 36px rgba(0,0,0,.42)); }
+.vn-stage .sprite.expr-flustered { filter: brightness(1.05) saturate(1.12) drop-shadow(0 22px 36px rgba(0,0,0,.42)) drop-shadow(0 0 34px rgba(255,150,190,.30)); box-shadow: 0 24px 60px rgba(4,6,20,.58), 0 0 0 1px rgba(255,170,210,.34), 0 0 46px rgba(255,130,180,.30); }
+.vn-stage .sprite.expr-hidden { filter: saturate(1.06) brightness(.95) drop-shadow(0 22px 40px rgba(0,0,0,.5)); box-shadow: 0 24px 62px rgba(4,6,20,.7), 0 0 0 1px rgba(200,170,255,.34), 0 0 52px rgba(150,100,255,.36); }
 @keyframes spriteBreathe { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.006); } }
 .vn-stage .sprite.expr-blush { filter: saturate(1.12) brightness(1.03) drop-shadow(0 22px 36px rgba(0,0,0,.42)) drop-shadow(0 0 34px rgba(255,150,190,.28)); }
 .vn-stage .sprite.expr-smile { filter: saturate(1.08) brightness(1.05) drop-shadow(0 22px 36px rgba(0,0,0,.42)); }
@@ -137,6 +147,8 @@
 .vn-stage .sprite.expr-secret { filter: saturate(1.1) brightness(1.02) drop-shadow(0 22px 40px rgba(255,120,170,.30)); }
 .vn-stage .sprite.expr-night { filter: saturate(.95) brightness(.86) hue-rotate(-8deg) drop-shadow(0 22px 40px rgba(80,120,255,.30)); }
 .vn-stage .sprite.expr-sad, .vn-stage .sprite.sad { filter: grayscale(.55) brightness(.8) drop-shadow(0 22px 36px rgba(0,0,0,.45)); }
+.vn-stage .sprite.expr-default { filter: drop-shadow(0 22px 36px rgba(0,0,0,.42)); }
+@media (max-width: 560px) { .vn-stage .sprite { border-radius: 18px; max-height: min(60vh, 480px); max-width: 82%; } }
 
 /* HUD */
 .vn-hud {

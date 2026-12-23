@@ -71,8 +71,48 @@ const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥
 /* ---------- 유틸 ---------- */
 /* 극야 일러스트 교체 캐시 버스트 — DB에 저장된 옛 경로에도 자동 적용 */
 function geukyaV(u) {
-  return typeof u === 'string' ? u.replace(/^(assets\/dj-haru-(?:normal|secret)\.png)(?!\?)/, '$1?v=geukya1') : u;
+  return typeof u === 'string' ? u.replace(/^(assets\/dj-haru-(?:normal|secret)\.png)(?!\?)/, '$1?v=geukya2') : u;
 }
+
+/* 극야 표정 세트 6종 (864×1152 · 보라-인디고 야간 배경 통일) — 장면 태그 + 대사 문맥 연동 */
+const GEUKYA_EXPR = {
+  default:   'assets/geukya-default.png?v=geukya2',
+  cold:      'assets/geukya-cold.png?v=geukya2',
+  sleepy:    'assets/geukya-sleepy.png?v=geukya2',
+  smirk:     'assets/geukya-smirk.png?v=geukya2',
+  flustered: 'assets/geukya-flustered.png?v=geukya2',
+  hidden:    'assets/geukya-hidden.png?v=geukya2',
+};
+/* 기존 장면 표정 태그(img) → 신규 6종 매핑 */
+const GEUKYA_TAG = { normal: 'default', smile: 'smirk', blush: 'flustered', serious: 'cold', secret: 'hidden', night: 'hidden', sad: 'cold' };
+/* 대사 문맥 보정 — 극야 대사에 뚜렷한 단서가 있을 때만 장면 태그를 덮어쓴다 */
+const GEUKYA_CUES = [
+  ['hidden',    /비공개|히든|심야|자정|속삭|단둘이|새벽|밤 열 시|밤 10시|한 명만/],
+  ['sleepy',    /하품|졸(?:려|린|음)|나른|피곤|잠이|눈꺼풀|꾸벅|몽롱|밤새(?:웠|우)|자야/],
+  ['flustered', /당황|헉|빨개|붉어|놀라|깜짝|흔들|부들|쩔쩔|얼레벌레|어버버|심장이 (?:쿵|두근)|얼굴이 (?:빨|붉)/],
+  ['smirk',     /ㅋ|ㅎㅎ|히죽|장난|놀려|능글|의미심장|쿡|쓱 웃|웃으며|웃었|미소/],
+  ['cold',      /차갑|냉정|싸늘|진지|단호|가차|노려|낮게|흐려|침묵|무섭|딱 잘라/],
+];
+function geukyaExprForLine(sc, line) {
+  const base = GEUKYA_TAG[sc?.img || 'normal'] || 'default';
+  if (line?.expr && GEUKYA_EXPR[line.expr]) return line.expr;
+  if (line && line.who === '극야' && line.text) {
+    for (const [k, re] of GEUKYA_CUES) if (re.test(line.text)) return k;
+  }
+  return base;
+}
+function applyGeukyaExpr(expr) {
+  const el = $('vnSprite'); if (!el) return;
+  const key = GEUKYA_EXPR[expr] ? expr : 'default';
+  if (el.dataset.expr === key) return;
+  el.dataset.expr = key;
+  el.className = 'sprite';
+  void el.offsetWidth;
+  el.src = GEUKYA_EXPR[key];
+  el.classList.add(`expr-${key}`, 'expr-swap');
+}
+/* 6종 프리로드 — 표정 전환 시 깜빡임 방지 */
+Object.values(GEUKYA_EXPR).forEach(s => { const im = new Image(); im.src = s; });
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -1148,7 +1188,7 @@ function renderCharGrid() {
     card.className = 'char-card';
     card.innerHTML = `
       <div class="char-thumb">
-        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya1')}" alt="${esc(c.name)}">
+        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya2')}" alt="${esc(c.name)}">
         <span class="char-tag">${esc(c.tag || '가상 샘플 DJ')}</span>
         <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost ?? 1}개`}</span>
       </div>
@@ -1179,8 +1219,9 @@ function renderStory(c) {
   if (c.id !== 'haru') {
     // 관리자에서 추가된 다른 크리에이터: v4 데모 시나리오 준비 안내
     $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
-    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya1';
+    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya2';
     $('vnSprite').className = 'sprite';
+    $('vnSprite').dataset.expr = '';
     $('sceneLabel').textContent = '준비 중';
     $('speakerName').textContent = c.name;
     $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
@@ -1201,9 +1242,6 @@ function renderStory(c) {
   const compat = compatOf(m.mbti);
 
   $('vnBg').src = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png') : (c.normalBg || 'assets/bg-campus.png');
-  const useSecret = sc.img === 'secret' || sc.img === 'night';
-  $('vnSprite').src = useSecret ? 'assets/dj-haru-secret.png?v=geukya1' : (geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya1');
-  $('vnSprite').className = `sprite expr-${sc.img || 'normal'}${(sc.img === 'sad' || p.aff < 25) ? ' sad' : ''}`;
   const stageEl = $('stageBox');
   if (stageEl) stageEl.className = `vn-stage mood-${sc.mood || 'noon'}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
   const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sc.ch} · ${sc.title || ''}` : '';
@@ -1278,6 +1316,7 @@ function renderStory(c) {
   const lines = effectiveLines(sc);
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const line = lines[li] || { who: c.name, text: sc.text || '' };
+  applyGeukyaExpr(geukyaExprForLine(sc, line));
   $('speakerName').textContent = line.who || c.name;
   const dbox = $('dialogueBox');
   dbox.classList.toggle('is-narrator', line.who === '나레이터');
