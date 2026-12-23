@@ -71,17 +71,17 @@ const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥
 /* ---------- 유틸 ---------- */
 /* 극야 일러스트 교체 캐시 버스트 — DB에 저장된 옛 경로에도 자동 적용 */
 function geukyaV(u) {
-  return typeof u === 'string' ? u.replace(/^(assets\/dj-haru-(?:normal|secret)\.png)(?!\?)/, '$1?v=geukya2') : u;
+  return typeof u === 'string' ? u.replace(/^(assets\/dj-haru-(?:normal|secret)\.png)(?!\?)/, '$1?v=geukya3') : u;
 }
 
 /* 극야 표정 세트 6종 (864×1152 · 보라-인디고 야간 배경 통일) — 장면 태그 + 대사 문맥 연동 */
 const GEUKYA_EXPR = {
-  default:   'assets/geukya-default.png?v=geukya2',
-  cold:      'assets/geukya-cold.png?v=geukya2',
-  sleepy:    'assets/geukya-sleepy.png?v=geukya2',
-  smirk:     'assets/geukya-smirk.png?v=geukya2',
-  flustered: 'assets/geukya-flustered.png?v=geukya2',
-  hidden:    'assets/geukya-hidden.png?v=geukya2',
+  default:   'assets/geukya-default.png?v=geukya3',
+  cold:      'assets/geukya-cold.png?v=geukya3',
+  sleepy:    'assets/geukya-sleepy.png?v=geukya3',
+  smirk:     'assets/geukya-smirk.png?v=geukya3',
+  flustered: 'assets/geukya-flustered.png?v=geukya3',
+  hidden:    'assets/geukya-hidden.png?v=geukya3',
 };
 /* 기존 장면 표정 태그(img) → 신규 6종 매핑 */
 const GEUKYA_TAG = { normal: 'default', smile: 'smirk', blush: 'flustered', serious: 'cold', secret: 'hidden', night: 'hidden', sad: 'cold' };
@@ -1188,7 +1188,7 @@ function renderCharGrid() {
     card.className = 'char-card';
     card.innerHTML = `
       <div class="char-thumb">
-        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya2')}" alt="${esc(c.name)}">
+        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya3')}" alt="${esc(c.name)}">
         <span class="char-tag">${esc(c.tag || '가상 샘플 DJ')}</span>
         <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost ?? 1}개`}</span>
       </div>
@@ -1219,7 +1219,7 @@ function renderStory(c) {
   if (c.id !== 'haru') {
     // 관리자에서 추가된 다른 크리에이터: v4 데모 시나리오 준비 안내
     $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
-    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya2';
+    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya3';
     $('vnSprite').className = 'sprite';
     $('vnSprite').dataset.expr = '';
     $('sceneLabel').textContent = '준비 중';
