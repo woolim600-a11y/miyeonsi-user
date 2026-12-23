@@ -1,6 +1,8 @@
 /* ============================================================
-   EDIT : 너와 나의 편집점 — 유저용 게임 사이트 (Firebase Firestore 실시간 DB)
-   팔레트 : 미연시 · 유저용 (관리자 기능·코드 없음)
+   팔레트 : 미연시 — 유저용 게임 사이트 (프로토타입 v4 · Firebase Firestore 실시간 DB)
+   v4 반영: 슬레이트 + 인게임 코인(출근 알바) · MBTI 상성 · 기억 체크 · 랜덤 히든 대사
+            · 세이브 아이템/질문권/호감도 조건 아이템 · 엔딩 8종 · 일러스트 등급 컬렉션
+            · 보이스 샵 · 굿즈샵 커트라인 · DLC/시즌 · DJ 입점 플랫폼
    ============================================================ */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import {
@@ -14,7 +16,11 @@ import {
   collection, query, where, runTransaction, addDoc
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import {
-  PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost
+  BRAND, PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost, safeTitle,
+  MBTI_LIST, HARU_MBTI, compatOf, STORY, ENDINGS, endingById, CARDS, cardById, CARD_TIERS,
+  LIMITED_NOTICE, VOICE_CLIPS, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
+  ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
+  ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
 } from "./defaults.js";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
@@ -51,10 +57,15 @@ let state = {
 
 let activeCharId = state.chars[0]?.id || 'haru';
 let selectedPackId = 'p5';
-let currentSubTab = 'story';
+let currentView = 'home';
 let lastView = 'home';
+let collectionTab = 'endings';
+let jobTimer = null;
 
 const $ = id => document.getElementById(id);
+const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', dlc: 'viewDlc', entry: 'viewEntry', shop: 'viewShop' };
+const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend' };
+const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
 
 /* ---------- 유틸 ---------- */
 function esc(s) {
@@ -66,7 +77,7 @@ function fmtTime(ms) {
 }
 function toast(msg) {
   const el = $('toast'); el.textContent = msg; el.classList.add('show');
-  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2400);
 }
 function showModal({ title, msg, imgSrc, buttons }) {
   $('modalTitle').textContent = title || '';
@@ -74,12 +85,22 @@ function showModal({ title, msg, imgSrc, buttons }) {
   if (imgSrc) { $('modalImg').src = imgSrc; $('modalImg').style.display = 'block'; }
   else { $('modalImg').style.display = 'none'; }
   const actions = $('modalActions'); actions.innerHTML = '';
-  buttons.forEach(b => {
+  (buttons || []).forEach(b => {
     const btn = document.createElement('button');
     btn.className = 'btn sm ' + (b.cls || ''); btn.textContent = b.label;
     btn.onclick = () => { closeModal(); if (b.onClick) b.onClick(); };
     actions.appendChild(btn);
   });
+  $('modalBack').classList.add('open');
+}
+function showSheet(title, html, bind) {
+  $('modalTitle').textContent = title || '';
+  $('modalImg').style.display = 'none';
+  $('modalMsg').innerHTML = html;
+  const actions = $('modalActions'); actions.innerHTML = '';
+  if (bind) bind(actions);
+  const close = document.createElement('button'); close.className = 'btn sm ghost'; close.textContent = '닫기'; close.onclick = closeModal;
+  actions.appendChild(close);
   $('modalBack').classList.add('open');
 }
 function closeModal() { $('modalBack').classList.remove('open'); }
@@ -247,7 +268,6 @@ async function doEmailSignup(email, pw, nick) {
   setAuthBusy(true);
   try {
     const cred = EmailAuthProvider.credential(email, pw);
-    // 익명(게스트) uid 에 이메일 자격증명을 연결 → 보유 슬레이트·해금 기록 유지
     const res = await linkWithCredential(auth.currentUser, cred);
     const display = nick || email.split('@')[0];
     try { await updateProfile(res.user, { displayName: display }); } catch (e) { console.warn('[miyeonsi] updateProfile', e); }
@@ -256,7 +276,6 @@ async function doEmailSignup(email, pw, nick) {
   } catch (e) {
     const code = e && e.code;
     if (code === 'auth/email-already-in-use' || code === 'auth/credential-already-in-use' || code === 'auth/provider-already-linked') {
-      // 이미 있는 계정 → 입력한 이메일·비밀번호로 로그인 전환해 기존 계정 데이터를 불러옴
       try {
         await signInWithEmailAndPassword(auth, email, pw);
         await finishAuth('switch');
@@ -296,7 +315,6 @@ async function doGoogleAuth() {
   try {
     if (guest && guest.isAnonymous) {
       try {
-        // 게스트 uid 에 Google 계정을 연결(linkWithPopup) → 데이터 유지
         await linkWithPopup(guest, provider);
         await finishAuth(authMode === 'signup' ? 'signup' : 'login');
       } catch (e1) {
@@ -306,7 +324,6 @@ async function doGoogleAuth() {
           try { cred = GoogleAuthProvider.credentialFromError(e1); } catch {}
           if (!cred && e1 && e1.credential) cred = e1.credential;
           if (cred) {
-            // 이미 존재하는 Google 계정 → 그 계정으로 전환 로그인해 데이터 로드
             await signInWithCredential(auth, cred);
             await finishAuth('switch');
             return;
@@ -347,9 +364,9 @@ function openShopGuarded() {
   switchView('shop');
 }
 
-/* ---------- Firestore: 사용자 문서 보장 ---------- */
-async function ensureUserDoc(uid) {
-  const ref = doc(db, 'miyeonsi_users', uid);
+/* ---------- Firestore: 사용자 문서 보장 · 구독 ---------- */
+async function ensureUserDoc(userUid) {
+  const ref = doc(db, 'miyeonsi_users', userUid);
   const snap = await getDoc(ref);
   if (snap.exists()) return;
   const now = Date.now();
@@ -372,7 +389,6 @@ function subscribeUser(userUid) {
     state.slates = Number(d.slates || 0);
     state.unlocks = d.unlocks || emptyUnlocks();
     state.progress = d.progress || {};
-    renderTop();
     renderAll();
   }, (e) => console.warn('[miyeonsi] user snapshot', e));
 }
@@ -380,8 +396,8 @@ function subscribeUser(userUid) {
 function subscribeSettings() {
   onSnapshot(doc(db, 'miyeonsi_settings', 'global'), (snap) => {
     state.settings = snap.exists() ? { ...DEFAULT_SETTINGS, ...snap.data() } : { ...DEFAULT_SETTINGS };
+    if (currentView === 'shop') renderShop();
     renderTop();
-    if ($('viewShop').classList.contains('active')) renderShop();
   }, (e) => console.warn('[miyeonsi] settings snapshot', e));
 }
 
@@ -406,161 +422,697 @@ function subscribeOrders(userUid) {
     if (userUid !== uid) return;
     const arr = snap.docs.map(d => {
       const v = d.data();
-      return {
-        id: d.id, depositor: v.depositor, count: v.count, price: v.price,
-        status: v.status, createdAt: v.createdAt, created_at: fmtTime(v.createdAt)
-      };
+      return { id: d.id, depositor: v.depositor, count: v.count, price: v.price, status: v.status, createdAt: v.createdAt, created_at: fmtTime(v.createdAt) };
     });
     arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     state.orders = arr.slice(0, 50);
-    if ($('viewShop').classList.contains('active')) renderShop();
+    if (currentView === 'shop') renderShop();
   }, (e) => console.warn('[miyeonsi] orders snapshot', e));
 }
 
-/* ---------- 구매/해금 계산 ---------- */
-function getChar(id) { return state.chars.find(c => c.id === id) || state.chars[0]; }
-
-function computeSpend(ud, payload) {
-  const c = getChar(payload.charId);
-  if (!c) throw new Error('char_not_found');
-  const unlocks = ud.unlocks || emptyUnlocks();
-  const category = payload.category;
-  let cost = 0, bucket = '', key = '', title = '';
-
-  if (category === 'route') {
-    cost = Math.max(0, Number(c.entryCost ?? 1));
-    if (unlocks.routes && unlocks.routes[c.id]) return { already: true };
-    bucket = 'routes'; key = c.id; title = payload.itemTitle || '루트 입장';
-  } else if (category === 'clue') {
-    cost = Math.max(0, Number(c.clueCost ?? 1));
-    if (unlocks.clues && unlocks.clues[c.id]) return { already: true };
-    bucket = 'clues'; key = c.id; title = payload.itemTitle || '히든 루트 단서';
-  } else if (category === 'gallery') {
-    const item = (c.gallery || []).find(g => g.id === payload.itemId);
-    if (!item) throw new Error('item_not_found');
-    cost = Math.max(0, Number(item.cost ?? 2));
-    if (unlocks.gallery && unlocks.gallery[item.id]) return { already: true };
-    bucket = 'gallery'; key = item.id; title = item.title || payload.itemTitle;
-  } else if (category === 'voice') {
-    const item = (c.voices || []).find(v => v.id === payload.itemId);
-    if (!item) throw new Error('item_not_found');
-    cost = calcVoiceCost(item.seconds);
-    if (unlocks.voices && unlocks.voices[item.id]) return { already: true };
-    bucket = 'voices'; key = item.id; title = `${item.title} (${item.seconds}초)`;
-  } else {
-    throw new Error('invalid_category');
-  }
-  return { already: false, cost, bucket, key, title, charId: c.id, charName: c.name, category };
+/* ---------- progress.meta (규칙상 progress 맵은 자유 형식) ---------- */
+function metaRaw() { return (state.progress && state.progress.meta) || {}; }
+function getMeta() {
+  const m = metaRaw(); const inv = m.inv || {};
+  return {
+    coins: Number(m.coins || 0),
+    mbti: m.mbti || '',
+    mbtiChanges: Number(m.mbtiChanges || 0),
+    endings: m.endings || {},
+    inv: { save: Number(inv.save || 0), question: Number(inv.question || 0) },
+    saves: m.saves || {},
+    dlcWish: m.dlcWish || {},
+    djApplication: m.djApplication || null
+  };
+}
+function setMeta(patch, opts) {
+  state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), ...patch } };
+  saveProgress(opts);
 }
 
-async function spendTx(payload) {
+let progressSaveTimer = null;
+function saveProgress(opts) {
+  if (!uid) return;
+  if (opts && opts.immediate) {
+    clearTimeout(progressSaveTimer); progressSaveTimer = null;
+    updateDoc(doc(db, 'miyeonsi_users', uid), { unlocks: state.unlocks, progress: state.progress, updatedAt: Date.now() })
+      .catch(e => console.warn('[miyeonsi] saveProgress', e));
+    return;
+  }
+  clearTimeout(progressSaveTimer);
+  progressSaveTimer = setTimeout(() => {
+    if (!uid) return;
+    updateDoc(doc(db, 'miyeonsi_users', uid), { unlocks: state.unlocks, progress: state.progress, updatedAt: Date.now() })
+      .catch(e => console.warn('[miyeonsi] saveProgress', e));
+  }, 90);
+}
+
+function getChar(id) { return state.chars.find(c => c.id === id) || state.chars[0]; }
+
+/* ---------- 슬레이트 소모 트랜잭션 (규칙상 category 4종 유지) ---------- */
+function estimateCost(payload) {
+  if (payload.kind === 'route') { const c = getChar(payload.charId || activeCharId); return Math.max(0, Number(c?.entryCost ?? 1)); }
+  if (payload.kind === 'hidden') return HIDDEN_LINE_COST;
+  if (payload.kind === 'card') { const card = cardById(payload.itemId); return card ? (CARD_UNLOCK_COST[card.tier] || 1) : 1; }
+  if (payload.kind === 'voice') { const v = VOICE_CLIPS.find(x => x.id === payload.itemId); return v ? calcVoiceCost(v.seconds) : 1; }
+  if (payload.kind === 'mbti') return getMeta().mbti ? MBTI_CHANGE_COST : 0;
+  if (payload.kind === 'item') return ITEM_PRICES[payload.itemId] || 2;
+  return 0;
+}
+
+async function slateTx(payload) {
   const userRef = doc(db, 'miyeonsi_users', uid);
   const res = await runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
     if (!snap.exists()) throw new Error('user_doc_missing');
     const ud = snap.data();
-    const info = computeSpend(ud, payload);
-    if (info.already) return { already: true };
+    const unlocks = ud.unlocks || emptyUnlocks();
+    const progress = ud.progress || {};
+    const c = getChar(payload.charId || activeCharId) || state.chars[0];
+    const charId = c ? c.id : 'haru';
+    const charName = c ? c.name : '하루';
+
+    const nextUnlocks = {
+      routes: { ...(unlocks.routes || {}) }, clues: { ...(unlocks.clues || {}) },
+      gallery: { ...(unlocks.gallery || {}) }, voices: { ...(unlocks.voices || {}) }
+    };
+    let nextProgress = progress;
+    let cost = 0, logCat = 'clue', title = '', already = false;
+
+    if (payload.kind === 'route') {
+      cost = Math.max(0, Number(c.entryCost ?? 1));
+      if (nextUnlocks.routes[c.id]) already = true; else nextUnlocks.routes[c.id] = true;
+      logCat = 'route'; title = `${c.name} 루트 입장`;
+    } else if (payload.kind === 'hidden') {
+      cost = HIDDEN_LINE_COST;
+      if (nextUnlocks.clues[payload.itemId]) already = true; else nextUnlocks.clues[payload.itemId] = true;
+      logCat = 'clue'; title = `히든 대사 · ${payload.title || payload.itemId}`;
+    } else if (payload.kind === 'card') {
+      const card = cardById(payload.itemId);
+      if (!card) throw new Error('item_not_found');
+      cost = CARD_UNLOCK_COST[card.tier] || 1;
+      if (nextUnlocks.gallery[card.id]) already = true; else nextUnlocks.gallery[card.id] = true;
+      logCat = 'gallery'; title = `${card.tier} 카드 · ${card.name}`;
+    } else if (payload.kind === 'voice') {
+      const v = VOICE_CLIPS.find(x => x.id === payload.itemId);
+      if (!v) throw new Error('item_not_found');
+      cost = calcVoiceCost(v.seconds);
+      if (nextUnlocks.voices[v.id]) already = true; else nextUnlocks.voices[v.id] = true;
+      logCat = 'voice'; title = `${v.title} (${v.seconds}초)`;
+    } else if (payload.kind === 'mbti') {
+      const m = progress.meta || {};
+      const changes = Number(m.mbtiChanges || 0);
+      if (m.mbti && changes >= MBTI_CHANGE_MAX) { const e = new Error('mbti_limit'); e.code = 'MBTI_LIMIT'; throw e; }
+      cost = m.mbti ? MBTI_CHANGE_COST : 0;
+      nextProgress = { ...progress, meta: { ...m, mbti: payload.mbti, mbtiChanges: m.mbti ? changes + 1 : 0 } };
+      logCat = 'clue'; title = m.mbti ? `MBTI 변경 (${m.mbti} → ${payload.mbti})` : `MBTI 선택 (${payload.mbti})`;
+    } else if (payload.kind === 'item') {
+      const m = progress.meta || {};
+      const inv = { save: Number((m.inv || {}).save || 0), question: Number((m.inv || {}).question || 0) };
+      cost = ITEM_PRICES[payload.itemId] || 2;
+      inv[payload.itemId] = (inv[payload.itemId] || 0) + 1;
+      nextProgress = { ...progress, meta: { ...m, inv } };
+      logCat = 'gallery'; title = payload.itemId === 'save' ? '세이브 아이템 구매' : '질문권 구매';
+    } else {
+      throw new Error('invalid_kind');
+    }
+
+    if (already) return { already: true, slates: Number(ud.slates || 0), unlocks: ud.unlocks || emptyUnlocks(), progress: ud.progress || {} };
 
     const have = Number(ud.slates || 0);
-    if (have < info.cost) {
-      const e = new Error('insufficient_slates');
-      e.code = 'INSUFFICIENT';
-      e.needed = info.cost; e.balance = have;
-      throw e;
+    if (have < cost) {
+      const e = new Error('insufficient_slates'); e.code = 'INSUFFICIENT'; e.needed = cost; e.balance = have; throw e;
     }
-    const unlocks = ud.unlocks || emptyUnlocks();
-    const nextUnlocks = {
-      routes: { ...(unlocks.routes || {}) },
-      clues: { ...(unlocks.clues || {}) },
-      gallery: { ...(unlocks.gallery || {}) },
-      voices: { ...(unlocks.voices || {}) }
-    };
-    nextUnlocks[info.bucket][info.key] = true;
-
-    tx.update(userRef, { slates: have - info.cost, unlocks: nextUnlocks, updatedAt: Date.now() });
-    if (info.cost > 0) {
+    tx.update(userRef, { slates: have - cost, unlocks: nextUnlocks, progress: nextProgress, updatedAt: Date.now() });
+    if (cost > 0) {
       const logRef = doc(collection(db, 'miyeonsi_spend_logs'));
       tx.set(logRef, {
-        uid, charId: info.charId, charName: info.charName, category: info.category,
-        itemTitle: info.title, slates: info.cost, settled: false, settlementId: null, createdAt: Date.now()
+        uid, charId, charName, category: logCat, itemTitle: String(title).slice(0, 150),
+        slates: cost, settled: false, settlementId: null, createdAt: Date.now()
       });
     }
-    return { spent: info.cost, slates: have - info.cost, unlocks: nextUnlocks };
+    return { spent: cost, slates: have - cost, unlocks: nextUnlocks, progress: nextProgress };
   });
   if (!res.already) {
     state.slates = res.slates;
     state.unlocks = res.unlocks;
+    state.progress = res.progress;
   }
   return res;
 }
 
-function confirmSpend(cost, title, desc, payload, onOk) {
-  if (state.slates < cost) {
-    showModal({
-      title: '슬레이트가 부족해요',
-      msg: `${desc}\n필요: ${cost}개 / 현재 보유: ${state.slates}개\n충전 상점으로 이동할까요?`,
-      buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => openShopGuarded() }]
-    });
+function showInsufficient(needed) {
+  showModal({
+    title: '슬레이트가 부족해요',
+    msg: `필요: ${needed}개 / 현재 보유: ${state.slates}개\n충전 상점으로 이동할까요?`,
+    buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => openShopGuarded() }]
+  });
+}
+function handleSpendError(e) {
+  if (e && e.code === 'INSUFFICIENT') { showInsufficient(e.needed); return; }
+  if (e && e.code === 'MBTI_LIMIT') { toast(`MBTI 변경은 최대 ${MBTI_CHANGE_MAX}회까지 가능해요.`); return; }
+  console.error(e);
+  toast('처리에 실패했어요. 잠시 후 다시 시도해 주세요.');
+}
+
+/* opts: { title, desc, onDone } */
+function doSpend(payload, opts = {}) {
+  if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
+  const cost = estimateCost(payload);
+  const run = async () => {
+    try {
+      const res = await slateTx(payload);
+      renderTop();
+      renderAll();
+      if (res.already) toast('이미 해금된 항목이에요.');
+      if (opts.onDone) opts.onDone(res);
+    } catch (e) { handleSpendError(e); }
+  };
+  if (cost <= 0) { run(); return; }
+  if (state.slates < cost) { showInsufficient(cost); return; }
+  showModal({
+    title: opts.title || '슬레이트 사용',
+    msg: `${opts.desc || ''}\n슬레이트 ${cost}개가 소모됩니다. (보유: ${state.slates}개 → ${state.slates - cost}개)`,
+    buttons: [
+      { label: '취소', cls: 'ghost' },
+      { label: `${cost}개 사용하기`, onClick: run }
+    ]
+  });
+}
+
+/* ---------- 카드 해금 (무료 보상) ---------- */
+function hasCard(id) { return !!(state.unlocks.gallery && state.unlocks.gallery[id]); }
+function ownedCardCounts() {
+  const out = { '노말': 0, '에픽': 0, '레전더리': 0 };
+  CARDS.forEach(c => { if (hasCard(c.id)) out[c.tier]++; });
+  return out;
+}
+function grantCards(ids) {
+  const got = [];
+  (ids || []).forEach(id => {
+    if (!id || hasCard(id)) return;
+    const card = cardById(id); if (!card) return;
+    state.unlocks = { ...state.unlocks, gallery: { ...(state.unlocks.gallery || {}), [id]: true } };
+    got.push(card);
+  });
+  return got;
+}
+function rollDropId(compat) {
+  const w = compat.diff === '쉬움' ? [0.6, 0.325, 0.075] : compat.diff === '어려움' ? [0.35, 0.35, 0.30] : [0.5, 0.35, 0.15];
+  const r = Math.random();
+  let tier = '노말';
+  if (r < w[2]) tier = '레전더리'; else if (r < w[2] + w[1]) tier = '에픽';
+  const pickFrom = t => { const pool = CARDS.filter(c => c.tier === t && !hasCard(c.id)); return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null; };
+  let id = pickFrom(tier);
+  if (!id) { for (const t of ['에픽', '노말', '레전더리']) { id = pickFrom(t); if (id) break; } }
+  return id;
+}
+
+/* ---------- MBTI 상성 · 호감도 ---------- */
+function applyAff(p, delta) {
+  const compat = compatOf(getMeta().mbti);
+  let d = Number(delta) || 0;
+  if (d > 0) {
+    if (compat.diff === '쉬움') d = Math.round(d * 1.1);
+    else if (compat.diff === '어려움') d = Math.round(d * 0.8);
+  }
+  p.aff = Math.max(0, Math.min(100, (Number(p.aff) || 0) + d));
+  return p.aff;
+}
+
+function compatChipHTML(mbti) {
+  const c = compatOf(mbti);
+  if (!mbti) return `<span class="compat-chip compat-미설정">상성 미설정</span>`;
+  return `<span class="compat-chip compat-${c.tone}">${c.tone} 상성 · ${c.diff}</span>`;
+}
+
+function selectMbti(type) {
+  if (!MBTI_LIST.includes(type)) return;
+  const meta = getMeta();
+  if (meta.mbti === type) { toast('이미 선택한 MBTI예요.'); return; }
+  if (meta.mbti && meta.mbtiChanges >= MBTI_CHANGE_MAX) {
+    showModal({ title: 'MBTI 변경 횟수 소진', msg: `MBTI 변경은 최대 ${MBTI_CHANGE_MAX}회까지 가능해요.\n(현재 ${meta.mbti} · 사용 ${meta.mbtiChanges}/${MBTI_CHANGE_MAX})`, buttons: [{ label: '확인' }] });
     return;
   }
+  const isChange = !!meta.mbti;
+  const c = compatOf(type);
+  doSpend({ kind: 'mbti', mbti: type }, {
+    title: isChange ? 'MBTI 변경' : 'MBTI 선택',
+    desc: isChange
+      ? `MBTI를 ${meta.mbti} → ${type}(으)로 변경해요.\n하루(${HARU_MBTI})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}\n※ 변경 최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개 (프로토타입 예시값)`
+      : `MBTI를 ${type}(으)로 선택해요. (최초 선택 무료)\n하루(${HARU_MBTI})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}`,
+    onDone: (res) => {
+      if (res.already) return;
+      toast(isChange ? `MBTI 변경 완료 → ${type} (${c.tone}·${c.diff})` : `MBTI 선택 완료 → ${type} (${c.tone}·${c.diff})`);
+      renderAll();
+    }
+  });
+}
+
+/* ---------- 스토리 진행 ---------- */
+function ensureProg(cid) {
+  if (!state.progress || typeof state.progress !== 'object') state.progress = {};
+  let p = state.progress[cid];
+  if (!p || typeof p !== 'object' || typeof p.scene !== 'string' || !STORY.scenes[p.scene]) {
+    p = { scene: STORY.start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null };
+    state.progress = { ...state.progress, [cid]: p };
+  }
+  if (!p.flags || typeof p.flags !== 'object') p.flags = {};
+  if (!p.hiddenRoll || typeof p.hiddenRoll !== 'object') p.hiddenRoll = {};
+  if (typeof p.aff !== 'number') p.aff = 20;
+  if (typeof p.line !== 'number') p.line = 0;
+  return p;
+}
+function resetProg(cid) {
+  const p = { scene: STORY.start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null };
+  state.progress = { ...(state.progress || {}), [cid]: p };
+  saveProgress();
+}
+
+function goScene(cid, sceneId) {
+  const p = ensureProg(cid);
+  let sid = sceneId;
+  if (sid === 's9' && p.aff >= 25) { sid = 's10'; toast('호감도가 충분해서 위기를 넘겼어요!'); }
+  p.scene = sid; p.line = 0; p.ended = false; p.endingId = null;
+  const sc = STORY.scenes[sid];
+  if (sc && sc.hiddenLine && p.hiddenRoll[sid] === undefined) {
+    let show = Math.random() < 0.65;
+    const anyShown = Object.keys(p.hiddenRoll).some(k => p.hiddenRoll[k] === true);
+    if (!show && sid === 's7' && !anyShown) show = true; // 데모에서 최소 1회 등장 보장
+    p.hiddenRoll[sid] = show;
+  }
+  if (sid === 's9') {
+    const got = grantCards(['n5']);
+    if (got.length) toast('노말 카드 「흐린 날의 스튜디오」 해금');
+  }
+  saveProgress();
+  renderAll();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function startStoryFromHome() {
+  const c = getChar(activeCharId);
+  if (!c) return;
+  const unlocked = !!state.unlocks?.routes?.[c.id];
+  if (unlocked) {
+    switchView('play');
+    return;
+  }
+  doSpend({ kind: 'route', charId: c.id, title: `${c.name} 루트 입장` }, {
+    title: `${c.name} 루트 입장`,
+    desc: `「${c.name}」 루트를 처음 열려면 슬레이트가 필요해요. (입장 슬레이트 1개 · 프로토타입 예시값)`,
+    onDone: () => { toast(`${c.name} 루트가 열렸어요!`); switchView('play'); }
+  });
+}
+
+function consumeQuestion(cb) {
+  const m = metaRaw();
+  const inv = { ...(m.inv || {}) };
+  inv.question = Math.max(0, Number(inv.question || 0) - 1);
+  state.progress = { ...(state.progress || {}), meta: { ...m, inv } };
+  saveProgress();
+  if (cb) cb();
+}
+
+function promptTicketPurchase(reason, afterUse) {
+  const meta = getMeta();
+  if (meta.inv.question > 0) { if (afterUse) afterUse(); return; }
   showModal({
-    title,
-    msg: `${desc}\n슬레이트 ${cost}개가 소모됩니다. (보유: ${state.slates}개 → ${state.slates - cost}개)`,
+    title: '질문권이 없어요',
+    msg: `${reason}\n질문권은 슬레이트 2개(프로토타입 예시값)로 구매할 수 있어요.\n보유: ${state.slates}개`,
     buttons: [
       { label: '취소', cls: 'ghost' },
       {
-        label: `${cost}개 사용하기`, onClick: async () => {
-          if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
-          try {
-            const res = await spendTx(payload);
-            renderTop();
-            if (res.already) { toast('이미 해금된 항목이에요.'); }
-            if (onOk) onOk(res);
-          } catch (e) {
-            if (e && e.code === 'INSUFFICIENT') {
-              showModal({
-                title: '슬레이트가 부족해요',
-                msg: `필요: ${e.needed}개 / 보유: ${e.balance}개\n충전 상점으로 이동할까요?`,
-                buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => openShopGuarded() }]
-              });
-            } else {
-              console.error(e);
-              toast('처리에 실패했어요.');
-            }
-          }
-        }
+        label: '2개로 구매 후 사용', onClick: () => doSpend({ kind: 'item', itemId: 'question' }, {
+          title: '질문권 구매', desc: '질문권 1개를 구매해요.',
+          onDone: (res) => { if (!res.already) { toast('질문권을 구매했어요!'); if (afterUse) afterUse(); } }
+        })
       }
     ]
   });
 }
 
-/* ---------- 렌더 ---------- */
+function handleChoice(c, sc, scId, ch) {
+  const cid = c.id;
+  const meta = getMeta();
+  const kind = ch.kind;
+
+  if (kind === 'rescue') {
+    const go = () => promptTicketPurchase('배드엔딩 직전 — 질문권을 사용하면 위기를 넘길 수 있어요.', () => {
+      const p = ensureProg(cid);
+      consumeQuestion(() => {
+        p.aff = Math.max(p.aff, 25); p.flags.rescued = true;
+        toast('질문권 사용! 위기를 넘기고 호감도 25 회복');
+        goScene(cid, ch.next);
+      });
+    });
+    go(); return;
+  }
+  if (kind === 'rescueBuy') {
+    doSpend({ kind: 'item', itemId: 'question' }, {
+      title: '질문권 구매 후 바로 사용', desc: '슬레이트 2개로 질문권을 구매해 위기를 넘겨요.',
+      onDone: (res) => {
+        if (res.already) return;
+        const p = ensureProg(cid);
+        consumeQuestion(() => {
+          p.aff = Math.max(p.aff, 25); p.flags.rescued = true;
+          toast('질문권 사용! 위기를 넘기고 호감도 25 회복');
+          goScene(cid, ch.next);
+        });
+      }
+    });
+    return;
+  }
+  if (kind === 'questionEdge') {
+    promptTicketPurchase('배드엔딩 직전 — 질문권으로 하루의 진심을 물어보세요.', () => {
+      const p = ensureProg(cid);
+      consumeQuestion(() => {
+        applyAff(p, 25); p.flags.rescued = true;
+        toast(`질문권 사용! 호감도 +25 (현재 ${p.aff})`);
+        saveProgress({ immediate: true });
+        goScene(cid, ch.next);
+      });
+    });
+    return;
+  }
+  if (kind === 'questionEdgeBuy') {
+    doSpend({ kind: 'item', itemId: 'question' }, {
+      title: '질문권 구매 후 바로 사용', desc: '슬레이트 2개로 질문권을 구매해 위기를 넘겨요.',
+      onDone: (res) => {
+        if (res.already) return;
+        const p = ensureProg(cid);
+        consumeQuestion(() => {
+          applyAff(p, 25); p.flags.rescued = true;
+          toast(`질문권 사용! 호감도 +25 (현재 ${p.aff})`);
+          saveProgress({ immediate: true });
+          goScene(cid, ch.next);
+        });
+      }
+    });
+    return;
+  }
+  if (kind === 'item') {
+    const p = ensureProg(cid);
+    if (p.aff < ITEM_AFF_MIN) { toast(`호감도 ${ITEM_AFF_MIN}% 이상 필요해요 (현재 ${p.aff}%)`); return; }
+    if (meta.coins < ITEM_COIN_COST) { toast(`인게임 코인이 ${ITEM_COIN_COST}개 필요해요 (보유 ${meta.coins}개). 출근해서 모아 보세요!`); return; }
+    setMeta({ coins: meta.coins - ITEM_COIN_COST });
+    applyAff(p, ch.aff || 15); p.flags.itemUsed = true;
+    const got = grantCards(['n3']);
+    toast(`특수 아이템 전달! 호감도 +${ch.aff || 15}${got.length ? ' · 노말 카드 「티타임 브레이크」 해금' : ''}`);
+    saveProgress({ immediate: true });
+    goScene(cid, ch.next);
+    return;
+  }
+  if (kind === 'confess') {
+    const p = ensureProg(cid);
+    if (p.aff < 60) { resolveEnding(cid, 'bad_forced'); }
+    else { resolveEnding(cid, 'confess'); }
+    return;
+  }
+  if (kind === 'questionFinal') {
+    promptTicketPurchase('마지막 선택 — 질문권으로 하루의 진심을 확인해요.', () => {
+      const p = ensureProg(cid);
+      consumeQuestion(() => {
+        applyAff(p, 10);
+        saveProgress({ immediate: true });
+        resolveEnding(cid, 'confess');
+      });
+    });
+    return;
+  }
+  if (kind === 'money') {
+    const p = ensureProg(cid);
+    if (meta.coins < MONEY_ENDING_COINS) { toast(`인게임 코인 ${MONEY_ENDING_COINS}개가 필요해요 (보유 ${meta.coins}개). 출근해서 모아 보세요!`); return; }
+    setMeta({ coins: meta.coins - MONEY_ENDING_COINS });
+    resolveEnding(cid, 'bad_money');
+    return;
+  }
+  if (kind === 'friend') {
+    resolveEnding(cid, 'friend');
+    return;
+  }
+
+  // 기본 선택지 (호감도 변화 + 다음 장면)
+  {
+    const p = ensureProg(cid);
+    if (sc.memoryCheck) {
+      p.flags.memory = ch.memory || null;
+      if (ch.memory === 'correct') {
+        applyAff(p, ch.aff || 18);
+        p.flags.memoryOk = true;
+        const got = grantCards(['n2']);
+        toast(`기억 체크 성공! 호감도 +${ch.aff || 18}${got.length ? ' · 노말 카드 「복도의 아침」 해금' : ''}`);
+      } else {
+        p.aff = 0; p.flags.memoryOk = false;
+        showModal({ title: '기억 체크 실패!', msg: '복숭아 알레르기를 기억하지 못했어요.\n호감도가 0으로 폭락했습니다! (경고)\n\n배드엔딩 직전에서 질문권으로만 구제할 수 있어요.', buttons: [{ label: '계속' }] });
+      }
+    } else {
+      applyAff(p, ch.aff || 0);
+    }
+    saveProgress({ immediate: true, });
+    if (ch.ending) { resolveEnding(cid, ch.ending); return; }
+    goScene(cid, ch.next);
+  }
+}
+
+function resolveEnding(cid, kind) {
+  const p = ensureProg(cid);
+  const meta = getMeta();
+  const compat = compatOf(meta.mbti);
+  let endingId;
+  if (kind === 'bad_cold' || kind === 'bad_forced' || kind === 'bad_money' || kind === 'bad_memory') endingId = kind;
+  else if (kind === 'friend') endingId = 'normal_friend';
+  else {
+    const aff = p.aff;
+    const hiddenUnlocked = Object.keys(state.unlocks.clues || {}).some(k => k.startsWith('hl_'));
+    const th = compat.diff === '쉬움' ? 85 : compat.diff === '어려움' ? 60 : 70;
+    const chance = compat.diff === '쉬움' ? 0.35 : compat.diff === '어려움' ? 0.85 : 0.7;
+    if (aff >= 100) endingId = 'max_promise';
+    else if (aff >= th && hiddenUnlocked && Math.random() < chance) endingId = 'hidden_signal';
+    else if (aff >= 60) endingId = 'normal_after_school';
+    else if (aff >= 25) endingId = 'normal_friend';
+    else endingId = 'bad_cold';
+  }
+  const e = endingById(endingId) || ENDINGS[0];
+  const prevEnds = meta.endings || {};
+  const firstTime = !prevEnds[endingId];
+  const newEnds = { ...prevEnds, [endingId]: prevEnds[endingId] || Date.now() };
+
+  // 엔딩 보상 카드 + 상성 확률 드롭
+  const rewards = [];
+  if (endingId === 'max_promise') rewards.push('l1');
+  if (endingId === 'hidden_signal') rewards.push('l2');
+  if (endingId === 'normal_after_school') rewards.push('e3');
+  if (endingId === 'normal_friend') rewards.push('e2');
+  const dropId = rollDropId(compat);
+  if (dropId) rewards.push(dropId);
+  const gotCards = grantCards(rewards);
+
+  const inv = { ...(meta.inv || {}) };
+  state.progress = {
+    ...(state.progress || {}),
+    meta: { ...metaRaw(), endings: newEnds, inv: { save: Number(inv.save || 0), question: Number(inv.question || 0) } },
+    [cid]: { ...p, ended: true, endingId, endedAt: Date.now(), lastRewards: gotCards.map(x => x.id) }
+  };
+  saveProgress({ immediate: true });
+  renderAll();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (firstTime) toast(`새 엔딩 도감 등록: ${e.name}`);
+}
+
+/* ---------- 세이브 아이템 / 불러오기 ---------- */
+function openSaveSheet() {
+  const c = getChar(activeCharId);
+  const meta = getMeta();
+  if (meta.inv.save < 1) {
+    showModal({
+      title: '세이브 아이템이 없어요',
+      msg: `세이브 아이템은 슬레이트 2개(프로토타입 예시값)로 구매할 수 있어요.\n원하는 분기를 슬롯에 저장하고 언제든 불러올 수 있어요.`,
+      buttons: [{ label: '닫기', cls: 'ghost' }, { label: '2개로 구매하기', onClick: () => buyItem('save', () => openSaveSheet()) }]
+    });
+    return;
+  }
+  const p = ensureProg(c.id);
+  const slots = meta.saves || {};
+  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">현재: <strong>${esc(STORY.scenes[p.scene]?.place || '')}</strong> · 호감도 ${p.aff} · 코인 ${meta.coins}<br>저장할 슬롯을 선택하세요. (보유 세이브 아이템 ${meta.inv.save}개)</div>`;
+  for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
+    const s = slots[String(i)];
+    html += `<div style="margin-top:8px;text-align:left;font-size:12px;color:#63738c;">슬롯 ${i}: ${s ? `${esc(s.place || s.scene)} · 호감도 ${s.aff} · ${esc(fmtTime(s.at))}` : '비어 있음'}</div>`;
+  }
+  showSheet('세이브 슬롯 선택', html, (actions) => {
+    for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
+      const btn = document.createElement('button'); btn.className = 'btn sm ok'; btn.textContent = `슬롯 ${i}에 저장`;
+      btn.onclick = () => { closeModal(); doSaveToSlot(i); };
+      actions.appendChild(btn);
+    }
+  });
+}
+function doSaveToSlot(slot) {
+  const c = getChar(activeCharId);
+  const p = ensureProg(c.id);
+  const meta = getMeta();
+  if (meta.inv.save < 1) { toast('세이브 아이템이 없어요.'); return; }
+  const inv = { ...(meta.inv || {}) }; inv.save = Math.max(0, Number(inv.save || 0) - 1);
+  const saves = { ...(meta.saves || {}) };
+  saves[String(slot)] = { scene: p.scene, line: p.line, aff: p.aff, flags: { ...p.flags }, hiddenRoll: { ...p.hiddenRoll }, coins: meta.coins, place: STORY.scenes[p.scene]?.place || '', at: Date.now() };
+  state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), inv, saves } };
+  saveProgress({ immediate: true });
+  toast(`슬롯 ${slot}에 저장했어요! (세이브 아이템 사용)`);
+  renderAll();
+}
+function openLoadSheet() {
+  const c = getChar(activeCharId);
+  const meta = getMeta();
+  const slots = meta.saves || {};
+  const keys = Object.keys(slots).filter(k => slots[k]);
+  if (!keys.length) { showModal({ title: '불러올 세이브가 없어요', msg: '스토리 중 「세이브 아이템 사용」으로 원하는 분기를 저장해 보세요.', buttons: [{ label: '확인' }] }); return; }
+  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">불러오기는 무료예요. 슬롯을 선택하세요.</div>`;
+  keys.forEach(k => { const s = slots[k]; html += `<div style="margin-top:8px;text-align:left;font-size:12px;color:#63738c;">슬롯 ${k}: ${esc(s.place || s.scene)} · 호감도 ${s.aff} · 코인 ${s.coins ?? 0} · ${esc(fmtTime(s.at))}</div>`; });
+  showSheet('세이브 불러오기', html, (actions) => {
+    keys.forEach(k => {
+      const btn = document.createElement('button'); btn.className = 'btn sm ghost'; btn.textContent = `슬롯 ${k} 불러오기`;
+      btn.onclick = () => { closeModal(); doLoadFromSlot(k); };
+      actions.appendChild(btn);
+    });
+  });
+}
+function doLoadFromSlot(slot) {
+  const c = getChar(activeCharId);
+  const meta = getMeta();
+  const s = (meta.saves || {})[String(slot)];
+  if (!s) return;
+  const p = { scene: STORY.scenes[s.scene] ? s.scene : STORY.start, line: 0, aff: Number(s.aff || 20), flags: { ...(s.flags || {}) }, hiddenRoll: { ...(s.hiddenRoll || {}) }, ended: false, endingId: null };
+  state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), coins: Number(s.coins ?? getMeta().coins) }, [c.id]: p };
+  saveProgress({ immediate: true });
+  toast(`슬롯 ${slot} 불러왔어요!`);
+  renderAll();
+}
+
+/* ---------- 아이템 구매 / 질문권 버튼 ---------- */
+function buyItem(itemId, onDone) {
+  const name = itemId === 'save' ? '세이브 아이템' : '질문권';
+  doSpend({ kind: 'item', itemId }, {
+    title: `${name} 구매`,
+    desc: `${name} 1개를 슬레이트 ${ITEM_PRICES[itemId]}개(프로토타입 예시값)로 구매해요.`,
+    onDone: (res) => { if (!res.already) { toast(`${name} 1개를 구매했어요!`); if (onDone) onDone(); } }
+  });
+}
+
+/* ---------- 인게임 코인: 출근 알바 (실시간 적립) ---------- */
+function setWorkUI(running, pct) {
+  const fill = $('jobFill'); if (fill) fill.style.width = pct + '%';
+  const b1 = $('workBtn'), b2 = $('playWorkBtn');
+  const total = COIN_JOB.perTick * COIN_JOB.seconds;
+  if (b1) { b1.disabled = running; b1.textContent = running ? `출근 중… (${Math.round(pct)}%)` : `출근해서 코인 벌기 (+${total}코인)`; }
+  if (b2) { b2.disabled = running; b2.textContent = running ? `출근 중… ${Math.round(pct)}%` : '🪙 출근해서 코인 벌기'; }
+  const st = $('workStatus');
+  if (st) st.textContent = running ? '출근 중… 실시간으로 코인이 적립되고 있어요.' : `${COIN_JOB.seconds}초 출근 알바 · 초당 ${COIN_JOB.perTick}코인 (프로토타입 예시값)`;
+  const note = $('playToolNote');
+  if (note) note.textContent = `🪙 코인 ${getMeta().coins}개 · 💾 세이브 아이템 ${getMeta().inv.save}개 · 🎟 질문권 ${getMeta().inv.question}개 — 인게임 코인은 슬레이트와 분리된 무료 재화예요.`;
+}
+function startWorkJob() {
+  if (jobTimer) return;
+  if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
+  let elapsed = 0;
+  const total = COIN_JOB.seconds;
+  setWorkUI(true, 0);
+  jobTimer = setInterval(() => {
+    elapsed++;
+    const m = metaRaw();
+    state.progress = { ...(state.progress || {}), meta: { ...m, coins: Number(m.coins || 0) + COIN_JOB.perTick } };
+    saveProgress();
+    setWorkUI(true, Math.min(100, (elapsed / total) * 100));
+    renderTop();
+    if (elapsed >= total) {
+      clearInterval(jobTimer); jobTimer = null;
+      toast(`출근 완료! 인게임 코인 +${COIN_JOB.perTick * total} 적립 🪙`);
+      setWorkUI(false, 100);
+      renderAll();
+    }
+  }, COIN_JOB.tickMs);
+}
+
+/* ---------- 렌더: 공통 ---------- */
 function renderTop() {
-  const t = state.settings?.title || 'EDIT : 너와 나의 편집점';
+  const t = safeTitle(state.settings?.title);
   $('headerTitle').textContent = t;
-  $('heroTitle').textContent = t;
+  const ht = $('heroTitle'); if (ht) ht.textContent = t;
   document.title = t;
   $('slateBalance').textContent = state.slates;
+  const m = getMeta();
+  $('coinBalance').textContent = m.coins;
+  const c2 = $('coinBalance2'); if (c2) c2.textContent = m.coins;
+  const inv = $('invSummary'); if (inv) inv.textContent = `세이브 ${m.inv.save} · 질문권 ${m.inv.question}`;
+  const isc = $('invSaveCount'); if (isc) isc.textContent = m.inv.save;
+  const iqc = $('invQuestionCount'); if (iqc) iqc.textContent = m.inv.question;
+  const note = $('playToolNote');
+  if (note) note.textContent = `🪙 코인 ${m.coins}개 · 💾 세이브 아이템 ${m.inv.save}개 · 🎟 질문권 ${m.inv.question}개 — 인게임 코인은 슬레이트와 분리된 무료 재화예요.`;
+  const lb = $('limitedTitle'), lbody = $('limitedBody');
+  if (lb) lb.textContent = LIMITED_NOTICE.title;
+  if (lbody) lbody.textContent = LIMITED_NOTICE.body;
+  const gnote = $('goodsThresholdNote'); if (gnote) gnote.textContent = GOODS_THRESHOLDS_NOTE;
 }
 
+function renderTabs() {
+  document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('active', b.dataset.view === currentView));
+}
 function switchView(name) {
+  if (!VIEW_IDS[name]) name = 'home';
   if (name !== 'shop') lastView = name;
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  if (name === 'home') { $('viewHome').classList.add('active'); renderHome(); }
-  if (name === 'play') { $('viewPlay').classList.add('active'); renderPlay(); }
-  if (name === 'shop') { $('viewShop').classList.add('active'); renderShop(); }
+  currentView = name;
+  Object.keys(VIEW_IDS).forEach(k => $('view' + k.charAt(0).toUpperCase() + k.slice(1))?.classList.toggle('active', k === name));
+  renderTabs();
+  renderAll();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-
 function renderAll() {
   renderTop();
-  if ($('viewHome').classList.contains('active')) renderHome();
-  if ($('viewPlay').classList.contains('active')) renderPlay();
-  if ($('viewShop').classList.contains('active')) renderShop();
+  renderTabs();
+  if (currentView === 'home') renderHome();
+  else if (currentView === 'play') renderPlay();
+  else if (currentView === 'collection') renderCollection();
+  else if (currentView === 'voice') renderVoice();
+  else if (currentView === 'goods') renderGoods();
+  else if (currentView === 'dlc') renderDlc();
+  else if (currentView === 'entry') renderEntry();
+  else if (currentView === 'shop') renderShop();
 }
 
+/* ---------- 렌더: 홈 ---------- */
 function renderHome() {
+  renderMbti();
+  renderCharGrid();
+  setWorkUI(!!jobTimer, jobTimer ? 0 : 100);
+  const m = getMeta();
+  $('coinBalance2').textContent = m.coins;
+  $('invSummary').textContent = `세이브 ${m.inv.save} · 질문권 ${m.inv.question}`;
+  $('limitedBody').textContent = LIMITED_NOTICE.body;
+}
+
+function renderMbti() {
+  const m = getMeta();
+  const c = compatOf(m.mbti);
+  const cur = $('mbtiCurrent');
+  if (m.mbti) {
+    cur.innerHTML = `<span class="mbti-big">${esc(m.mbti)}</span>${compatChipHTML(m.mbti)}<span class="muted" style="flex-basis:100%;">${esc(c.desc)}</span>`;
+  } else {
+    cur.innerHTML = `<span class="mbti-big" style="color:var(--ink-soft);">MBTI 미선택</span><span class="compat-chip compat-미설정">상성 미판정</span><span class="muted" style="flex-basis:100%;">16개 MBTI 중 하나를 고르면 하루(${HARU_MBTI})와의 상성이 실시간으로 판정돼요. (최초 선택 무료)</span>`;
+  }
+  const grid = $('mbtiGrid');
+  grid.innerHTML = '';
+  MBTI_LIST.forEach(t => {
+    const cc = compatOf(t);
+    const b = document.createElement('button');
+    b.className = 'mbti-btn' + (cc.diff === '쉬움' ? ' pref' : cc.diff === '어려움' ? ' avoid' : '') + (m.mbti === t ? ' selected' : '');
+    b.textContent = t;
+    b.onclick = () => selectMbti(t);
+    grid.appendChild(b);
+  });
+  const left = Math.max(0, MBTI_CHANGE_MAX - m.mbtiChanges);
+  $('mbtiHint').textContent = `MBTI 변경은 최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개 소모 (프로토타입 예시값) · 남은 변경 ${left}회${m.mbti ? ` · 사용 ${m.mbtiChanges}/${MBTI_CHANGE_MAX}` : ''}\n쉬운 상성(선호): 호감도 획득 ↑ / 히든 엔딩 확률 ↓ · 어려운 상성(혐오): 호감도 획득 ↓ / 고등급 일러스트 확률 ↑`;
+}
+
+function renderCharGrid() {
   $('charCountLabel').textContent = `현재 ${state.chars.length}명`;
   const grid = $('charGrid');
   grid.innerHTML = '';
@@ -570,197 +1122,367 @@ function renderHome() {
     card.className = 'char-card';
     card.innerHTML = `
       <div class="char-thumb">
-        <img src="${c.avatar || 'assets/dj-haru-normal.png'}" alt="${esc(c.name)}">
-        <span class="char-tag">${esc(c.tag || 'EDIT DJ')}</span>
-        <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost}개`}</span>
+        <img src="${esc(c.avatar || 'assets/dj-haru-normal.png')}" alt="${esc(c.name)}">
+        <span class="char-tag">${esc(c.tag || '가상 샘플 DJ')}</span>
+        <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost ?? 1}개`}</span>
       </div>
       <div class="char-body">
-        <div class="char-name-row">
-          <h3 class="char-name">${esc(c.name)}</h3>
-          <span class="char-role">${esc(c.role || '')}</span>
-        </div>
+        <div class="char-name-row"><h3 class="char-name">${esc(c.name)}</h3><span class="char-role">${esc(c.role || '')}</span></div>
         <p class="char-desc">${esc(c.description || '')}</p>
         <div class="char-quote">"${esc(c.quote || '')}"</div>
-        <button class="char-cta">${unlocked ? '이야기 이어가기 ▶' : `슬레이트 ${c.entryCost}개로 입장하기`}</button>
-      </div>
-    `;
-    card.addEventListener('click', () => {
-      activeCharId = c.id;
-      if (unlocked || (c.entryCost || 0) <= 0) {
-        switchView('play');
-      } else {
-        confirmSpend(c.entryCost, `${c.name} 루트 입장`, `「${c.name}」 루트를 처음 열려면 슬레이트가 필요해요.`,
-          { charId: c.id, category: 'route', itemId: c.id, itemTitle: `${c.name} 루트 입장` },
-          () => { toast(`${c.name} 루트가 열렸어요!`); switchView('play'); }
-        );
-      }
-    });
+        <button class="char-cta">${unlocked ? '이야기 이어가기 ▶' : `슬레이트 ${c.entryCost ?? 1}개로 입장하기`}</button>
+      </div>`;
+    card.addEventListener('click', () => { activeCharId = c.id; startStoryFromHome(); });
     grid.appendChild(card);
   });
 }
 
-function ensureProg(cid) {
-  if (!state.progress) state.progress = {};
-  if (!state.progress[cid]) state.progress[cid] = { scene: 0, aff: 20 };
-  return state.progress[cid];
-}
-function pushProg(cid, p) {
-  state.progress = { ...(state.progress || {}), [cid]: { scene: p.scene, aff: p.aff } };
-  if (!uid) return;
-  updateDoc(doc(db, 'miyeonsi_users', uid), { progress: state.progress, updatedAt: Date.now() }).catch(() => {});
-}
-
+/* ---------- 렌더: 스토리 플레이 ---------- */
 function renderPlay() {
   const c = getChar(activeCharId);
   if (!c) return;
   $('playCharHeader').textContent = c.name;
-  document.querySelectorAll('[data-sub]').forEach(b => b.classList.toggle('active', b.dataset.sub === currentSubTab));
-  $('subStory').style.display = currentSubTab === 'story' ? 'block' : 'none';
-  $('subGallery').style.display = currentSubTab === 'gallery' ? 'block' : 'none';
-  $('subVoice').style.display = currentSubTab === 'voice' ? 'block' : 'none';
-  if (currentSubTab === 'story') renderStory(c);
-  if (currentSubTab === 'gallery') renderGallery(c);
-  if (currentSubTab === 'voice') renderVoices(c);
+  renderStory(c);
+  setWorkUI(!!jobTimer, jobTimer ? 0 : 100);
+  const m = getMeta();
+  $('playToolNote').textContent = `🪙 코인 ${m.coins}개 · 💾 세이브 아이템 ${m.inv.save}개 · 🎟 질문권 ${m.inv.question}개 — 인게임 코인은 슬레이트와 분리된 무료 재화예요.`;
 }
 
 function renderStory(c) {
+  const endEl = $('endingContainer');
+  if (c.id !== 'haru') {
+    // 관리자에서 추가된 다른 크리에이터: v4 데모 시나리오 준비 안내
+    $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
+    $('vnSprite').src = c.avatar || 'assets/dj-haru-normal.png';
+    $('vnSprite').className = 'sprite';
+    $('sceneLabel').textContent = '준비 중';
+    $('speakerName').textContent = c.name;
+    $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
+    $('vnChoices').innerHTML = '';
+    $('hiddenNotice').style.display = 'none';
+    $('dialogueNext').style.display = 'none';
+    $('compatChip').textContent = '상성 미판정';
+    $('compatChip').className = 'compat-chip compat-미설정 on-dark';
+    $('dialogueBox').onclick = null;
+    endEl.style.display = 'none';
+    return;
+  }
+
   const p = ensureProg(c.id);
-  const hasClue = !!state.unlocks?.clues?.[c.id];
-  const scenes = (c.scenes && c.scenes.length) ? c.scenes : [{ bg: 'normal', place: '방송실', speaker: c.name, text: c.quote || '반가워!', isEnd: true }];
-  const idx = Math.min(Math.max(0, p.scene), scenes.length - 1);
-  const sc = scenes[idx];
+  const scId = p.scene;
+  const sc = STORY.scenes[scId] || STORY.scenes[STORY.start];
+  const m = getMeta();
+  const compat = compatOf(m.mbti);
 
   $('vnBg').src = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png') : (c.normalBg || 'assets/bg-campus.png');
   $('vnSprite').src = c.avatar || 'assets/dj-haru-normal.png';
-  $('sceneLabel').textContent = sc.place || '고등학교 방송실';
-  $('speakerName').textContent = sc.speaker || c.name;
-  $('dialogueText').textContent = sc.text || '';
-  $('affinityFill').style.width = `${Math.min(100, p.aff)}%`;
+  $('vnSprite').className = 'sprite' + ((sc.img === 'sad' || p.aff < 25) ? ' sad' : '');
+  $('sceneLabel').textContent = sc.place || '';
+  $('affinityFill').style.width = `${Math.max(0, Math.min(100, p.aff))}%`;
   $('affinityText').textContent = p.aff;
+  const chip = $('compatChip');
+  chip.textContent = m.mbti ? `상성: ${compat.tone} · ${compat.diff}` : '상성 미설정';
+  chip.className = `compat-chip compat-${m.mbti ? compat.tone : '미설정'} on-dark`;
 
-  const clueEl = $('clueNotice');
-  if (hasClue) {
-    clueEl.style.display = 'flex';
-    clueEl.innerHTML = `<span><strong>히든 단서 해금됨</strong><br>${esc(c.clueText || '')}</span>`;
+  // 히든 대사 배너
+  const hn = $('hiddenNotice');
+  if (!p.ended && sc.hiddenLine && p.hiddenRoll[scId] === true) {
+    const hl = sc.hiddenLine;
+    const unlocked = !!state.unlocks?.clues?.[hl.id];
+    hn.style.display = 'flex';
+    if (unlocked) {
+      hn.innerHTML = `<span class="hb-text">📖 히든 대사 — “${esc(hl.text)}”<small>해금 완료 · 「${esc(hl.label)}」</small></span>`;
+    } else {
+      hn.innerHTML = `<span class="hb-text">✨ 랜덤 히든 대사 등장 — 「${esc(hl.label)}」<small>슬레이트 ${HIDDEN_LINE_COST}개로 해금하면 호감도 보너스 + 카드 확률 상승</small></span><button class="btn sm special" id="unlockHiddenBtn">슬레이트 ${HIDDEN_LINE_COST}개 해금</button>`;
+      const ub = $('unlockHiddenBtn');
+      if (ub) ub.onclick = () => {
+        doSpend({ kind: 'hidden', itemId: hl.id, title: hl.label, charId: c.id }, {
+          title: '랜덤 히든 대사 해금',
+          desc: `「${hl.label}」 히든 대사를 영구 해금해요.\n해금하면 호감도 보너스와 카드 획득 확률이 올라가요.`,
+          onDone: (res) => {
+            if (res.already) return;
+            const pp = ensureProg(c.id);
+            applyAff(pp, 8);
+            const pool = ['n4', ...(Math.random() < (compat.diff === '어려움' ? 0.6 : 0.35) ? ['e1'] : [])];
+            const got = grantCards(pool);
+            toast(`히든 대사 해금! 호감도 +8${got.length ? ` · 카드 ${got.map(g => `「${g.name}」`).join(', ')} 해금` : ''}`);
+            saveProgress({ immediate: true });
+            renderAll();
+          }
+        });
+      };
+    }
   } else {
-    clueEl.style.display = 'flex';
-    clueEl.innerHTML = `<span><strong>히든 루트 단서</strong>가 숨겨져 있어요.</span><button class="btn sm" id="unlockClueBtn">슬레이트 ${c.clueCost || 1}개로 보기</button>`;
-    const ub = $('unlockClueBtn');
-    if (ub) ub.onclick = () => confirmSpend(c.clueCost || 1, '히든 루트 단서 해금', `「${c.name}」의 숨겨진 대본 단서를 열까요?`,
-      { charId: c.id, category: 'clue', itemId: c.id, itemTitle: '히든 루트 단서' },
-      () => { toast('히든 루트 단서가 열렸어요!'); renderStory(c); }
-    );
+    hn.style.display = 'none';
+    hn.innerHTML = '';
   }
 
-  const endEl = $('endingContainer');
-  if (sc.isEnd) {
-    let endType = '노말 엔딩';
-    if (hasClue && p.aff >= 60) endType = '히든 엔딩 · 비밀 주파수';
-    else if (p.aff >= 40) endType = '해피 엔딩 · 방과 후의 약속';
+  // 엔딩 카드
+  if (p.ended) {
+    const e = endingById(p.endingId) || ENDINGS[0];
+    const typeKey = TYPE_KEY[e.type] || 'normal';
+    const cards = (p.lastRewards || []).map(id => cardById(id)).filter(Boolean);
     endEl.style.display = 'block';
     endEl.innerHTML = `
       <div class="ending-card">
-        <h3>${endType}</h3>
-        <p class="muted" style="margin-bottom:12px;">최종 호감도 ${p.aff}점 · 비공개 컷과 보이스 룸도 열어 보세요!</p>
-        <div class="row" style="justify-content:center;">
-          <button class="btn sm ghost" id="endToGallery">비공개 컷 보기</button>
-          <button class="btn sm" id="endToVoice">보이스 룸</button>
-          <button class="btn sm ok" id="endReplay">다시 플레이</button>
+        <span class="ec-type t-${typeKey}">${esc(e.type)} 엔딩 · ${esc(e.icon)}</span>
+        <h3>${esc(e.name)}</h3>
+        <p class="muted">최종 호감도 ${p.aff} · 상성 ${compat.tone}/${compat.diff} (${esc(m.mbti || '미설정')})</p>
+        ${e.id === 'max_promise' ? '<div class="ec-note">💡 호감도 100 ≠ 결혼 — 호감도 MAX 전용 엔딩이에요</div>' : ''}
+        ${cards.length ? `<div class="ec-note">🖼 획득 카드: ${cards.map(x => `[${esc(x.tier)}] ${esc(x.name)}`).join(' · ')}</div>` : ''}
+        <div class="row" style="justify-content:center;margin-top:12px;">
+          <button class="btn sm ghost" id="endToCollection">엔딩 도감</button>
+          <button class="btn sm ghost" id="endToCards">카드 컬렉션</button>
+          <button class="btn sm" id="endReplay">다시 플레이</button>
         </div>
-      </div>
-    `;
-    $('endToGallery').onclick = () => { currentSubTab = 'gallery'; renderPlay(); };
-    $('endToVoice').onclick = () => { currentSubTab = 'voice'; renderPlay(); };
-    $('endReplay').onclick = () => { p.scene = 0; p.aff = 20; pushProg(c.id, p); renderStory(c); };
+      </div>`;
+    $('endToCollection').onclick = () => { collectionTab = 'endings'; switchView('collection'); };
+    $('endToCards').onclick = () => { collectionTab = 'cards'; switchView('collection'); };
+    $('endReplay').onclick = () => { resetProg(c.id); toast('처음부터 다시 시작해요!'); renderPlay(); };
   } else {
     endEl.style.display = 'none';
+    endEl.innerHTML = '';
   }
 
+  // 대사
+  const lines = sc.lines || [];
+  const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
+  const line = lines[li] || { who: c.name, text: sc.text || '' };
+  $('speakerName').textContent = line.who || c.name;
+  $('dialogueText').textContent = line.text || '';
+  const atLastLine = li >= lines.length - 1;
+  const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
+  $('dialogueNext').style.display = p.ended ? 'none' : ((!atLastLine || (!hasChoices && !sc.ending)) ? 'inline' : 'none');
+  if (p.ended) $('dialogueNext').style.display = 'none';
+  $('dialogueNext').textContent = atLastLine && !hasChoices && !p.ended ? (sc.ending ? '엔딩 보기 ▶' : '계속 ▶') : '다음 ▶';
+
+  // 선택지
   const choiceBox = $('vnChoices');
   choiceBox.innerHTML = '';
-  const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
-  $('dialogueNext').style.display = (!hasChoices && !sc.isEnd) ? 'inline' : 'none';
-
-  if (hasChoices) {
+  if (!p.ended && atLastLine && hasChoices) {
     sc.choices.forEach(ch => {
       const btn = document.createElement('button');
-      const lockedClue = ch.requiresClue && !hasClue;
-      btn.className = 'choice-btn' + (ch.requiresClue ? ' hidden-clue' : '');
-      btn.innerHTML = `<span>${esc(ch.text)}</span><span>${lockedClue ? `🔒 ${c.clueCost || 1}` : '›'}</span>`;
-      btn.onclick = () => {
-        if (lockedClue) {
-          confirmSpend(c.clueCost || 1, '히든 선택지 해금', '히든 단서를 열면 이 선택지를 고를 수 있어요.',
-            { charId: c.id, category: 'clue', itemId: c.id, itemTitle: '히든 루트 단서' },
-            () => { p.aff = Math.min(100, p.aff + (ch.aff || 0)); p.scene = ch.next ?? idx + 1; pushProg(c.id, p); toast('히든 루트로 진입했어요!'); renderStory(c); }
-          );
-          return;
-        }
-        p.aff = Math.min(100, p.aff + (ch.aff || 0));
-        p.scene = ch.next ?? idx + 1;
-        pushProg(c.id, p);
-        renderStory(c);
-      };
+      let cls = 'choice-btn', sub = '', disabled = false;
+      if (ch.kind === 'item') {
+        cls += ' special';
+        const okAff = p.aff >= ITEM_AFF_MIN, okCoin = m.coins >= ITEM_COIN_COST;
+        sub = `호감도 ${ITEM_AFF_MIN}% 이상 · 인게임 코인 ${ITEM_COIN_COST}개 필요 (현재 호감도 ${p.aff}% · 코인 ${m.coins}개)`;
+        if (!okAff || !okCoin) { cls += ' locked'; disabled = true; }
+      } else if (ch.kind === 'questionEdge' || ch.kind === 'questionEdgeBuy' || ch.kind === 'questionFinal') {
+        cls += ' special';
+        sub = ch.kind === 'questionEdgeBuy' ? '슬레이트 2개로 질문권 구매 후 즉시 사용' : `질문권 보유 ${m.inv.question}개 · 사용 시 소모`;
+        if (ch.kind === 'questionEdge' && m.inv.question < 1) { cls += ' locked'; }
+      } else if (ch.kind === 'money') {
+        cls += ' gold';
+        const ok = m.coins >= MONEY_ENDING_COINS;
+        sub = `인게임 코인 ${MONEY_ENDING_COINS}개 필요 (보유 ${m.coins}개)${ok ? ' · 돈으로 굴복 엔딩' : ' · 출근해서 모아 보세요'}`;
+        if (!ok) { cls += ' locked'; disabled = true; }
+      } else if (ch.kind === 'confess') {
+        sub = p.aff >= 60 ? '호감도 60 이상 · 성공 분기' : '호감도 60 미만이면 억지 고백(배드)';
+      } else if (ch.memory) {
+        sub = '기억 체크 — 틀리면 호감도 0';
+      }
+      if (disabled) cls += ' locked';
+      btn.className = cls;
+      btn.innerHTML = `<span>${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}</span><span>${disabled ? '🔒' : '›'}</span>`;
+      btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } handleChoice(c, sc, scId, ch); };
       choiceBox.appendChild(btn);
     });
   }
+
   $('dialogueBox').onclick = () => {
-    if (hasChoices || sc.isEnd) return;
-    p.scene = sc.next ?? Math.min(scenes.length - 1, idx + 1);
-    pushProg(c.id, p);
-    renderStory(c);
+    if (p.ended) return;
+    const pp = ensureProg(c.id);
+    if (pp.line < lines.length - 1) {
+      pp.line = pp.line + 1;
+      saveProgress();
+      renderPlay();
+      return;
+    }
+    if (hasChoices) return; // 선택지 대기
+    if (sc.ending) { resolveEnding(c.id, sc.ending); return; }
+    if (sc.next) goScene(c.id, sc.next);
   };
 }
 
-function renderGallery(c) {
-  const grid = $('galleryGrid'); grid.innerHTML = '';
-  (c.gallery || []).forEach(item => {
-    const isOpen = (item.cost || 0) <= 0 || !!state.unlocks?.gallery?.[item.id];
-    const card = document.createElement('div');
-    card.className = 'gallery-item' + (isOpen ? '' : ' locked');
-    card.innerHTML = `
-      <img src="${item.src || c.avatar}" alt="${esc(item.title)}">
-      ${isOpen ? `<div class="gallery-caption">${esc(item.title)}</div>`
-               : `<div class="gallery-overlay"><strong style="font-size:14px;">${esc(item.title)}</strong><span style="font-size:12.5px;">슬레이트 ${item.cost}개로 잠금 해제</span></div>`}
-    `;
-    card.onclick = () => {
-      if (isOpen) showModal({ title: item.title, msg: item.desc || '', imgSrc: item.src || c.avatar, buttons: [{ label: '닫기' }] });
-      else confirmSpend(item.cost, '비공개 컷 잠금 해제', `「${item.title}」 일러스트를 영구 소장할까요?`,
-        { charId: c.id, category: 'gallery', itemId: item.id, itemTitle: item.title },
-        () => { toast('비공개 컷이 열렸어요!'); renderGallery(c); }
-      );
-    };
-    grid.appendChild(card);
+/* ---------- 렌더: 도감 (엔딩 · 카드) ---------- */
+function renderCollection() {
+  document.querySelectorAll('[data-ctab]').forEach(b => b.classList.toggle('active', b.dataset.ctab === collectionTab));
+  $('ctabEndings').style.display = collectionTab === 'endings' ? 'block' : 'none';
+  $('ctabCards').style.display = collectionTab === 'cards' ? 'block' : 'none';
+  if (collectionTab === 'endings') renderEndings(); else renderCards();
+}
+
+function renderEndings() {
+  const m = getMeta();
+  const got = m.endings || {};
+  const gotCount = ENDINGS.filter(e => got[e.id]).length;
+  $('endingSummary').textContent = `달성 ${gotCount} / ${ENDINGS.length}종 · 배드 ${ENDINGS.filter(e => e.type === '배드' && got[e.id]).length}/4 · 히든 ${ENDINGS.filter(e => e.type === '히든' && got[e.id]).length}/1 · 노말 ${ENDINGS.filter(e => e.type === '노말' && got[e.id]).length}/2 · 맥스 ${ENDINGS.filter(e => e.type === '맥스' && got[e.id]).length}/1`;
+  const grid = $('endingGrid');
+  grid.innerHTML = '';
+  ENDINGS.forEach(e => {
+    const achieved = !!got[e.id];
+    const div = document.createElement('div');
+    div.className = 'ending-item' + (achieved ? ' got' : '');
+    div.innerHTML = `
+      <div class="ei-top"><span class="ei-icon">${achieved ? e.icon : '🔒'}</span><span class="badge-type bt-${esc(e.type)}">${esc(e.type)}</span></div>
+      <div class="ei-name">${esc(e.name)}</div>
+      <div class="ei-hint">${esc(e.hint)}</div>
+      <div class="ei-state">${achieved ? `달성 완료 · ${esc(fmtTime(got[e.id]))}` : '미달성'}</div>`;
+    grid.appendChild(div);
   });
 }
 
-function renderVoices(c) {
-  const listEl = $('voiceList'); listEl.innerHTML = '';
-  const list = c.voices || [];
-  if (!list.length) { listEl.innerHTML = '<p class="muted">등록된 음성 파일이 없어요.</p>'; return; }
-  list.forEach(v => {
+function renderCards() {
+  const counts = ownedCardCounts();
+  const totalOwned = CARDS.filter(c => hasCard(c.id)).length;
+  $('cardSummary').textContent = `보유 ${totalOwned} / ${CARDS.length}종 · 노말 ${counts['노말']}/${CARDS.filter(c => c.tier === '노말').length} · 에픽 ${counts['에픽']}/${CARDS.filter(c => c.tier === '에픽').length} · 레전더리 ${counts['레전더리']}/${CARDS.filter(c => c.tier === '레전더리').length}`;
+  const grid = $('cardGrid');
+  grid.innerHTML = '';
+  CARDS.forEach(card => {
+    const owned = hasCard(card.id);
+    const cost = CARD_UNLOCK_COST[card.tier] || 1;
+    const div = document.createElement('div');
+    div.className = 'card-item' + (owned ? ' got' : ' locked');
+    div.innerHTML = `
+      <div class="ci-thumb">
+        <img class="${esc(card.fx)}" src="${esc(card.src)}" alt="${esc(card.name)}">
+        <span class="ci-tier tier-${TIER_KEY[card.tier]}">${esc(card.tier)}</span>
+        ${owned ? '<span class="ci-owned">보유</span>' : `<div class="ci-lock">슬레이트 ${cost}개로 소장</div>`}
+      </div>
+      <div class="ci-body">
+        <div class="ci-name">${esc(card.name)}</div>
+        <div class="ci-hint">${esc(card.hint)}</div>
+      </div>`;
+    div.onclick = () => {
+      if (owned) {
+        showModal({ title: `[${card.tier}] ${card.name}`, msg: card.hint, imgSrc: card.src, buttons: [{ label: '닫기' }] });
+      } else {
+        doSpend({ kind: 'card', itemId: card.id, charId: 'haru' }, {
+          title: `${card.tier} 카드 소장`,
+          desc: `「${card.name}」 카드를 슬레이트 ${cost}개(프로토타입 예시값)로 직접 소장해요.\n(플레이 선택·엔딩으로도 해금돼요)`,
+          onDone: (res) => { if (!res.already) { toast(`[${card.tier}] 「${card.name}」 카드 해금!`); renderCards(); } }
+        });
+      }
+    };
+    grid.appendChild(div);
+  });
+}
+
+/* ---------- 렌더: 보이스 샵 ---------- */
+function renderVoice() {
+  const listEl = $('voiceList');
+  listEl.innerHTML = '';
+  VOICE_CLIPS.forEach(v => {
     const cost = calcVoiceCost(v.seconds);
-    const isOpen = !!state.unlocks?.voices?.[v.id];
+    const open = !!state.unlocks?.voices?.[v.id];
     const card = document.createElement('div');
     card.className = 'voice-card';
     card.innerHTML = `
       <div class="voice-top">
         <div>
           <div class="voice-title">${esc(v.title)}</div>
-          <div class="voice-meta">${v.seconds}초 · 필요 슬레이트 ${cost}개${v.note ? ` · ${esc(v.note)}` : ''}</div>
+          <div class="voice-meta">${v.seconds}초 → 자동 계산: 슬레이트 ${cost}개 (10초당 1개)${v.preview ? ' · 자막 프리뷰 샘플 오디오' : ''}</div>
         </div>
-        ${isOpen ? '<span class="status-chip approved">해금 완료</span>' : `<button class="btn sm" data-vunlock="${v.id}">슬레이트 ${cost}개</button>`}
+        ${open ? '<span class="status-chip approved">해금 완료</span>' : `<button class="btn sm" data-vunlock="${esc(v.id)}">슬레이트 ${cost}개로 해금</button>`}
       </div>
-      ${isOpen ? (v.src ? `<audio controls preload="metadata" src="${v.src}"></audio>` : `<div class="muted">해금 완료!</div>`) : ''}
+      ${open ? `${v.src ? `<audio controls preload="metadata" src="${esc(v.src)}"></audio>` : ''}
+        <div class="voice-caption"><span class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span> “${esc(v.caption)}”</div>` : ''}
     `;
     const btn = card.querySelector('[data-vunlock]');
-    if (btn) btn.onclick = () => confirmSpend(cost, '보이스 파일 잠금 해제', `「${v.title}」 (${v.seconds}초) 음성을 열까요?\n(규칙: 10초당 슬레이트 1개)`,
-      { charId: c.id, category: 'voice', itemId: v.id, itemTitle: v.title },
-      () => { toast('보이스 파일이 열렸어요!'); renderVoices(c); }
-    );
+    if (btn) btn.onclick = () => {
+      doSpend({ kind: 'voice', itemId: v.id, title: v.title, charId: 'haru' }, {
+        title: '보이스 클립 해금',
+        desc: `「${v.title}」 (${v.seconds}초) 보이스를 해금해요.\n규칙: 10초당 슬레이트 1개 → ${v.seconds}초 = 슬레이트 ${cost}개`,
+        onDone: (res) => { if (!res.already) { toast('보이스 클립이 열렸어요!'); renderVoice(); } }
+      });
+    };
     listEl.appendChild(card);
   });
 }
 
+/* ---------- 렌더: 굿즈샵 (카드 수집 커트라인 게이트) ---------- */
+function renderGoods() {
+  const counts = ownedCardCounts();
+  const gateEl = $('goodsGate');
+  const order = ['레전더리', '에픽', '노말'];
+  let open = true;
+  let html = '';
+  order.forEach(t => {
+    const have = counts[t]; const need = GOODS_THRESHOLDS[t];
+    if (have < need) open = false;
+    const pct = Math.min(100, Math.round((have / need) * 100));
+    html += `<div class="gate-row">
+      <div class="gate-head"><span>${t} 카드 수집</span><span>${have} / ${need} (${pct}%)</span></div>
+      <div class="gate-track"><div class="gate-fill ${t === '레전더리' ? 'legend' : ''}" style="width:${pct}%"></div></div>
+    </div>`;
+  });
+  html += `<div class="gate-status ${open ? 'open' : 'locked'}">${open ? '✅ 커트라인 달성! 굿즈샵이 열렸어요. (프로토타입에서는 구매 예시로 동작)' : '🔒 커트라인 미달 — 굿즈샵이 잠겨 있어요. 카드를 모아 희소성을 채워 보세요.'}</div>
+    <p class="muted" style="margin-top:8px;">커트라인: ${esc(GOODS_THRESHOLDS_NOTE)}</p>`;
+  gateEl.innerHTML = html;
+
+  const listEl = $('goodsList');
+  listEl.innerHTML = '';
+  GOODS_ITEMS.forEach(g => {
+    const div = document.createElement('div');
+    div.className = 'goods-item' + (open ? '' : ' locked');
+    div.innerHTML = `
+      <div style="display:flex;gap:10px;align-items:center;"><span class="gi-icon">${g.icon}</span><div><div class="gi-name">${esc(g.name)}</div><div class="gi-sub">${esc(g.sub)}</div></div></div>
+      <button class="btn sm ${open ? '' : 'ghost'}" ${open ? '' : 'disabled'}>${open ? '구매 가능 (예시)' : '🔒 잠김'}</button>`;
+    const btn = div.querySelector('button');
+    if (open) btn.onclick = () => toast('프로토타입에서는 실제 결제 없이 활성화 상태만 보여 줘요.');
+    listEl.appendChild(div);
+  });
+}
+
+/* ---------- 렌더: DLC · 시즌 ---------- */
+function renderDlc() {
+  const m = getMeta();
+  const listEl = $('dlcList');
+  listEl.innerHTML = '';
+  const ends = m.endings || {};
+  DLC_ITEMS.forEach(d => {
+    const wished = !!(m.dlcWish || {})[d.id];
+    const div = document.createElement('div');
+    div.className = 'dlc-item';
+    div.innerHTML = `
+      <span class="di-icon">${d.icon}</span>
+      <div style="flex:1;">
+        <div class="di-name">${esc(d.name)} <span class="sample-tag">출시 예정</span></div>
+        <div class="di-sub">${esc(d.sub)}</div>
+        <div class="di-meta">슬레이트 ${d.price}개 (프로토타입 예시값) · ${esc(d.tag)}</div>
+      </div>
+      <button class="btn sm ${wished ? 'ok' : 'ghost'}">${wished ? '관심 등록됨' : '관심 등록'}</button>`;
+    div.querySelector('button').onclick = () => {
+      const cur = { ...(metaRaw().dlcWish || {}) };
+      cur[d.id] = !cur[d.id];
+      setMeta({ dlcWish: cur });
+      toast(cur[d.id] ? `「${d.name}」 관심 등록!` : `「${d.name}」 관심 해제`);
+      renderDlc();
+    };
+    listEl.appendChild(div);
+  });
+  const note = document.createElement('p');
+  note.className = 'muted';
+  note.textContent = `보유 엔딩: ${Object.keys(ends).length}종 — 클리어 기록이 쌓이면 연동 태그가 해금돼요.`;
+  listEl.appendChild(note);
+}
+
+/* ---------- 렌더: DJ 입점 안내 ---------- */
+function renderEntry() {
+  const m = getMeta();
+  const st = $('entryStatus');
+  if (m.djApplication) {
+    const a = m.djApplication;
+    st.innerHTML = `✅ 접수 완료 (프로토타입 프리뷰) — <strong>${esc(a.name)}</strong> · ${esc(a.field || '분야 미입력')} · ${esc(a.contact)} · ${esc(fmtTime(a.at))}<br>${esc(a.intro || '')}`;
+    $('entrySubmitBtn').textContent = '입점 신청 다시 접수 (내용 덮어쓰기)';
+  } else {
+    st.textContent = '아직 접수된 입점 신청이 없어요.';
+    $('entrySubmitBtn').textContent = '입점 신청 접수 (프로토타입 · 결제 없음)';
+  }
+}
+
+/* ---------- 렌더: 슬레이트 충전 · 아이템 상점 ---------- */
 function renderShop() {
   $('bankInfoText').textContent = state.settings?.bank || '';
   const grid = $('packGrid'); grid.innerHTML = '';
@@ -768,20 +1490,23 @@ function renderShop() {
     const unit = Math.round(pk.price / pk.count).toLocaleString();
     const card = document.createElement('div');
     card.className = 'pack-card' + (selectedPackId === pk.id ? ' selected' : '');
-    card.innerHTML = `<div class="pack-count">슬레이트 ${pk.count}개</div><div class="pack-price">${pk.price.toLocaleString()}원</div><div class="pack-unit">개당 ${unit}원 · ${pk.label}</div>`;
+    card.innerHTML = `<div class="pack-count">슬레이트 ${pk.count}개</div><div class="pack-price">${pk.price.toLocaleString()}원</div><div class="pack-unit">개당 ${unit}원 · ${esc(pk.label)}</div>`;
     card.onclick = () => { selectedPackId = pk.id; renderShop(); };
     grid.appendChild(card);
   });
+  const m = getMeta();
+  $('invSaveCount').textContent = m.inv.save;
+  $('invQuestionCount').textContent = m.inv.question;
   const listEl = $('shopOrderList');
   if (!state.orders?.length) { listEl.innerHTML = '<p class="muted" style="margin-top:8px;">아직 충전 요청 내역이 없어요.</p>'; return; }
   listEl.innerHTML = state.orders.map(o => `
     <div class="order-item">
       <div><strong>${esc(o.depositor)}</strong> · 슬레이트 ${o.count}개 (${Number(o.price).toLocaleString()}원)<div class="muted" style="font-size:12px;">${esc(o.created_at)}</div></div>
       <span class="status-chip ${esc(o.status)}">${o.status === 'pending' ? '입금 대기' : o.status === 'approved' ? '충전 완료' : '취소됨'}</span>
-    </div>
-  `).join('');
+    </div>`).join('');
 }
 
+/* ---------- 이벤트 연결 ---------- */
 $('submitOrderBtn').addEventListener('click', async () => {
   if (isGuest()) { showLoginGuide(); return; }
   const dep = $('depositorInput').value.trim();
@@ -789,19 +1514,54 @@ $('submitOrderBtn').addEventListener('click', async () => {
   if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
   const pk = PACKS.find(p => p.id === selectedPackId) || PACKS[1];
   try {
-    await addDoc(collection(db, 'miyeonsi_orders'), {
-      uid, depositor: dep, count: pk.count, price: pk.price, status: 'pending', createdAt: Date.now()
-    });
+    await addDoc(collection(db, 'miyeonsi_orders'), { uid, depositor: dep, count: pk.count, price: pk.price, status: 'pending', createdAt: Date.now() });
     $('depositorInput').value = '';
     toast('입금 확인 요청이 접수됐어요!');
-  } catch (e) {
-    console.error(e);
-    toast('요청 중 오류가 났어요.');
-  }
+  } catch (e) { console.error(e); toast('요청 중 오류가 났어요.'); }
 });
+
+$('buySaveItemBtn').onclick = () => buyItem('save');
+$('buyQuestionItemBtn').onclick = () => buyItem('question');
 
 $('goHomeBtn').onclick = () => switchView('home');
 $('openShopBtn').onclick = () => openShopGuarded();
+$('backFromPlayBtn').onclick = () => switchView('home');
+$('backFromShopBtn').onclick = () => switchView(lastView);
+$('resetRouteBtn').onclick = () => {
+  if (!confirm('처음부터 다시 시작할까요? (호감도 20 · 진행도 초기화 · 해금한 카드/엔딩은 유지)')) return;
+  resetProg(activeCharId); toast('처음 장면으로 돌아왔어요.'); renderPlay();
+};
+$('workBtn').onclick = startWorkJob;
+$('playWorkBtn').onclick = startWorkJob;
+$('playSaveBtn').onclick = openSaveSheet;
+$('playLoadBtn').onclick = openLoadSheet;
+$('playQuestionBtn').onclick = () => {
+  const m = getMeta();
+  showModal({
+    title: `질문권 ${m.inv.question}개 보유`,
+    msg: `질문권은 배드엔딩 직전(호감도 25 미만) 또는 마지막 선택에서 사용해요.\n위기를 넘기거나 하루의 진심을 물어볼 수 있어요.\n\n보유 슬레이트 ${state.slates}개 · 질문권 단가 슬레이트 ${ITEM_PRICES.question}개 (프로토타입 예시값)`,
+    buttons: [{ label: '닫기', cls: 'ghost' }, { label: '질문권 1개 구매', onClick: () => buyItem('question') }]
+  });
+};
+$('playToCollectionBtn').onclick = () => { collectionTab = 'endings'; switchView('collection'); };
+$('goShopItemsBtn').onclick = () => openShopGuarded();
+
+document.querySelectorAll('.main-tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+document.querySelectorAll('[data-ctab]').forEach(b => b.addEventListener('click', () => { collectionTab = b.dataset.ctab; renderCollection(); }));
+
+$('entrySubmitBtn').onclick = () => {
+  if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
+  const name = $('entryName').value.trim();
+  const contact = $('entryContact').value.trim();
+  const field = $('entryField').value.trim();
+  const intro = $('entryIntro').value.trim();
+  if (!name) { toast('활동명을 입력해 주세요.'); return; }
+  if (!contact || !EMAIL_RE.test(contact)) { toast('연락처 이메일 형식을 확인해 주세요.'); return; }
+  setMeta({ djApplication: { name, contact, field, intro, at: Date.now() } }, { immediate: true });
+  $('entryName').value = ''; $('entryContact').value = ''; $('entryField').value = ''; $('entryIntro').value = '';
+  toast('입점 신청이 접수됐어요! (프로토타입 프리뷰)');
+  renderEntry();
+};
 
 /* ---------- 인증 모달 이벤트 ---------- */
 document.querySelectorAll('.auth-tab').forEach(t => t.addEventListener('click', () => {
@@ -833,13 +1593,6 @@ $('authGoogleBtn').addEventListener('click', doGoogleAuth);
 $('authCloseBtn').addEventListener('click', closeAuthModal);
 $('authBack').addEventListener('click', (e) => { if (e.target === $('authBack')) closeAuthModal(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('authBack').classList.contains('open')) closeAuthModal(); });
-$('backFromPlayBtn').onclick = () => switchView('home');
-$('backFromShopBtn').onclick = () => switchView(lastView);
-$('resetRouteBtn').onclick = () => {
-  const p = ensureProg(activeCharId); p.scene = 0; p.aff = 20; pushProg(activeCharId, p);
-  renderStory(getChar(activeCharId)); toast('처음 장면으로 돌아왔어요.');
-};
-document.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { currentSubTab = b.dataset.sub; renderPlay(); }));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
 
 /* ---------- 부팅: 익명 게스트 → 회원 로그인/가입(uid 승격) → 내 문서 보장 → 실시간 구독 ---------- */
@@ -868,33 +1621,19 @@ onAuthStateChanged(auth, async (user) => {
   currentUser = user || null;
   renderAuthArea();
   if (!user) {
-    // 로그아웃(또는 첫 방문) → 새 게스트(익명) 세션 시작
-    uid = null;
-    subscribedUid = null;
-    cleanupUserSubs();
-    resetUserState();
-    renderAll();
-    try {
-      await signInAnonymously(auth);
-    } catch (e) {
-      console.error('[miyeonsi] anonymous sign-in failed', e);
-      toast('연결에 실패했어요. 잠시 후 새로고침해 주세요.');
-    }
+    uid = null; subscribedUid = null;
+    cleanupUserSubs(); resetUserState(); renderAll();
+    try { await signInAnonymously(auth); }
+    catch (e) { console.error('[miyeonsi] anonymous sign-in failed', e); toast('연결에 실패했어요. 잠시 후 새로고침해 주세요.'); }
     return;
   }
   startGlobalSubs();
-  if (user.uid === subscribedUid) { renderTop(); renderAll(); return; }
+  if (user.uid === subscribedUid) { renderAll(); return; }
   subscribedUid = user.uid;
   uid = user.uid;
-  cleanupUserSubs();
-  resetUserState();
-  renderTop();
-  renderAll();
-  try {
-    await ensureUserDoc(user.uid);
-  } catch (e) {
-    console.error('[miyeonsi] ensureUserDoc', e);
-  }
+  cleanupUserSubs(); resetUserState(); renderAll();
+  try { await ensureUserDoc(user.uid); }
+  catch (e) { console.error('[miyeonsi] ensureUserDoc', e); }
   if (subscribedUid !== user.uid) return;
   subscribeUser(user.uid);
   subscribeOrders(user.uid);
