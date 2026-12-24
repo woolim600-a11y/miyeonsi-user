@@ -292,18 +292,18 @@ export function cardById(id) { return CARDS.find(c => c.id === id) || KYODOL_CAR
 
 /* ---------- 쿄돌 일러스트 카드 컬렉션 (노말 5 · 에픽 4 · 레전더리 3) — id k_ 접두사 ---------- */
 export const KYODOL_CARDS = [
-  { id: 'k_n1', tier: '노말', name: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol4', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
-  { id: 'k_n2', tier: '노말', name: '도서관의 오후', src: 'assets/kyodol-smile.png?v=kyodol4', fx: 'fx-morning', hint: '기억 체크(귤)를 성공하면' },
-  { id: 'k_n3', tier: '노말', name: '커피 한 잔의 온기', src: 'assets/kyodol-smile.png?v=kyodol4', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
-  { id: 'k_n4', tier: '노말', name: '책갈피 속 메모', src: 'assets/kyodol-default.png?v=kyodol4', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
-  { id: 'k_n5', tier: '노말', name: '흐린 날의 도서관', src: 'assets/kyodol-pout.png?v=kyodol4', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
-  { id: 'k_e1', tier: '에픽', name: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol4', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
-  { id: 'k_e2', tier: '에픽', name: '해 질 녘의 옥상', src: 'assets/kyodol-serious.png?v=kyodol4', fx: 'fx-night', hint: '엔딩 확률 획득' },
-  { id: 'k_e3', tier: '에픽', name: '약속의 책장', src: 'assets/kyodol-smile.png?v=kyodol4', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
-  { id: 'k_e4', tier: '에픽', name: '비 오는 창가 자리', src: 'assets/kyodol-pout.png?v=kyodol4', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
-  { id: 'k_l1', tier: '레전더리', name: '가을 끝의 약속', src: 'assets/kyodol-blush.png?v=kyodol4', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
-  { id: 'k_l2', tier: '레전더리', name: '비밀 책갈피 · 히든', src: 'assets/kyodol-blush.png?v=kyodol4', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
-  { id: 'k_l3', tier: '레전더리', name: '한정 · 첫눈 오는 도서관', src: 'assets/kyodol-serious.png?v=kyodol4', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
+  { id: 'k_n1', tier: '노말', name: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol5', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
+  { id: 'k_n2', tier: '노말', name: '도서관의 오후', src: 'assets/kyodol-smile.png?v=kyodol5', fx: 'fx-morning', hint: '기억 체크(귤)를 성공하면' },
+  { id: 'k_n3', tier: '노말', name: '커피 한 잔의 온기', src: 'assets/kyodol-smile.png?v=kyodol5', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
+  { id: 'k_n4', tier: '노말', name: '책갈피 속 메모', src: 'assets/kyodol-default.png?v=kyodol5', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
+  { id: 'k_n5', tier: '노말', name: '흐린 날의 도서관', src: 'assets/kyodol-pout.png?v=kyodol5', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
+  { id: 'k_e1', tier: '에픽', name: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol5', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
+  { id: 'k_e2', tier: '에픽', name: '해 질 녘의 옥상', src: 'assets/kyodol-serious.png?v=kyodol5', fx: 'fx-night', hint: '엔딩 확률 획득' },
+  { id: 'k_e3', tier: '에픽', name: '약속의 책장', src: 'assets/kyodol-smile.png?v=kyodol5', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
+  { id: 'k_e4', tier: '에픽', name: '비 오는 창가 자리', src: 'assets/kyodol-pout.png?v=kyodol5', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
+  { id: 'k_l1', tier: '레전더리', name: '가을 끝의 약속', src: 'assets/kyodol-blush.png?v=kyodol5', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
+  { id: 'k_l2', tier: '레전더리', name: '비밀 책갈피 · 히든', src: 'assets/kyodol-blush.png?v=kyodol5', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
+  { id: 'k_l3', tier: '레전더리', name: '한정 · 첫눈 오는 도서관', src: 'assets/kyodol-serious.png?v=kyodol5', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
 ];
 
 export const LIMITED_NOTICE = {
@@ -388,13 +388,13 @@ export const DEFAULT_CHARS = [
     clueCost: 1,
     description: '단풍잎 핀과 둥근 안경이 트레이드마크. 시크해 보이지만 말을 걸면 다정하고 살짝 장난기 많은 문예부 선배.',
     quote: '네 이름, 괜히 책갈피에 끼워 두고 싶은 날이 있더라.',
-    avatar: 'assets/kyodol-default.png?v=kyodol4',
-    normalBg: 'assets/bg-autumn-library.png?v=kyodol4',
+    avatar: 'assets/kyodol-default.png?v=kyodol5',
+    normalBg: 'assets/bg-autumn-library.png?v=kyodol5',
     rooftopBg: 'assets/bg-rooftop.png',
     clueText: '단서: 도서관 대출 카드 맨 뒷면에 잉크로 적힌 「단풍잎 책갈피 — 금요일, 해 질 무렵 옥상에서」.',
     gallery: [
-      { id: 'k_n1', title: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol4', cost: 1, desc: '기본 공개 프로필 컷' },
-      { id: 'k_e1', title: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol4', cost: 2, desc: '에픽 시크릿 CG' }
+      { id: 'k_n1', title: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol5', cost: 1, desc: '기본 공개 프로필 컷' },
+      { id: 'k_e1', title: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol5', cost: 2, desc: '에픽 시크릿 CG' }
     ],
     voices: [
       { id: 'kyodol_v1', title: '가을 도서관 첫 멘트', seconds: 12, src: 'assets/voice-short.mp3' },
