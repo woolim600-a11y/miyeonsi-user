@@ -934,7 +934,10 @@ function resetStoryAndSlots() {
   const saves = { ...(metaRaw().saves || {}) };
   Object.keys(saves).forEach(k => {
     if (k.startsWith(cid + ':')) { delete saves[k]; return; }
-    if (cid === 'haru' && /^\d+$/.test(k)) { const s = saves[k]; if (!s || !s.charId || s.charId === 'haru') delete saves[k]; }
+    if (/^\d+$/.test(k)) {
+      const s = saves[k];
+      if (s && ((s.charId || 'haru') === cid)) delete saves[k];
+    }
   });
   state.progress = { ...(state.progress || {}), [cid]: freshProg(cid) };
   state.progress = { ...state.progress, meta: { ...metaRaw(), saves } };
@@ -1206,16 +1209,16 @@ function resolveEnding(cid, kind) {
 
 /* ---------- 세이브 아이템 / 불러오기 ----------
    세이브 슬롯은 캐릭터별로 분리한다. 저장 키 = `${charId}:${슬롯번호}`.
-   이전 버전의 '1'~'3' 슬롯은 극야(haru) 것으로 이어서 읽는다. */
+   이전 버전의 '1'~'3' 슬롯은 charId가 있으면 그 캐릭터 것, 없으면 극야(haru) 것으로 이어서 읽는다. */
 function saveSlotKey(cid, slot) { return `${cid}:${slot}`; }
 function getSaveSlot(cid, slot) {
   const saves = metaRaw().saves || {};
   const own = saves[saveSlotKey(cid, slot)];
   if (own) return own;
-  if (cid === 'haru') {
-    const legacy = saves[String(slot)];
-    if (legacy && (!legacy.charId || legacy.charId === 'haru')) return legacy;
-  }
+  // 이전 버전의 번호 슬롯('1'~'3'): charId가 있으면 해당 캐릭터 것, 없으면 극야 것으로 본다
+  const legacy = saves[String(slot)];
+  if (legacy && legacy.charId === cid) return legacy;
+  if (cid === 'haru' && legacy && !legacy.charId) return legacy;
   return null;
 }
 function saveSlotsOf(cid) {
@@ -1255,9 +1258,9 @@ function doSaveToSlot(slot) {
   if (meta.inv.save < 1) { toast('세이브 아이템이 없어요.'); return; }
   const inv = { ...(meta.inv || {}) }; inv.save = Math.max(0, Number(inv.save || 0) - 1);
   const saves = { ...(meta.saves || {}) };
-  if (c.id === 'haru') {
+  {
     const legacy = saves[String(slot)];
-    if (legacy && (!legacy.charId || legacy.charId === 'haru')) delete saves[String(slot)];
+    if (legacy && ((legacy.charId || 'haru') === c.id)) delete saves[String(slot)];
   }
   saves[saveSlotKey(c.id, slot)] = { scene: p.scene, line: p.line, aff: p.aff, flags: { ...p.flags }, hiddenRoll: { ...p.hiddenRoll }, coins: meta.coins, place: storyOf(c.id).scenes[p.scene]?.place || '', at: Date.now(), charId: c.id };
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), inv, saves } };
