@@ -406,7 +406,7 @@
     .main-tab { padding: 0 7px; font-size: 11px; }
   }
 </style>
-<link rel="stylesheet" href="css/vn.css?v=kyodol7">
+<link rel="stylesheet" href="css/vn.css?v=kyodol8">
 </head>
 <body>
 <div class="app">
@@ -537,6 +537,12 @@
 
       <div class="vn-bottom">
         <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
+        <!-- 하이라이트 장면 전용 선택지 타이머(7초) — 일반 선택지에서는 hidden -->
+        <div class="choice-timer" id="choiceTimer" role="timer" aria-live="off" aria-label="선택지 타이머" hidden>
+          <span class="ct-label">⏱ 선택까지</span>
+          <div class="ct-track" aria-hidden="true"><div class="ct-fill" id="choiceTimerFill"></div></div>
+          <span class="ct-sec" id="choiceTimerSec">7.0초</span>
+        </div>
         <div class="choices" id="vnChoices"></div>
         <div class="dialogue" id="dialogueBox">
           <div class="scene-progress" aria-hidden="true"><span class="sp-fill" id="sceneProgressFill"></span></div>
@@ -861,7 +867,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/audio.js?v=kyodol7"></script>
-<script type="module" src="js/app.js?v=kyodol7"></script>
+<script type="module" src="js/audio.js?v=kyodol8"></script>
+<script type="module" src="js/app.js?v=kyodol8"></script>
 </body>
 </html>

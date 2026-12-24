@@ -21,11 +21,11 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol7";
-import { HARU_STORY } from "./story-haru.js?v=kyodol7";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol7";
-import { vnAudio } from "./audio.js?v=kyodol7";
-import { POV_CARDS } from "./pov.js?v=kyodol7";
+} from "./defaults.js?v=kyodol8";
+import { HARU_STORY } from "./story-haru.js?v=kyodol8";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol8";
+import { vnAudio } from "./audio.js?v=kyodol8";
+import { POV_CARDS } from "./pov.js?v=kyodol8";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -397,12 +397,14 @@ function openChapterMap() {
   closeVnDrawer();
   renderChapterMap();
   $('vnMapBack')?.classList.add('open');
+  pauseChoiceTimer();
 }
 function closeChapterMap() {
   const el = $('vnMapBack');
   if (!el || !el.classList.contains('open')) return;
   el.classList.remove('open');
   if (currentView === 'play' && (vnAuto || vnSkip)) scheduleAuto();
+  resumeChoiceTimer();
 }
 function jumpToChapter(cid, sceneId, chKey) {
   if (cid !== activeCharId || !hasStory(cid)) return;
@@ -487,6 +489,7 @@ function openPovAlbum() {
   closeChapterMap();
   renderPovAlbum();
   $('vnPovBack')?.classList.add('open');
+  pauseChoiceTimer();
 }
 function closePovAlbum() {
   const el = $('vnPovBack');
@@ -495,6 +498,7 @@ function closePovAlbum() {
   if (!el.classList.contains('open')) return;
   el.classList.remove('open');
   if (currentView === 'play' && (vnAuto || vnSkip)) scheduleAuto();
+  resumeChoiceTimer();
 }
 function openPovReader(idx) {
   const cid = activeCharId;
@@ -521,11 +525,13 @@ function openPovReader(idx) {
   if (prev) { prev.disabled = prevI < 0; prev.onclick = () => { if (prevI >= 0) openPovReader(prevI); }; }
   if (next) { next.disabled = nextI < 0; next.onclick = () => { if (nextI >= 0) openPovReader(nextI); }; }
   $('vnPovReader')?.classList.add('open');
+  pauseChoiceTimer();
   const cardEl = $('vnPovReader')?.querySelector('.pov-reader-card'); if (cardEl) cardEl.scrollTop = 0;
 }
 function closePovReader() {
   $('vnPovReader')?.classList.remove('open');
   povReaderIdx = -1;
+  resumeChoiceTimer();
 }
 
 function esc(s) {
@@ -552,6 +558,7 @@ function showModal({ title, msg, imgSrc, buttons }) {
     actions.appendChild(btn);
   });
   $('modalBack').classList.add('open');
+  pauseChoiceTimer();
 }
 function showSheet(title, html, bind) {
   $('modalTitle').textContent = title || '';
@@ -562,8 +569,9 @@ function showSheet(title, html, bind) {
   const close = document.createElement('button'); close.className = 'btn sm ghost'; close.textContent = '닫기'; close.onclick = closeModal;
   actions.appendChild(close);
   $('modalBack').classList.add('open');
+  pauseChoiceTimer();
 }
-function closeModal() { $('modalBack').classList.remove('open'); }
+function closeModal() { $('modalBack').classList.remove('open'); resumeChoiceTimer(); }
 $('modalBack').addEventListener('click', (e) => { if (e.target === $('modalBack')) closeModal(); });
 
 /* ---------- 회원 인증 (이메일/비밀번호 · Google · 게스트 uid 승격) ---------- */
@@ -641,11 +649,13 @@ function openAuthModal(mode = 'login', then = null) {
   $('authNick').value = '';
   renderAuthModal();
   $('authBack').classList.add('open');
+  pauseChoiceTimer();
   setTimeout(() => { try { $('authEmail').focus(); } catch {} }, 60);
 }
 function closeAuthModal() {
   $('authBack').classList.remove('open');
   setAuthMsg('');
+  resumeChoiceTimer();
 }
 
 function renderAuthModal() {
@@ -1292,6 +1302,8 @@ function confirmResetStory() {
 }
 
 function goScene(cid, sceneId) {
+  clearChoiceTimer();
+  vnSilence = null;
   const p = ensureProg(cid);
   const story = storyOf(cid);
   let sid = sceneId;
@@ -1363,6 +1375,8 @@ function promptTicketPurchase(reason, afterUse) {
 }
 
 function handleChoice(c, sc, scId, ch) {
+  clearChoiceTimer();
+  vnSilence = null;
   const cid = c.id;
   const meta = getMeta();
   const kind = ch.kind;
@@ -1923,16 +1937,21 @@ function renderStory(c) {
         <p class="muted">최종 호감도 ${p.aff} · 상성 ${compat.tone}/${compat.diff} (${esc(m.mbti || '미설정')})</p>
         ${String(e.id).endsWith('max_promise') ? '<div class="ec-note">💡 호감도 100 ≠ 결혼 — 호감도 MAX 전용 엔딩이에요</div>' : ''}
         ${cards.length ? `<div class="ec-note">🖼 획득 카드: ${cards.map(x => `[${esc(x.tier)}] ${esc(x.name)}`).join(' · ')}</div>` : ''}
-        <div class="row" style="justify-content:center;margin-top:12px;">
+        <div class="ec-retry">
+          <button class="btn ec-retry-map" id="endRetryMap">🗺 다른 선택지로 재도전</button>
+          <button class="btn ghost ec-retry-reset" id="endReplay">↺ 처음부터</button>
+          <span class="ec-retry-hint">챕터 맵에서 다시 도전할 장면을 고르거나, 이 캐릭터만 처음부터 시작해요.</span>
+        </div>
+        <div class="row" style="justify-content:center;margin-top:8px;">
           <button class="btn sm ghost" id="endToCollection">엔딩 도감</button>
           <button class="btn sm ghost" id="endToCards">카드 컬렉션</button>
-          <button class="btn sm" id="endReplay">↺ 처음부터 다시하기</button>
         </div>
       </div>`;
     if (endingEnterPending) {
       endingEnterPending = false;
       endEl.classList.remove('end-enter'); void endEl.offsetWidth; endEl.classList.add('end-enter');
     }
+    $('endRetryMap').onclick = () => { openChapterMap(); };
     $('endToCollection').onclick = () => { collectionCharId = c.id; collectionTab = 'endings'; switchView('collection'); };
     $('endToCards').onclick = () => { collectionCharId = c.id; collectionTab = 'cards'; switchView('collection'); };
     $('endReplay').onclick = confirmResetStory;
@@ -1941,20 +1960,26 @@ function renderStory(c) {
     endEl.innerHTML = '';
   }
 
+  // 무응답(침묵) 반응 진행 중이면 이 장면의 대사·선택지 대신 전용 침묵 반응 줄을 보여 준다
+  const sil = (vnSilence && vnSilence.cid === c.id && vnSilence.scId === scId) ? vnSilence : null;
+  if (vnSilence && !sil) vnSilence = null;
+
   // 대사 (타이핑 · AUTO/SKIP · LOG)
-  const lines = effectiveLines(sc, c.id);
-  const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
+  const lines = sil ? sil.lines : effectiveLines(sc, c.id);
+  const rawLi = sil ? sil.idx : p.line;
+  const li = Math.min(Math.max(0, rawLi), Math.max(0, lines.length - 1));
   const line = lines[li] || { who: c.name, text: sc.text || '' };
   applyCharExpr(c.id, exprForLine(c.id, sc, line));
-  $('speakerName').textContent = line.who || c.name;
+  $('speakerName').textContent = (sil ? '⏱ 침묵 · ' : '') + (line.who || c.name);
   const dbox = $('dialogueBox');
   dbox.classList.toggle('is-narrator', line.who === '나레이터');
   dbox.classList.toggle('is-mine', line.who === '나');
+  dbox.classList.toggle('is-silence', !!sil);
   const atLastLine = li >= lines.length - 1;
-  const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
+  const hasChoices = !sil && Array.isArray(sc.choices) && sc.choices.length > 0;
   const nextEl = $('dialogueNext');
   nextEl.style.display = p.ended ? 'none' : ((!atLastLine || (!hasChoices && !sc.ending)) ? 'inline' : 'none');
-  nextEl.textContent = atLastLine && !hasChoices && !p.ended ? (sc.ending ? '엔딩 보기 ▶' : '계속 ▾') : '다음 ▾';
+  nextEl.textContent = atLastLine && !hasChoices && !p.ended ? ((sc.ending && !sil) ? '엔딩 보기 ▶' : '계속 ▾') : '다음 ▾';
 
   // 선택지
   const choiceBox = $('vnChoices');
@@ -1987,14 +2012,29 @@ function renderStory(c) {
       if (disabled) cls += ' locked';
       btn.className = cls;
       btn.innerHTML = `<span>${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}</span><span>${disabled ? '🔒' : '›'}</span>`;
-      btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } vnAudio.playSfx('choice'); handleChoice(c, sc, scId, ch); };
+      btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } clearChoiceTimer(); vnAudio.playSfx('choice'); handleChoice(c, sc, scId, ch); };
       btn.addEventListener('pointerenter', () => { if (!disabled) vnAudio.playSfx('hover'); });
       choiceBox.appendChild(btn);
     });
   }
 
+  // 하이라이트 장면 선택지 타이머 — 장면 데이터에 timer(초)가 있는 장면만 · 일반 선택지는 타이머 없음
+  if (!p.ended && !sil && atLastLine && hasChoices) {
+    const tMs = choiceTimerMs(sc);
+    if (tMs > 0) {
+      const tKey = choiceTimerKey(c.id, scId, li);
+      if (vnCT.key !== tKey) initChoiceTimer(tKey, tMs);
+      if (choiceBox.classList.contains('pending')) pauseChoiceTimer();
+      else resumeChoiceTimer();
+    } else {
+      clearChoiceTimer();
+    }
+  } else {
+    clearChoiceTimer();
+  }
+
   // 백로그 기록 (같은 장면·줄은 한 번만 · 캐릭터별로 분리해서 보여 준다)
-  const lk = `${c.id}|${scId}|${li}`;
+  const lk = sil ? `${c.id}|${scId}|sil${li}` : `${c.id}|${scId}|${li}`;
   if (!vnSeen.has(lk)) {
     vnSeen.add(lk);
     vnHistory.push({ charId: c.id, who: line.who || c.name, text: line.text || '' });
@@ -2008,7 +2048,7 @@ function renderStory(c) {
     $('dialogueText').textContent = vnFullText;
     clearTimeout(vnAutoTimer);
   } else {
-    startTyping(line.text || '', () => { const cb = $('vnChoices'); if (cb) cb.classList.remove('pending'); });
+    startTyping(line.text || '', () => { const cb = $('vnChoices'); if (cb) cb.classList.remove('pending'); resumeChoiceTimer(); });
   }
   $('dialogueBox').onclick = () => { advanceStory(); };
 }
@@ -2018,6 +2058,125 @@ let vnTyping = null, vnTypingDone = true, vnFullText = '', vnTypeCb = null;
 let vnAuto = false, vnSkip = false, vnAutoTimer = null;
 let vnUiHidden = false;
 let vnHistory = [], vnSeen = new Set();
+
+/* ---------- 하이라이트 선택지 타이머(7초) & 무응답(침묵) 반응 ----------
+   - 스토리 장면에 `timer: 7`(초) + `silence: { lines, aff, next }`가 있는 하이라이트 장면에서만 동작 (일반 선택지는 타이머 없음)
+   - 타이머 만료 = 게임오버·강제 감점이 아니라 침묵 반응 1~2줄 → 원래 다음 장면으로 자연 연결 (호감도 변화 0 또는 미세값)
+   - 모달·챕터 맵·LOG·속마음·드로어·UI 숨김·백그라운드 탭 전환 중에는 일시정지하고 남은 시간부터 재개
+   - prefers-reduced-motion: CSS에서 맥박 애니메이션·전환 제거 */
+let vnCT = { key: '', totalMs: 0, remainMs: 0, running: false, handle: null, lastTs: 0 };
+let vnSilence = null;
+
+function choiceTimerMs(sc) {
+  const t = Number(sc && sc.timer);
+  if (!Number.isFinite(t) || t <= 0) return 0;
+  return Math.round(t * 1000);
+}
+function choiceTimerKey(cid, scId, li) { return `${cid}|${scId}|${li}`; }
+function choiceTimerBlocked() {
+  if (currentView !== 'play') return true;
+  if (typeof document !== 'undefined' && document.hidden) return true;
+  if (vnUiHidden) return true;
+  if ($('modalBack')?.classList.contains('open')) return true;
+  if ($('authBack')?.classList.contains('open')) return true;
+  if ($('vnLogBack')?.classList.contains('open')) return true;
+  if ($('vnMapBack')?.classList.contains('open')) return true;
+  if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return true;
+  if ($('vnDrawer')?.classList.contains('open')) return true;
+  return false;
+}
+function activeChoiceTimerKey() {
+  if (currentView !== 'play') return '';
+  const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return '';
+  const p = state.progress?.[c.id]; if (!p || p.ended) return '';
+  const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return '';
+  const lines = effectiveLines(sc, c.id);
+  const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
+  return choiceTimerKey(c.id, p.scene, li);
+}
+function stopChoiceTimerTicker() {
+  if (vnCT.handle) clearInterval(vnCT.handle);
+  vnCT.handle = null; vnCT.running = false;
+}
+function paintChoiceTimer() {
+  const box = $('choiceTimer'); if (!box) return;
+  const active = !!vnCT.key && vnCT.remainMs > 0;
+  const pending = $('vnChoices')?.classList.contains('pending');
+  if (!active || pending) { box.hidden = true; box.classList.remove('warn', 'paused'); return; }
+  box.hidden = false;
+  const pct = Math.max(0, Math.min(100, (vnCT.remainMs / vnCT.totalMs) * 100));
+  const fill = $('choiceTimerFill'); if (fill) fill.style.width = `${pct.toFixed(1)}%`;
+  const sec = $('choiceTimerSec'); if (sec) sec.textContent = `${Math.max(0, vnCT.remainMs / 1000).toFixed(1)}초`;
+  box.classList.toggle('warn', vnCT.remainMs <= 2000);
+  box.classList.toggle('paused', !vnCT.running);
+  box.setAttribute('aria-label', `선택지 타이머 ${(Math.max(0, vnCT.remainMs) / 1000).toFixed(1)}초 남음${vnCT.running ? '' : ' · 일시정지'}`);
+}
+function clearChoiceTimer() {
+  stopChoiceTimerTicker();
+  vnCT = { key: '', totalMs: 0, remainMs: 0, running: false, handle: null, lastTs: 0 };
+  paintChoiceTimer();
+}
+function initChoiceTimer(key, totalMs) {
+  stopChoiceTimerTicker();
+  vnCT = { key, totalMs, remainMs: totalMs, running: false, handle: null, lastTs: 0 };
+}
+function pauseChoiceTimer() {
+  if (!vnCT.key || !vnCT.running) { paintChoiceTimer(); return; }
+  const now = performance.now();
+  vnCT.remainMs = Math.max(0, vnCT.remainMs - (now - vnCT.lastTs));
+  vnCT.lastTs = now;
+  stopChoiceTimerTicker();
+  paintChoiceTimer();
+}
+function resumeChoiceTimer() {
+  if (!vnCT.key || vnCT.running || vnCT.remainMs <= 0 || vnSilence) return;
+  if (choiceTimerBlocked()) { paintChoiceTimer(); return; }
+  const box = $('choiceTimer'); if (!box) return;
+  if (vnCT.key !== activeChoiceTimerKey()) return;
+  if ($('vnChoices')?.classList.contains('pending')) return;
+  vnCT.running = true;
+  vnCT.lastTs = performance.now();
+  if (vnCT.handle) clearInterval(vnCT.handle);
+  vnCT.handle = setInterval(tickChoiceTimer, 50);
+  paintChoiceTimer();
+}
+function tickChoiceTimer() {
+  if (!vnCT.running) return;
+  if (choiceTimerBlocked()) { pauseChoiceTimer(); return; }
+  const now = performance.now();
+  vnCT.remainMs = Math.max(0, vnCT.remainMs - (now - vnCT.lastTs));
+  vnCT.lastTs = now;
+  paintChoiceTimer();
+  if (vnCT.remainMs <= 0) expireChoiceTimer();
+}
+function expireChoiceTimer() {
+  const key = vnCT.key;
+  stopChoiceTimerTicker();
+  vnCT = { key: '', totalMs: 0, remainMs: 0, running: false, handle: null, lastTs: 0 };
+  paintChoiceTimer();
+  if (currentView !== 'play' || key !== activeChoiceTimerKey()) return;
+  const cid = activeCharId;
+  const c = getChar(cid); if (!c || !hasStory(cid)) return;
+  const p = ensureProg(cid); if (p.ended) return;
+  const sc = storyOf(cid).scenes[p.scene];
+  if (!sc || !sc.silence || !Array.isArray(sc.silence.lines) || !sc.silence.lines.length) return;
+  triggerSilence(cid, p.scene, sc);
+}
+function triggerSilence(cid, scId, sc) {
+  vnSilence = {
+    cid, scId,
+    lines: sc.silence.lines.map(l => ({ who: l.who, text: l.text })),
+    idx: 0,
+    next: sc.silence.next || sc.next || null,
+    aff: Number(sc.silence.aff || 0)
+  };
+  if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+  clearTimeout(vnAutoTimer);
+  vnAudio.playSfx('advance');
+  toast('⏱ 선택 시간 종료 — 말을 고르지 못한 침묵으로 이어집니다.');
+  renderPlay();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
 function effectiveLines(sc, cid = activeCharId) {
   const base = Array.isArray(sc.lines) ? sc.lines.slice() : [];
@@ -2086,6 +2245,19 @@ function advanceStory() {
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
   // 타이핑 중에는 클릭/탭/스페이스로 즉시 완성하지 않음 — 자연 완료를 기다렸다가 다음 줄로
   if (!vnTypingDone) return;
+  // 무응답(침묵) 반응 — 전용 대사를 차례로 넘긴 뒤 원래 다음 장면으로 이어 간다
+  if (vnSilence && vnSilence.cid === c.id && vnSilence.scId === p.scene) {
+    const sil = vnSilence;
+    const silLines = sil.lines || [];
+    const sli = Math.min(Math.max(0, sil.idx), Math.max(0, silLines.length - 1));
+    if (sli < silLines.length - 1) { sil.idx = sli + 1; vnAudio.playSfx('advance'); renderPlay(); return; }
+    vnSilence = null;
+    if (sil.aff) applyAff(p, sil.aff);
+    p.flags.lastSilence = sil.scId;
+    saveProgress();
+    if (sil.next) { vnAudio.playSfx('advance'); goScene(c.id, sil.next); }
+    return;
+  }
   const lines = effectiveLines(sc, c.id);
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
@@ -2118,13 +2290,16 @@ function openVnLog() {
     list.appendChild(row);
   });
   $('vnLogBack').classList.add('open');
+  pauseChoiceTimer();
   list.scrollTop = list.scrollHeight;
 }
-function closeVnLog() { $('vnLogBack')?.classList.remove('open'); }
+function closeVnLog() { $('vnLogBack')?.classList.remove('open'); resumeChoiceTimer(); }
 
 function resetVnTransient() {
   if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
   clearTimeout(vnAutoTimer);
+  clearChoiceTimer();
+  vnSilence = null;
   vnAuto = false; vnSkip = false; vnTypingDone = true;
   vnUiHidden = false;
   $('vnLogBack')?.classList.remove('open');
@@ -2725,14 +2900,14 @@ $('vnPovBack')?.addEventListener('click', (e) => { if (e.target === $('vnPovBack
 $('vnPovReaderBack')?.addEventListener('click', closePovReader);
 $('vnPovReaderClose')?.addEventListener('click', closePovAlbum);
 $('vnPovReader')?.addEventListener('click', (e) => { if (e.target === $('vnPovReader')) closePovReader(); });
-$('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); };
-$('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); };
+$('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); };
+$('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); resumeChoiceTimer(); };
 $('btnBgm').onclick = () => { vnAudio.toggleBgm(); syncVnControls(); };
 $('btnSfx').onclick = () => { vnAudio.toggleSfx(); syncVnControls(); };
 
 /* 메뉴 드로어 — X는 pointerdown에서도 즉시 닫고, 배경(스킬) 탭·Esc로도 닫힌다 */
-function openVnDrawer() { $('vnDrawer')?.classList.add('open'); $('vnDrawerScrim')?.classList.add('open'); }
-function closeVnDrawer() { $('vnDrawer')?.classList.remove('open'); $('vnDrawerScrim')?.classList.remove('open'); }
+function openVnDrawer() { $('vnDrawer')?.classList.add('open'); $('vnDrawerScrim')?.classList.add('open'); pauseChoiceTimer(); }
+function closeVnDrawer() { $('vnDrawer')?.classList.remove('open'); $('vnDrawerScrim')?.classList.remove('open'); resumeChoiceTimer(); }
 function toggleVnDrawer() { if ($('vnDrawer')?.classList.contains('open')) closeVnDrawer(); else openVnDrawer(); }
 $('vnMenuBtn').onclick = toggleVnDrawer;
 $('vnDrawerClose').onclick = (e) => { e.preventDefault(); e.stopPropagation(); closeVnDrawer(); };
@@ -2837,7 +3012,11 @@ $('authGoogleBtn').addEventListener('click', doGoogleAuth);
 $('authCloseBtn').addEventListener('click', closeAuthModal);
 $('authBack').addEventListener('click', (e) => { if (e.target === $('authBack')) closeAuthModal(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('authBack').classList.contains('open')) closeAuthModal(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pauseChoiceTimer(); return; }
+  renderAll();
+  resumeChoiceTimer();
+});
 
 /* ---------- 부팅: 익명 게스트 → 회원 로그인/가입(uid 승격) → 내 문서 보장 → 실시간 구독 ---------- */
 function resetUserState() {
