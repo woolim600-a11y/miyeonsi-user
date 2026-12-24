@@ -506,6 +506,8 @@
 .pov-line-no { flex: 0 0 auto; padding-top: 3px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: #8fd0ff; }
 .pov-reader-nav { display: flex; justify-content: space-between; gap: 8px; padding: 10px 18px 16px; }
 .pov-reader-nav .btn { min-width: 120px; }
+.pov-reader-nav .btn.ghost { background: rgba(255,255,255,.1); color: #eaf2ff; border: 1px solid rgba(255,255,255,.24); }
+.pov-reader-nav .btn.ghost:hover { background: rgba(255,255,255,.18); }
 .pov-reader-nav .btn:disabled { opacity: .38; pointer-events: none; }
 .vn-drawer .muted { color: #b9c8e2; }
 
