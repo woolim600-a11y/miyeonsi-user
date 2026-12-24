@@ -21,11 +21,11 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol8";
-import { HARU_STORY } from "./story-haru.js?v=kyodol8";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol8";
-import { vnAudio } from "./audio.js?v=kyodol8";
-import { POV_CARDS } from "./pov.js?v=kyodol8";
+} from "./defaults.js?v=kyodol9";
+import { HARU_STORY } from "./story-haru.js?v=kyodol9";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol9";
+import { vnAudio } from "./audio.js?v=kyodol9";
+import { POV_CARDS } from "./pov.js?v=kyodol9";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -1491,7 +1491,8 @@ function handleChoice(c, sc, scId, ch) {
       } else {
         p.aff = 0; p.flags.memoryOk = false;
         vnPulse('bad');
-        const failWhat = cid === 'kyodol' ? '귤 알레르기를 기억하지 못했어요.' : '복숭아 알레르기를 기억하지 못했어요.';
+        // 문항별 실패 문구: 장면 데이터의 failText 우선 (d5_2 알레르기 / d5_3 간식·커피 / d5_4 징크스)
+        const failWhat = sc.failText || '방금 물어본 기억 요소를 기억하지 못했어요.';
         showModal({ title: '기억 체크 실패!', msg: `${failWhat}\n호감도가 0으로 폭락했습니다! (경고)\n\n배드엔딩 직전에서 질문권으로만 구제할 수 있어요.`, buttons: [{ label: '계속' }] });
       }
     } else {
