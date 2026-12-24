@@ -21,10 +21,10 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol1";
-import { HARU_STORY } from "./story-haru.js?v=kyodol1";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol1";
-import { vnAudio } from "./audio.js?v=geukya9";
+} from "./defaults.js?v=kyodol2";
+import { HARU_STORY } from "./story-haru.js?v=kyodol2";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol2";
+import { vnAudio } from "./audio.js?v=kyodol2";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -88,7 +88,7 @@ function collectionCid() {
 /* ---------- 유틸 ---------- */
 /* 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
 const GEUKYA_V = 'geukya5';
-const KYODOL_V = 'kyodol1';
+const KYODOL_V = 'kyodol2';
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
   return u
@@ -135,7 +135,7 @@ const CHAR_EXPR = {
       ['serious', /진지하게|심각|단호|냉정|낮게|흐려|침묵/],
       ['blush',   /빨개|붉어|얼굴을 붉히|귀 끝이 (?:붉|빨)|쩔쩔|어버버|멈칫|심장이 (?:쿵|두근)|부끄/],
       ['pout',    /흥,|흥\.|삐(?:친|쳐|짐)|토라|투덜|시무룩|새침/],
-      ['angry',   /화가 나|화났|짜증|엄하게|큰일/],
+      ['angry',   /화가 나|화났|짜증|엄하게/],
       ['smile',   /ㅋ|ㅎㅎ|히죽|장난|놀려|능글|의미심장|싱긋|방긋|웃으며|웃었|미소|…풉/],
     ],
     alphaExcept: null,
@@ -167,6 +167,19 @@ function applyCharExpr(cid, expr) {
 /* 표정 세트 프리로드 — 표정 전환 시 깜빡임 방지 */
 Object.values(CHAR_EXPR).forEach(cf => Object.values(cf.expr).forEach(s => { const im = new Image(); im.src = s; }));
 const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
+
+/* ---------- 장면 배경 매핑 (캐릭터 기본 배경 normalBg·rooftopBg 외 추가 배경 키) ---------- */
+const BG_EXTRA = {
+  convenience: 'assets/bg-convenience.png?v=geukya5',   // 극야 편의점 장면(야간)
+  store: 'assets/bg-store-day.png?v=kyodol2',           // 쿄돌 점심시간 매점(낮)
+  gate: 'assets/bg-autumn-gate.png?v=kyodol2',          // 쿄돌 교문 앞(가을 노을)
+  festival: 'assets/bg-festival-autumn.png?v=kyodol2'   // 쿄돌 축제 전야 교정(가을)
+};
+function sceneBgFor(c, sc) {
+  if (sc?.bg === 'rooftop') return c.rooftopBg || 'assets/bg-rooftop.png';
+  if (sc?.bg && BG_EXTRA[sc.bg]) return BG_EXTRA[sc.bg];
+  return c.normalBg || 'assets/bg-campus.png';
+}
 
 /* ---------- 장면 메타: 세부 챕터(Ch.1-1 · Ch.1-2 …) + 전체 진행률 (캐릭터별 캐시) ----------
    기존 39장면을 줄이지 않고, 메인 경로 기준으로 각 챕터 안의 파트 번호를 매긴다.
@@ -917,9 +930,16 @@ function resetProg(cid) {
 function resetStoryAndSlots() {
   const cid = activeCharId;
   if (!hasStory(cid)) return;
+  // 현재 캐릭터의 세이브 슬롯만 지운다 (다른 캐릭터의 세이브·진행은 그대로)
+  const saves = { ...(metaRaw().saves || {}) };
+  Object.keys(saves).forEach(k => {
+    if (k.startsWith(cid + ':')) { delete saves[k]; return; }
+    if (cid === 'haru' && /^\d+$/.test(k)) { const s = saves[k]; if (!s || !s.charId || s.charId === 'haru') delete saves[k]; }
+  });
   state.progress = { ...(state.progress || {}), [cid]: freshProg(cid) };
-  state.progress = { ...state.progress, meta: { ...metaRaw(), saves: {} } };
-  vnHistory = []; vnSeen = new Set();
+  state.progress = { ...state.progress, meta: { ...metaRaw(), saves } };
+  vnHistory = vnHistory.filter(h => (h.charId || 'haru') !== cid);
+  vnSeen = new Set([...vnSeen].filter(k => !String(k).startsWith(cid + '|')));
   resetVnTransient();
   closeVnDrawer();
   saveProgress({ immediate: true });
@@ -929,9 +949,11 @@ function resetStoryAndSlots() {
 }
 function confirmResetStory() {
   closeVnDrawer();
+  const c = getChar(activeCharId);
+  const nm = c ? c.name : '현재 캐릭터';
   showModal({
     title: '↺ 처음부터 다시하기',
-    msg: '스토리 진행과 저장된 세이브 슬롯이 모두 초기화됩니다. (계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?',
+    msg: `「${nm}」의 스토리 진행과 세이브 슬롯이 모두 초기화됩니다.\n(다른 캐릭터 기록·계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?`,
     buttons: [
       { label: '취소', cls: 'ghost' },
       { label: '초기화하고 Ch.1-1부터', onClick: () => resetStoryAndSlots() }
@@ -1182,7 +1204,25 @@ function resolveEnding(cid, kind) {
   if (firstTime) toast(`새 엔딩 도감 등록: ${e.name}`);
 }
 
-/* ---------- 세이브 아이템 / 불러오기 ---------- */
+/* ---------- 세이브 아이템 / 불러오기 ----------
+   세이브 슬롯은 캐릭터별로 분리한다. 저장 키 = `${charId}:${슬롯번호}`.
+   이전 버전의 '1'~'3' 슬롯은 극야(haru) 것으로 이어서 읽는다. */
+function saveSlotKey(cid, slot) { return `${cid}:${slot}`; }
+function getSaveSlot(cid, slot) {
+  const saves = metaRaw().saves || {};
+  const own = saves[saveSlotKey(cid, slot)];
+  if (own) return own;
+  if (cid === 'haru') {
+    const legacy = saves[String(slot)];
+    if (legacy && (!legacy.charId || legacy.charId === 'haru')) return legacy;
+  }
+  return null;
+}
+function saveSlotsOf(cid) {
+  const out = [];
+  for (let i = 1; i <= MAX_SAVE_SLOTS; i++) { const s = getSaveSlot(cid, i); if (s) out.push({ slot: i, data: s }); }
+  return out;
+}
 function openSaveSheet() {
   const c = getChar(activeCharId);
   const meta = getMeta();
@@ -1195,10 +1235,9 @@ function openSaveSheet() {
     return;
   }
   const p = ensureProg(c.id);
-  const slots = meta.saves || {};
-  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">현재: <strong>${esc(storyOf(c.id).scenes[p.scene]?.place || '')}</strong> · 호감도 ${p.aff} · 코인 ${meta.coins}<br>저장할 슬롯을 선택하세요. (보유 세이브 아이템 ${meta.inv.save}개)</div>`;
+  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">현재: <strong>${esc(storyOf(c.id).scenes[p.scene]?.place || '')}</strong> · 호감도 ${p.aff} · 코인 ${meta.coins}<br>「${esc(c.name)}」 전용 슬롯이에요. 저장할 슬롯을 선택하세요. (보유 세이브 아이템 ${meta.inv.save}개)</div>`;
   for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
-    const s = slots[String(i)];
+    const s = getSaveSlot(c.id, i);
     html += `<div style="margin-top:8px;text-align:left;font-size:12px;color:#63738c;">슬롯 ${i}: ${s ? `${esc(s.place || s.scene)} · 호감도 ${s.aff} · ${esc(fmtTime(s.at))}` : '비어 있음'}</div>`;
   }
   showSheet('세이브 슬롯 선택', html, (actions) => {
@@ -1216,7 +1255,11 @@ function doSaveToSlot(slot) {
   if (meta.inv.save < 1) { toast('세이브 아이템이 없어요.'); return; }
   const inv = { ...(meta.inv || {}) }; inv.save = Math.max(0, Number(inv.save || 0) - 1);
   const saves = { ...(meta.saves || {}) };
-  saves[String(slot)] = { scene: p.scene, line: p.line, aff: p.aff, flags: { ...p.flags }, hiddenRoll: { ...p.hiddenRoll }, coins: meta.coins, place: storyOf(c.id).scenes[p.scene]?.place || '', at: Date.now(), charId: c.id };
+  if (c.id === 'haru') {
+    const legacy = saves[String(slot)];
+    if (legacy && (!legacy.charId || legacy.charId === 'haru')) delete saves[String(slot)];
+  }
+  saves[saveSlotKey(c.id, slot)] = { scene: p.scene, line: p.line, aff: p.aff, flags: { ...p.flags }, hiddenRoll: { ...p.hiddenRoll }, coins: meta.coins, place: storyOf(c.id).scenes[p.scene]?.place || '', at: Date.now(), charId: c.id };
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), inv, saves } };
   saveProgress({ immediate: true });
   toast(`슬롯 ${slot}에 저장했어요! (세이브 아이템 사용)`);
@@ -1224,14 +1267,12 @@ function doSaveToSlot(slot) {
 }
 function openLoadSheet() {
   const c = getChar(activeCharId);
-  const meta = getMeta();
-  const slots = meta.saves || {};
-  const keys = Object.keys(slots).filter(k => slots[k]);
-  if (!keys.length) { showModal({ title: '불러올 세이브가 없어요', msg: '스토리 중 「세이브 아이템 사용」으로 원하는 분기를 저장해 보세요.', buttons: [{ label: '확인' }] }); return; }
-  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">불러오기는 무료예요. 슬롯을 선택하세요.</div>`;
-  keys.forEach(k => { const s = slots[k]; html += `<div style="margin-top:8px;text-align:left;font-size:12px;color:#63738c;">슬롯 ${k}: ${esc(s.place || s.scene)} · 호감도 ${s.aff} · 코인 ${s.coins ?? 0} · ${esc(fmtTime(s.at))}</div>`; });
+  const list = saveSlotsOf(c.id);
+  if (!list.length) { showModal({ title: '불러올 세이브가 없어요', msg: `「${c.name}」 루트에 저장된 세이브가 없어요.\n스토리 중 「세이브 아이템 사용」으로 원하는 분기를 저장해 보세요.`, buttons: [{ label: '확인' }] }); return; }
+  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">「${esc(c.name)}」 루트 세이브예요. 불러오기는 무료예요. 슬롯을 선택하세요.</div>`;
+  list.forEach(({ slot: k, data: s }) => { html += `<div style="margin-top:8px;text-align:left;font-size:12px;color:#63738c;">슬롯 ${k}: ${esc(s.place || s.scene)} · 호감도 ${s.aff} · 코인 ${s.coins ?? 0} · ${esc(fmtTime(s.at))}</div>`; });
   showSheet('세이브 불러오기', html, (actions) => {
-    keys.forEach(k => {
+    list.forEach(({ slot: k }) => {
       const btn = document.createElement('button'); btn.className = 'btn sm ghost'; btn.textContent = `슬롯 ${k} 불러오기`;
       btn.onclick = () => { closeModal(); doLoadFromSlot(k); };
       actions.appendChild(btn);
@@ -1240,9 +1281,8 @@ function openLoadSheet() {
 }
 function doLoadFromSlot(slot) {
   const c = getChar(activeCharId);
-  const meta = getMeta();
-  const s = (meta.saves || {})[String(slot)];
-  if (!s) return;
+  const s = getSaveSlot(c.id, slot);
+  if (!s || (s.charId && s.charId !== c.id)) return;
   const story = storyOf(c.id);
   const p = { scene: story.scenes[s.scene] ? s.scene : story.start, line: 0, aff: Number(s.aff || 20), flags: { ...(s.flags || {}) }, hiddenRoll: { ...(s.hiddenRoll || {}) }, ended: false, endingId: null };
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), coins: Number(s.coins ?? getMeta().coins) }, [c.id]: p };
@@ -1354,7 +1394,30 @@ function renderAll() {
 }
 
 /* ---------- 렌더: 홈 ---------- */
+/* 홈 히어로 — 현재 선택된 캐릭터(activeCharId)에 맞춰 배경·일러스트·문구를 바꾼다 */
+const HERO_COPY = {
+  haru: {
+    bg: 'assets/bg-campus.png', bgAlt: '하늘색과 연분홍 스튜디오 배경',
+    char: `assets/dj-haru-secret.png?v=${GEUKYA_V}`,
+    desc: '방과 후 스튜디오, 밤 10시 주파수에서 시작되는 7일간의 이야기.'
+  },
+  kyodol: {
+    bg: `assets/bg-autumn-library.png?v=${KYODOL_V}`, bgAlt: '가을 햇살이 드는 도서관 배경',
+    char: `assets/kyodol-default.png?v=${KYODOL_V}`,
+    desc: '가을 도서관, 낙엽 사이에서 시작되는 7일간의 이야기.'
+  }
+};
+function renderHero() {
+  const c = getChar(activeCharId) || getChar('haru');
+  if (!c) return;
+  const h = HERO_COPY[c.id] || HERO_COPY.haru;
+  const bg = $('heroBg'), hc = $('heroChar'), desc = $('heroDesc');
+  if (bg) { if (bg.getAttribute('src') !== h.bg) bg.src = h.bg; bg.alt = h.bgAlt; }
+  if (hc) { if (hc.getAttribute('src') !== h.char) hc.src = h.char; hc.alt = c.name || ''; }
+  if (desc) desc.textContent = h.desc;
+}
 function renderHome() {
+  renderHero();
   renderMbti();
   renderCharGrid();
   setWorkUI(!!jobTimer, 0);
@@ -1456,9 +1519,7 @@ function renderStory(c) {
   const m = getMeta();
   const compat = compatOf(m.mbti, c.id);
 
-  const sceneBg = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png')
-    : sc.bg === 'convenience' ? 'assets/bg-convenience.png?v=geukya5'
-    : (c.normalBg || 'assets/bg-campus.png');
+  const sceneBg = sceneBgFor(c, sc);
   if ($('vnBg').dataset.src !== sceneBg) { $('vnBg').src = sceneBg; $('vnBg').dataset.src = sceneBg; }
   const stageEl = $('stageBox');
   if (stageEl) stageEl.className = `vn-stage mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
@@ -1536,8 +1597,8 @@ function renderStory(c) {
       endingEnterPending = false;
       endEl.classList.remove('end-enter'); void endEl.offsetWidth; endEl.classList.add('end-enter');
     }
-    $('endToCollection').onclick = () => { collectionTab = 'endings'; switchView('collection'); };
-    $('endToCards').onclick = () => { collectionTab = 'cards'; switchView('collection'); };
+    $('endToCollection').onclick = () => { collectionCharId = c.id; collectionTab = 'endings'; switchView('collection'); };
+    $('endToCards').onclick = () => { collectionCharId = c.id; collectionTab = 'cards'; switchView('collection'); };
     $('endReplay').onclick = confirmResetStory;
   } else {
     endEl.style.display = 'none';
@@ -1596,11 +1657,11 @@ function renderStory(c) {
     });
   }
 
-  // 백로그 기록 (같은 장면·줄은 한 번만)
+  // 백로그 기록 (같은 장면·줄은 한 번만 · 캐릭터별로 분리해서 보여 준다)
   const lk = `${c.id}|${scId}|${li}`;
   if (!vnSeen.has(lk)) {
     vnSeen.add(lk);
-    vnHistory.push({ who: line.who || c.name, text: line.text || '' });
+    vnHistory.push({ charId: c.id, who: line.who || c.name, text: line.text || '' });
     if (vnHistory.length > 150) vnHistory.shift();
   }
 
@@ -1708,8 +1769,9 @@ function syncVnControls() {
 function openVnLog() {
   const list = $('vnLogList'); if (!list) return;
   list.innerHTML = '';
-  if (!vnHistory.length) list.innerHTML = '<p class="muted" style="padding:16px;">아직 기록된 대사가 없어요.</p>';
-  vnHistory.forEach(h => {
+  const rows = vnHistory.filter(h => (h.charId || 'haru') === activeCharId);
+  if (!rows.length) list.innerHTML = '<p class="muted" style="padding:16px;">아직 기록된 대사가 없어요.</p>';
+  rows.forEach(h => {
     const row = document.createElement('div');
     row.className = 'log-row' + (h.who === '나레이터' ? ' narr' : h.who === '나' ? ' mine' : '');
     row.innerHTML = `<span class="log-who">${esc(h.who)}</span><span class="log-text">${esc(h.text)}</span>`;
@@ -2347,7 +2409,7 @@ $('playQuestionBtn').onclick = () => {
     buttons: [{ label: '닫기', cls: 'ghost' }, { label: '질문권 1개 구매', onClick: () => buyItem('question') }]
   });
 };
-$('playToCollectionBtn').onclick = () => { collectionTab = 'endings'; switchView('collection'); };
+$('playToCollectionBtn').onclick = () => { collectionCharId = activeCharId; collectionTab = 'endings'; switchView('collection'); };
 $('playFeedbackBtn').onclick = openFeedbackFromScene;
 $('fbScrollFormBtn').onclick = () => {
   $('fbFormPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2357,10 +2419,11 @@ $('fbTitle').addEventListener('input', updateFeedbackCounters);
 $('fbBody').addEventListener('input', updateFeedbackCounters);
 $('fbSubmitBtn').onclick = submitFeedback;
 $('goShopItemsBtn').onclick = () => openShopGuarded();
-$('heroStartBtn')?.addEventListener('click', () => { activeCharId = 'haru'; startStoryFromHome(); });
+$('heroStartBtn')?.addEventListener('click', () => { startStoryFromHome(); });
 $('heroContinueBtn')?.addEventListener('click', () => {
-  activeCharId = 'haru';
-  if (state.unlocks?.routes?.haru) switchView('play');
+  const hc = getChar(activeCharId) || getChar('haru');
+  if (!hc) return;
+  if (state.unlocks?.routes?.[hc.id]) switchView('play');
   else toast('아직 시작 전이에요. 「이야기 시작」을 눌러 주세요.');
 });
 
