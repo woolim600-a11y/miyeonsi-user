@@ -406,7 +406,7 @@
     .main-tab { padding: 0 7px; font-size: 11px; }
   }
 </style>
-<link rel="stylesheet" href="css/vn.css?v=kyodol3">
+<link rel="stylesheet" href="css/vn.css?v=kyodol4">
 </head>
 <body>
 <div class="app">
@@ -515,6 +515,7 @@
           <button class="vn-icon-btn" id="backFromPlayBtn" aria-label="홈으로">←</button>
           <span class="hud-chip day-chip" id="chapterChip">Ch.1 · 첫 만남</span>
           <span class="hud-chip place-chip" id="sceneLabel">스튜디오 앞 복도</span>
+          <button class="hud-chip hud-map-btn" id="vnMapTopBtn" type="button" title="챕터 타임라인 · 열람한 챕터로 바로 이동">🗺 챕터 맵</button>
           <button class="hud-chip hud-reset-btn" id="vnResetTopBtn" type="button" title="스토리 진행과 세이브 슬롯을 모두 초기화">↺ 처음부터 다시하기</button>
         </div>
         <div class="hud-right">
@@ -546,6 +547,7 @@
           <button class="vn-ctrl" id="btnAuto">AUTO</button>
           <button class="vn-ctrl" id="btnSkip">SKIP</button>
           <button class="vn-ctrl" id="btnLog">LOG</button>
+          <button class="vn-ctrl" id="btnMap">🗺 챕터 맵</button>
           <button class="vn-ctrl" id="playSaveBtn">SAVE</button>
           <button class="vn-ctrl" id="playLoadBtn">LOAD</button>
           <button class="vn-ctrl" id="btnHide">HIDE</button>
@@ -563,6 +565,7 @@
           <button class="btn sm gold" id="playWorkBtn">🪙 출근해서 코인 벌기</button>
           <button class="btn sm ghost" id="playQuestionBtn">🎟 질문권</button>
           <button class="btn sm ghost" id="playToCollectionBtn">🖼 도감</button>
+          <button class="btn sm ghost" id="playMapBtn">🗺 챕터 맵</button>
         </div>
         <div class="drawer-reset-row">
           <button class="btn sm full vn-reset-btn" id="vnResetBtn" type="button">↺ 처음부터 다시하기</button>
@@ -577,6 +580,22 @@
       <div class="vn-log-modal">
         <div class="log-head"><strong>📖 지난 대사 (백로그)</strong><button class="vn-icon-btn" id="vnLogClose" aria-label="닫기">✕</button></div>
         <div class="log-list" id="vnLogList"></div>
+      </div>
+    </div>
+
+    <!-- 챕터 타임라인(챕터 맵) -->
+    <div class="vn-map-back" id="vnMapBack" role="dialog" aria-modal="true" aria-labelledby="vnMapTitle">
+      <div class="vn-map-modal">
+        <div class="map-head">
+          <div class="map-head-txt">
+            <strong id="vnMapTitle">🗺 챕터 타임라인</strong>
+            <span class="map-sub" id="vnMapSub"></span>
+          </div>
+          <button class="vn-icon-btn" id="vnMapClose" aria-label="닫기">✕</button>
+        </div>
+        <div class="map-overall" id="vnMapOverall"></div>
+        <div class="map-chapters" id="vnMapChapters"></div>
+        <p class="map-foot" id="vnMapFoot"></p>
       </div>
     </div>
   </main>
@@ -796,7 +815,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="js/audio.js?v=kyodol3"></script>
-<script type="module" src="js/app.js?v=kyodol3"></script>
+<script type="module" src="js/audio.js?v=kyodol4"></script>
+<script type="module" src="js/app.js?v=kyodol4"></script>
 </body>
 </html>

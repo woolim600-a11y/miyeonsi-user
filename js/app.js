@@ -21,10 +21,10 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol3";
-import { HARU_STORY } from "./story-haru.js?v=kyodol3";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol3";
-import { vnAudio } from "./audio.js?v=kyodol3";
+} from "./defaults.js?v=kyodol4";
+import { HARU_STORY } from "./story-haru.js?v=kyodol4";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol4";
+import { vnAudio } from "./audio.js?v=kyodol4";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -88,7 +88,7 @@ function collectionCid() {
 /* ---------- 유틸 ---------- */
 /* 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
 const GEUKYA_V = 'geukya5';
-const KYODOL_V = 'kyodol3';
+const KYODOL_V = 'kyodol4';
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
   return u
@@ -171,9 +171,9 @@ const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
 /* ---------- 장면 배경 매핑 (캐릭터 기본 배경 normalBg·rooftopBg 외 추가 배경 키) ---------- */
 const BG_EXTRA = {
   convenience: 'assets/bg-convenience.png?v=geukya5',   // 극야 편의점 장면(야간)
-  store: 'assets/bg-store-day.png?v=kyodol3',           // 쿄돌 점심시간 매점(낮)
-  gate: 'assets/bg-autumn-gate.png?v=kyodol3',          // 쿄돌 교문 앞(가을 노을)
-  festival: 'assets/bg-festival-autumn.png?v=kyodol3'   // 쿄돌 축제 전야 교정(가을)
+  store: 'assets/bg-store-day.png?v=kyodol4',           // 쿄돌 점심시간 매점(낮)
+  gate: 'assets/bg-autumn-gate.png?v=kyodol4',          // 쿄돌 교문 앞(가을 노을)
+  festival: 'assets/bg-festival-autumn.png?v=kyodol4'   // 쿄돌 축제 전야 교정(가을)
 };
 function sceneBgFor(c, sc) {
   if (sc?.bg === 'rooftop') return c.rooftopBg || 'assets/bg-rooftop.png';
@@ -238,6 +238,148 @@ const SCENE_INFO_CACHE = {};
 function sceneInfoOf(cid) {
   if (!SCENE_INFO_CACHE[cid]) SCENE_INFO_CACHE[cid] = buildSceneMeta(storyOf(cid));
   return SCENE_INFO_CACHE[cid];
+}
+
+/* ---------- 챕터 타임라인(챕터 맵) — 캐릭터별 열람 장면 기록 · localStorage 키에 charId 분리 ----------
+   - 열람한 장면을 localStorage(`miyeonsi_chapter_seen_v1_${charId}`)에 저장해 캐릭터 간 기록을 격리한다.
+   - 챕터 카드: 열람 장면 수 / 전체 장면 수 · 달성률 · 장면 노드 · 「이동」 점프 / 미열람 챕터는 제목 없이 잠금 표시(스포일러 방지) */
+const CHAPTER_SEEN_PREFIX = 'miyeonsi_chapter_seen_v1_';
+const chapterSeenCache = {};
+const CHAPTER_GROUPS_CACHE = {};
+function chapterSeenKey(cid) { return `${CHAPTER_SEEN_PREFIX}${cid}`; }
+function loadChapterSeen(cid) {
+  if (chapterSeenCache[cid]) return chapterSeenCache[cid];
+  const seen = {};
+  try {
+    const raw = localStorage.getItem(chapterSeenKey(cid));
+    const obj = raw ? JSON.parse(raw) : null;
+    const scenes = storyOf(cid).scenes;
+    if (obj && obj.seen && typeof obj.seen === 'object') {
+      Object.keys(obj.seen).forEach(k => { if (obj.seen[k] && scenes[k]) seen[k] = true; });
+    }
+  } catch (e) { console.warn('[miyeonsi] chapter seen load', e); }
+  chapterSeenCache[cid] = seen;
+  return seen;
+}
+function persistChapterSeen(cid) {
+  try {
+    localStorage.setItem(chapterSeenKey(cid), JSON.stringify({ seen: chapterSeenCache[cid] || {}, updatedAt: Date.now() }));
+  } catch (e) { console.warn('[miyeonsi] chapter seen save', e); }
+}
+function markSceneSeen(cid, scId) {
+  if (!cid || !scId || !hasStory(cid)) return;
+  if (!storyOf(cid).scenes[scId]) return;
+  const seen = loadChapterSeen(cid);
+  if (seen[scId]) return;
+  seen[scId] = true;
+  persistChapterSeen(cid);
+  if (cid === activeCharId && $('vnMapBack')?.classList.contains('open')) renderChapterMap();
+}
+function clearChapterSeen(cid) {
+  chapterSeenCache[cid] = {};
+  try { localStorage.removeItem(chapterSeenKey(cid)); } catch (e) { console.warn('[miyeonsi] chapter seen clear', e); }
+}
+function chapterGroupsOf(cid) {
+  if (CHAPTER_GROUPS_CACHE[cid]) return CHAPTER_GROUPS_CACHE[cid];
+  const story = storyOf(cid);
+  const info = sceneInfoOf(cid);
+  const map = new Map();
+  info.seq.forEach(id => {
+    const sc = story.scenes[id];
+    if (!sc) return;
+    const key = sc.ch || `Ch.${sc.day || 1}`;
+    let g = map.get(key);
+    if (!g) {
+      g = { key, num: Number(String(key).replace(/[^0-9]/g, '')) || (map.size + 1), title: sc.title || '', scenes: [], first: id };
+      map.set(key, g);
+    }
+    g.scenes.push(id);
+  });
+  const groups = [...map.values()].sort((a, b) => a.num - b.num);
+  groups.forEach(g => { g.total = g.scenes.length; });
+  CHAPTER_GROUPS_CACHE[cid] = groups;
+  return groups;
+}
+function chapterMapOf(cid) {
+  const seen = loadChapterSeen(cid);
+  const groups = chapterGroupsOf(cid).map(g => {
+    const seenScenes = g.scenes.reduce((n, id) => n + (seen[id] ? 1 : 0), 0);
+    const pct = g.total ? Math.round((seenScenes / g.total) * 100) : 0;
+    return { ...g, seenScenes, pct, opened: seenScenes > 0 };
+  });
+  const totalScenes = groups.reduce((n, g) => n + g.total, 0);
+  const totalSeen = groups.reduce((n, g) => n + g.seenScenes, 0);
+  const openedChapters = groups.filter(g => g.opened).length;
+  return { groups, totalScenes, totalSeen, openedChapters, pct: totalScenes ? Math.round((totalSeen / totalScenes) * 100) : 0 };
+}
+function renderChapterMap() {
+  const cid = activeCharId;
+  const c = getChar(cid);
+  if (!c || !hasStory(cid)) return;
+  const map = chapterMapOf(cid);
+  const seen = loadChapterSeen(cid);
+  const sub = $('vnMapSub'), overall = $('vnMapOverall'), list = $('vnMapChapters'), foot = $('vnMapFoot');
+  if (sub) sub.textContent = `${c.name} · Ch.1~Ch.${map.groups.length} 타임라인 · 「이동」을 누르면 그 챕터 첫 장면으로 바로 가요`;
+  if (overall) {
+    overall.innerHTML = `
+      <div class="map-overall-top"><span>전체 스토리 달성률</span><b>${map.pct}%</b></div>
+      <div class="mo-track"><div class="mo-fill" style="width:${map.pct}%"></div></div>
+      <div class="mo-meta"><span>열람 장면 ${map.totalSeen} / ${map.totalScenes}</span><span>열람 챕터 ${map.openedChapters} / ${map.groups.length}</span></div>`;
+  }
+  if (list) {
+    list.innerHTML = map.groups.map(g => {
+      if (!g.opened) {
+        return `<div class="map-chapter locked" data-ch="${esc(g.key)}">
+          <div class="mc-rail" aria-hidden="true"><span class="mc-node"></span></div>
+          <div class="mc-body">
+            <div class="mc-top"><span class="mc-ch">${esc(g.key)}</span><span class="mc-lock">🔒 미열람</span><span class="mc-count">0 / ${g.total}</span></div>
+            <div class="mc-track"><div class="mc-fill" style="width:0%"></div></div>
+            <div class="mc-bottom">
+              <div class="mc-nodes" aria-hidden="true">${g.scenes.map(() => '<span class="mc-dot"></span>').join('')}</div>
+              <span class="mc-locktag">🔒 잠금</span>
+            </div>
+          </div>
+        </div>`;
+      }
+      return `<div class="map-chapter opened" data-ch="${esc(g.key)}">
+        <div class="mc-rail" aria-hidden="true"><span class="mc-node"></span></div>
+        <div class="mc-body">
+          <div class="mc-top"><span class="mc-ch">${esc(g.key)}</span><span class="mc-title">${esc(g.title)}</span><span class="mc-count">${g.seenScenes} / ${g.total}</span></div>
+          <div class="mc-track"><div class="mc-fill" style="width:${g.pct}%"></div></div>
+          <div class="mc-bottom">
+            <div class="mc-nodes" aria-hidden="true">${g.scenes.map(id => `<span class="mc-dot${seen[id] ? ' seen' : ''}"></span>`).join('')}</div>
+            <span class="mc-pct">${g.pct}%</span>
+            <button class="mc-go" type="button" data-go="${esc(g.first)}" data-ch="${esc(g.key)}">이동 →</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    list.querySelectorAll('.mc-go').forEach(btn => {
+      btn.onclick = () => jumpToChapter(cid, btn.dataset.go, btn.dataset.ch);
+    });
+  }
+  if (foot) foot.textContent = `열람 기록은 「${c.name}」 전용으로 따로 저장돼요. 다른 캐릭터의 챕터 맵과 섞이지 않아요. · 미열람 챕터는 제목이 가려진 채 표시돼요.`;
+}
+function openChapterMap() {
+  if (!hasStory(activeCharId)) return;
+  closeVnDrawer();
+  renderChapterMap();
+  $('vnMapBack')?.classList.add('open');
+}
+function closeChapterMap() {
+  const el = $('vnMapBack');
+  if (!el || !el.classList.contains('open')) return;
+  el.classList.remove('open');
+  if (currentView === 'play' && (vnAuto || vnSkip)) scheduleAuto();
+}
+function jumpToChapter(cid, sceneId, chKey) {
+  if (cid !== activeCharId || !hasStory(cid)) return;
+  if (!storyOf(cid).scenes[sceneId]) return;
+  closeChapterMap();
+  closeVnDrawer();
+  const c = getChar(cid);
+  goScene(cid, sceneId);
+  toast(`${c?.name || ''} · ${chKey} 첫 장면으로 이동했어요.`);
 }
 
 function esc(s) {
@@ -842,19 +984,56 @@ function floatAff(delta) {
   const layer = $('affFloatLayer'); if (!layer) return;
   const n = Number(delta) || 0;
   if (!n) return;
-  const el = document.createElement('span');
-  el.className = `aff-float ${n > 0 ? 'up' : 'down'}`;
-  el.textContent = n > 0 ? `♥ +${n}` : `♥ ${n}`;
+  const up = n > 0;
   const chip = $('affinityFill')?.closest('.aff-chip');
   const stage = $('stageBox');
+  let right = 14, top = 46, cx = 60, cy = 46;
   if (chip && stage) {
     const r = chip.getBoundingClientRect();
     const sr = stage.getBoundingClientRect();
-    el.style.right = `${Math.max(10, Math.round(sr.right - r.right))}px`;
-    el.style.top = `${Math.max(6, Math.round(r.bottom - sr.top + 4))}px`;
+    right = Math.max(10, Math.round(sr.right - r.right));
+    top = Math.max(6, Math.round(r.bottom - sr.top + 4));
+    cx = Math.round(r.left - sr.left + r.width / 2);
+    cy = Math.round(r.bottom - sr.top);
   }
+  const el = document.createElement('span');
+  el.className = `aff-float ${up ? 'up' : 'down'}`;
+  el.textContent = up ? `♥ +${n}` : `💔 ${n}`;
+  el.style.right = `${right}px`;
+  el.style.top = `${top}px`;
   layer.appendChild(el);
-  setTimeout(() => el.remove(), 1250);
+  setTimeout(() => el.remove(), 1350);
+  // 하트 팝 — 호감도 칩의 하트 아이콘에서 작은 하트가 부채꼴로 퍼지며 떨어지듯 사라진다 (장식 · pointer-events: none)
+  let hx = cx, hy = cy;
+  const heartEl = chip?.querySelector('.heart');
+  if (heartEl && stage) {
+    const hr = heartEl.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    hx = Math.round(hr.left - sr.left + hr.width / 2);
+    hy = Math.round(hr.top - sr.top + hr.height / 2);
+  }
+  const count = Math.min(5, 2 + Math.ceil(Math.abs(n) / 4));
+  for (let i = 0; i < count; i++) {
+    const h = document.createElement('span');
+    h.className = `aff-heart${up ? '' : ' down'}`;
+    h.textContent = up ? '♥' : '💔';
+    const spread = i - (count - 1) / 2;
+    const dx = Math.round(spread * 14 + (Math.random() * 10 - 5));
+    const dy = up ? Math.round(22 + Math.random() * 16 + Math.min(10, Math.abs(n) * 0.6)) : Math.round(12 + Math.random() * 10);
+    const rot = Math.round(Math.random() * 36 - 18);
+    h.style.left = `${hx + Math.round(spread * 4)}px`;
+    h.style.top = `${hy}px`;
+    h.style.fontSize = `${11 + Math.round(Math.random() * 6)}px`;
+    h.style.setProperty('--dxm', `${Math.round(dx * 0.5)}px`);
+    h.style.setProperty('--dym', `${Math.round(dy * 0.45)}px`);
+    h.style.setProperty('--dx', `${dx}px`);
+    h.style.setProperty('--dy', `${dy}px`);
+    h.style.setProperty('--rot', `${rot}deg`);
+    h.style.setProperty('--rot2', `${Math.round(rot * 1.8)}deg`);
+    h.style.animationDelay = `${i * 55}ms`;
+    layer.appendChild(h);
+    setTimeout(() => h.remove(), 1200 + i * 55);
+  }
 }
 
 /* ---------- MBTI 상성 · 호감도 ---------- */
@@ -943,8 +1122,10 @@ function resetStoryAndSlots() {
   state.progress = { ...state.progress, meta: { ...metaRaw(), saves } };
   vnHistory = vnHistory.filter(h => (h.charId || 'haru') !== cid);
   vnSeen = new Set([...vnSeen].filter(k => !String(k).startsWith(cid + '|')));
+  clearChapterSeen(cid);
   resetVnTransient();
   closeVnDrawer();
+  closeChapterMap();
   saveProgress({ immediate: true });
   if (currentView !== 'play') switchView('play'); else renderAll();
   toast('스토리와 세이브 슬롯이 초기화되었습니다.');
@@ -956,7 +1137,7 @@ function confirmResetStory() {
   const nm = c ? c.name : '현재 캐릭터';
   showModal({
     title: '↺ 처음부터 다시하기',
-    msg: `「${nm}」의 스토리 진행과 세이브 슬롯이 모두 초기화됩니다.\n(다른 캐릭터 기록·계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?`,
+    msg: `「${nm}」의 스토리 진행과 세이브 슬롯, 챕터 맵 열람 기록이 모두 초기화됩니다.\n(다른 캐릭터 기록·계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?`,
     buttons: [
       { label: '취소', cls: 'ghost' },
       { label: '초기화하고 Ch.1-1부터', onClick: () => resetStoryAndSlots() }
@@ -1522,6 +1703,7 @@ function renderStory(c) {
   const p = ensureProg(c.id);
   const scId = p.scene;
   const sc = story.scenes[scId] || story.scenes[story.start];
+  markSceneSeen(c.id, scId); // 챕터 타임라인 열람 기록 (캐릭터별 localStorage 격리)
   const m = getMeta();
   const compat = compatOf(m.mbti, c.id);
 
@@ -1732,6 +1914,7 @@ function scheduleAuto() {
   if ((!vnAuto && !vnSkip) || currentView !== 'play') return;
   if ($('modalBack').classList.contains('open')) return;
   if ($('vnLogBack')?.classList.contains('open')) return;
+  if ($('vnMapBack')?.classList.contains('open')) return;
   const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended || !vnTypingDone) return;
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
@@ -1747,6 +1930,7 @@ function advanceStory() {
   if (currentView !== 'play') return;
   if ($('modalBack').classList.contains('open')) return;
   if ($('vnLogBack')?.classList.contains('open')) return;
+  if ($('vnMapBack')?.classList.contains('open')) return;
   const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended) return;
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
@@ -1794,6 +1978,7 @@ function resetVnTransient() {
   vnAuto = false; vnSkip = false; vnTypingDone = true;
   vnUiHidden = false;
   $('vnLogBack')?.classList.remove('open');
+  $('vnMapBack')?.classList.remove('open');
   $('vnDrawer')?.classList.remove('open');
   $('vnDrawerScrim')?.classList.remove('open');
   $('stageBox')?.classList.remove('ui-hidden');
@@ -2373,6 +2558,12 @@ $('btnSkip').onclick = () => {
 $('btnLog').onclick = openVnLog;
 $('vnLogClose').onclick = closeVnLog;
 $('vnLogBack').addEventListener('click', (e) => { if (e.target === $('vnLogBack')) closeVnLog(); });
+/* 챕터 타임라인(챕터 맵) — 상단 HUD · 컨트롤 바 · 드로어에서 열기 */
+$('vnMapTopBtn')?.addEventListener('click', openChapterMap);
+$('btnMap')?.addEventListener('click', openChapterMap);
+$('playMapBtn')?.addEventListener('click', openChapterMap);
+$('vnMapClose')?.addEventListener('click', closeChapterMap);
+$('vnMapBack')?.addEventListener('click', (e) => { if (e.target === $('vnMapBack')) closeChapterMap(); });
 $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); };
 $('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); };
 $('btnBgm').onclick = () => { vnAudio.toggleBgm(); syncVnControls(); };
@@ -2392,6 +2583,7 @@ $('playSaveBtn').onclick = () => { openSaveSheet(); };
 document.addEventListener('keydown', (e) => {
   if (currentView !== 'play') return;
   if (e.key === 'Escape') {
+    if ($('vnMapBack')?.classList.contains('open')) { closeChapterMap(); return; }
     if ($('vnLogBack')?.classList.contains('open')) closeVnLog();
     closeVnDrawer();
     return;
@@ -2400,6 +2592,7 @@ document.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
     if ($('vnLogBack')?.classList.contains('open')) return;
+    if ($('vnMapBack')?.classList.contains('open')) return;
     e.preventDefault(); advanceStory();
   }
 });
