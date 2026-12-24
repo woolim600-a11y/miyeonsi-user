@@ -21,10 +21,11 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol5";
-import { HARU_STORY } from "./story-haru.js?v=kyodol5";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol5";
-import { vnAudio } from "./audio.js?v=kyodol5";
+} from "./defaults.js?v=kyodol6";
+import { HARU_STORY } from "./story-haru.js?v=kyodol6";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol6";
+import { vnAudio } from "./audio.js?v=kyodol6";
+import { POV_CARDS } from "./pov.js?v=kyodol6";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -88,7 +89,7 @@ function collectionCid() {
 /* ---------- 유틸 ---------- */
 /* 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
 const GEUKYA_V = 'geukya5';
-const KYODOL_V = 'kyodol5';
+const KYODOL_V = 'kyodol6';
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
   return u
@@ -171,14 +172,45 @@ const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
 /* ---------- 장면 배경 매핑 (캐릭터 기본 배경 normalBg·rooftopBg 외 추가 배경 키) ---------- */
 const BG_EXTRA = {
   convenience: 'assets/bg-convenience.png?v=geukya5',   // 극야 편의점 장면(야간)
-  store: 'assets/bg-store-day.png?v=kyodol5',           // 쿄돌 점심시간 매점(낮)
-  gate: 'assets/bg-autumn-gate.png?v=kyodol5',          // 쿄돌 교문 앞(가을 노을)
-  festival: 'assets/bg-festival-autumn.png?v=kyodol5'   // 쿄돌 축제 전야 교정(가을)
+  store: 'assets/bg-store-day.png?v=kyodol6',           // 쿄돌 점심시간 매점(낮)
+  gate: 'assets/bg-autumn-gate.png?v=kyodol6',          // 쿄돌 교문 앞(가을 노을)
+  festival: 'assets/bg-festival-autumn.png?v=kyodol6'   // 쿄돌 축제 전야 교정(가을)
 };
 function sceneBgFor(c, sc) {
   if (sc?.bg === 'rooftop') return c.rooftopBg || 'assets/bg-rooftop.png';
   if (sc?.bg && BG_EXTRA[sc.bg]) return BG_EXTRA[sc.bg];
   return c.normalBg || 'assets/bg-campus.png';
+}
+
+/* ---------- 가상 시간대 배지 — 장면 mood·배경·장소 맥락으로 짧은 시간대 칩 ---------- */
+function sceneTimeOf(sc) {
+  if (!sc) return null;
+  const place = String(sc.place || '');
+  const title = String(sc.title || '');
+  if (sc.bg === 'festival' || /축제/.test(place)) {
+    return /전야/.test(title)
+      ? { key: 'festival', icon: '🍂', label: '축제 전야' }
+      : { key: 'festival', icon: '🍂', label: '축제' };
+  }
+  switch (sc.mood) {
+    case 'morning': return { key: 'morning', icon: '🌅', label: '아침' };
+    case 'noon': return { key: 'noon', icon: '🌤', label: '점심' };
+    case 'sunset': return { key: 'sunset', icon: '🌆', label: '노을' };
+    case 'dusk': return { key: 'dusk', icon: '🌇', label: '방과 후' };
+    case 'night': return { key: 'night', icon: '🌙', label: '밤' };
+    case 'rain': return { key: 'rain', icon: '🌧', label: '비 오는 방과 후' };
+    case 'convenience': return { key: 'noon', icon: '🌤', label: '점심' };
+    default: return { key: 'noon', icon: '🌤', label: '점심' };
+  }
+}
+function applySceneTimeChip(sc) {
+  const el = $('sceneTimeChip'); if (!el) return;
+  const t = sceneTimeOf(sc);
+  if (!t) { el.style.display = 'none'; el.textContent = ''; el.removeAttribute('data-time'); return; }
+  el.style.display = '';
+  el.textContent = `${t.icon} ${t.label}`;
+  el.dataset.time = t.key;
+  el.title = `가상 시간대 · ${t.label}`;
 }
 
 /* ---------- 장면 메타: 세부 챕터(Ch.1-1 · Ch.1-2 …) + 전체 진행률 (캐릭터별 캐시) ----------
@@ -380,6 +412,120 @@ function jumpToChapter(cid, sceneId, chKey) {
   const c = getChar(cid);
   goScene(cid, sceneId);
   toast(`${c?.name || ''} · ${chKey} 첫 장면으로 이동했어요.`);
+}
+
+/* ---------- 캐릭터 속마음(POV) 보너스 씬 — 챕터 열람 기록 연동 해금 · 캐릭터별 분리 ----------
+   - 해금: card.req 'complete' = 해당 챕터 모든 장면 열람 / 'open' = 해당 챕터 장면 1개 이상 열람
+   - 잠긴 카드는 제목·본문을 숨기고 「🔒 Ch.N 도달 시 해금」만 표시
+   - 일러스트는 기존 교복 표정 컷 PNG(CHAR_EXPR)만 재사용 */
+let povReaderIdx = -1;
+function povCardsOf(cid) { return POV_CARDS[cid] || []; }
+function povCardUnlocked(group, card) {
+  if (!group) return false;
+  return card.req === 'complete' ? (group.total > 0 && group.seenScenes >= group.total) : group.opened;
+}
+function povUnlockHint(card) {
+  return card.req === 'complete' ? `🔒 ${card.ch} 완료 시 해금` : `🔒 ${card.ch} 도달 시 해금`;
+}
+function povStateOf(cid) {
+  const map = chapterMapOf(cid);
+  const items = povCardsOf(cid).map(card => {
+    const g = map.groups.find(x => x.key === card.ch) || null;
+    return { ...card, unlocked: povCardUnlocked(g, card) };
+  });
+  const unlocked = items.filter(x => x.unlocked).length;
+  const total = items.length;
+  return { items, unlocked, total, pct: total ? Math.round((unlocked / total) * 100) : 0 };
+}
+function renderPovAlbum() {
+  const cid = activeCharId;
+  const c = getChar(cid);
+  if (!c || !hasStory(cid)) return;
+  const st = povStateOf(cid);
+  const cf = charExpr(cid);
+  const title = $('vnPovTitle'), sub = $('vnPovSub'), overall = $('vnPovOverall'), list = $('vnPovList'), foot = $('vnPovFoot');
+  if (title) title.textContent = `💭 ${c.name}의 속마음`;
+  if (sub) sub.textContent = `${c.name}만의 1인칭 독백 카드 · 챕터를 진행하면 하나씩 열려요`;
+  if (overall) {
+    overall.innerHTML = `
+      <div class="map-overall-top"><span>속마음 수집률</span><b>${st.unlocked} / ${st.total} · ${st.pct}%</b></div>
+      <div class="mo-track"><div class="mo-fill" style="width:${st.pct}%"></div></div>
+      <div class="mo-meta"><span>해금 ${st.unlocked}장 · 잠김 ${st.total - st.unlocked}장</span><span>${esc(c.name)} 전용</span></div>`;
+  }
+  if (list) {
+    list.innerHTML = st.items.map((card, i) => {
+      if (!card.unlocked) {
+        return `<div class="pov-card locked">
+          <div class="pov-thumb locked" aria-hidden="true"><span class="pov-lock-ic">🔒</span></div>
+          <div class="pov-body">
+            <div class="pov-top"><span class="pov-ch">${esc(card.ch)}</span><span class="pov-lock">${esc(povUnlockHint(card))}</span></div>
+            <div class="pov-title locked-title">???</div>
+            <div class="pov-lockline">제목과 독백은 해금 후에 공개돼요</div>
+          </div>
+        </div>`;
+      }
+      const src = cf.expr[card.expr] || cf.expr.default;
+      return `<button class="pov-card unlocked" type="button" data-pov="${i}">
+        <div class="pov-thumb"><img src="${esc(src)}" alt="${esc(c.name)} 교복 표정 컷" loading="lazy"></div>
+        <div class="pov-body">
+          <div class="pov-top"><span class="pov-ch">${esc(card.ch)}</span><span class="pov-open">💭 열람 가능</span></div>
+          <div class="pov-title">${esc(card.title)}</div>
+          <div class="pov-preview">1인칭 속마음 독백 · ${card.lines.length}줄</div>
+        </div>
+        <span class="pov-arrow" aria-hidden="true">›</span>
+      </button>`;
+    }).join('');
+    list.querySelectorAll('.pov-card.unlocked').forEach(btn => {
+      btn.onclick = () => openPovReader(Number(btn.dataset.pov));
+    });
+  }
+  if (foot) foot.textContent = `해금 조건은 「${c.name}」의 챕터 열람 기록과 연동돼요. 극야·쿄돌의 속마음은 서로 섞이지 않아요. · 속마음은 본편과 무관한 보너스 카드예요.`;
+}
+function openPovAlbum() {
+  if (!hasStory(activeCharId)) return;
+  closeVnDrawer();
+  closeChapterMap();
+  renderPovAlbum();
+  $('vnPovBack')?.classList.add('open');
+}
+function closePovAlbum() {
+  const el = $('vnPovBack');
+  if (!el) return;
+  closePovReader();
+  if (!el.classList.contains('open')) return;
+  el.classList.remove('open');
+  if (currentView === 'play' && (vnAuto || vnSkip)) scheduleAuto();
+}
+function openPovReader(idx) {
+  const cid = activeCharId;
+  const st = povStateOf(cid);
+  const card = st.items[idx];
+  if (!card || !card.unlocked) return;
+  povReaderIdx = idx;
+  const c = getChar(cid);
+  const cf = charExpr(cid);
+  const img = $('vnPovReaderImg');
+  if (img) { img.src = cf.expr[card.expr] || cf.expr.default; img.alt = `${c.name} 교복 표정 컷`; }
+  const chEl = $('vnPovReaderChapter');
+  if (chEl) chEl.textContent = card.req === 'complete' ? `${card.ch} 완료 해금` : `${card.ch} 열람 해금`;
+  const nmEl = $('vnPovReaderName'); if (nmEl) nmEl.textContent = `${c.name}의 속마음`;
+  const tEl = $('vnPovReaderTitle'); if (tEl) tEl.textContent = card.title;
+  const lEl = $('vnPovReaderLines');
+  if (lEl) lEl.innerHTML = card.lines.map((l, i) => `<p class="pov-line"><span class="pov-line-no">${String(i + 1).padStart(2, '0')}</span>${esc(l)}</p>`).join('');
+  // 이전/다음 — 해금된 카드 사이에서만 이동
+  const unlockedIdx = st.items.map((x, i) => x.unlocked ? i : -1).filter(i => i >= 0);
+  const at = unlockedIdx.indexOf(idx);
+  const prev = $('vnPovPrev'), next = $('vnPovNext');
+  const prevI = at > 0 ? unlockedIdx[at - 1] : -1;
+  const nextI = at >= 0 && at < unlockedIdx.length - 1 ? unlockedIdx[at + 1] : -1;
+  if (prev) { prev.disabled = prevI < 0; prev.onclick = () => { if (prevI >= 0) openPovReader(prevI); }; }
+  if (next) { next.disabled = nextI < 0; next.onclick = () => { if (nextI >= 0) openPovReader(nextI); }; }
+  $('vnPovReader')?.classList.add('open');
+  const cardEl = $('vnPovReader')?.querySelector('.pov-reader-card'); if (cardEl) cardEl.scrollTop = 0;
+}
+function closePovReader() {
+  $('vnPovReader')?.classList.remove('open');
+  povReaderIdx = -1;
 }
 
 function esc(s) {
@@ -1137,7 +1283,7 @@ function confirmResetStory() {
   const nm = c ? c.name : '현재 캐릭터';
   showModal({
     title: '↺ 처음부터 다시하기',
-    msg: `「${nm}」의 스토리 진행과 세이브 슬롯, 챕터 맵 열람 기록이 모두 초기화됩니다.\n(다른 캐릭터 기록·계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?`,
+    msg: `「${nm}」의 스토리 진행과 세이브 슬롯, 챕터 맵 열람 기록(속마음 해금 포함)이 모두 초기화됩니다.\n(다른 캐릭터 기록·계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?`,
     buttons: [
       { label: '취소', cls: 'ghost' },
       { label: '초기화하고 Ch.1-1부터', onClick: () => resetStoryAndSlots() }
@@ -1686,6 +1832,7 @@ function renderStory(c) {
     $('vnSprite').className = 'sprite';
     $('vnSprite').dataset.expr = '';
     $('sceneLabel').textContent = '준비 중';
+    applySceneTimeChip(null);
     $('speakerName').textContent = c.name;
     $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
     $('vnChoices').innerHTML = '';
@@ -1714,6 +1861,7 @@ function renderStory(c) {
   vnAudio.setScene(sc.mood || 'noon');
   const sm = sInfo.meta[scId] || { index: 1, total: sInfo.seq.length, label: sc.ch || '' };
   const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sm.label || sc.ch} · ${sc.title || ''}` : '';
+  applySceneTimeChip(sc);
   const spFill = $('sceneProgressFill'), spLabel = $('sceneProgressLabel');
   if (spFill) spFill.style.width = `${Math.round(((sm.index || 1) / (sm.total || sInfo.seq.length)) * 1000) / 10}%`;
   if (spLabel) spLabel.textContent = `${sm.index || 1} / ${sm.total || sInfo.seq.length}`;
@@ -1915,6 +2063,7 @@ function scheduleAuto() {
   if ($('modalBack').classList.contains('open')) return;
   if ($('vnLogBack')?.classList.contains('open')) return;
   if ($('vnMapBack')?.classList.contains('open')) return;
+  if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return;
   const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended || !vnTypingDone) return;
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
@@ -1931,6 +2080,7 @@ function advanceStory() {
   if ($('modalBack').classList.contains('open')) return;
   if ($('vnLogBack')?.classList.contains('open')) return;
   if ($('vnMapBack')?.classList.contains('open')) return;
+  if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return;
   const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended) return;
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
@@ -1979,6 +2129,9 @@ function resetVnTransient() {
   vnUiHidden = false;
   $('vnLogBack')?.classList.remove('open');
   $('vnMapBack')?.classList.remove('open');
+  $('vnPovBack')?.classList.remove('open');
+  $('vnPovReader')?.classList.remove('open');
+  povReaderIdx = -1;
   $('vnDrawer')?.classList.remove('open');
   $('vnDrawerScrim')?.classList.remove('open');
   $('stageBox')?.classList.remove('ui-hidden');
@@ -2564,6 +2717,14 @@ $('btnMap')?.addEventListener('click', openChapterMap);
 $('playMapBtn')?.addEventListener('click', openChapterMap);
 $('vnMapClose')?.addEventListener('click', closeChapterMap);
 $('vnMapBack')?.addEventListener('click', (e) => { if (e.target === $('vnMapBack')) closeChapterMap(); });
+/* 속마음(POV) 보너스 씬 — 상단 HUD · 드로어에서 열기 */
+$('vnPovTopBtn')?.addEventListener('click', openPovAlbum);
+$('playPovBtn')?.addEventListener('click', openPovAlbum);
+$('vnPovClose')?.addEventListener('click', closePovAlbum);
+$('vnPovBack')?.addEventListener('click', (e) => { if (e.target === $('vnPovBack')) closePovAlbum(); });
+$('vnPovReaderBack')?.addEventListener('click', closePovReader);
+$('vnPovReaderClose')?.addEventListener('click', closePovAlbum);
+$('vnPovReader')?.addEventListener('click', (e) => { if (e.target === $('vnPovReader')) closePovReader(); });
 $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); };
 $('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); };
 $('btnBgm').onclick = () => { vnAudio.toggleBgm(); syncVnControls(); };
@@ -2583,6 +2744,8 @@ $('playSaveBtn').onclick = () => { openSaveSheet(); };
 document.addEventListener('keydown', (e) => {
   if (currentView !== 'play') return;
   if (e.key === 'Escape') {
+    if ($('vnPovReader')?.classList.contains('open')) { closePovReader(); return; }
+    if ($('vnPovBack')?.classList.contains('open')) { closePovAlbum(); return; }
     if ($('vnMapBack')?.classList.contains('open')) { closeChapterMap(); return; }
     if ($('vnLogBack')?.classList.contains('open')) closeVnLog();
     closeVnDrawer();
@@ -2593,6 +2756,7 @@ document.addEventListener('keydown', (e) => {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
     if ($('vnLogBack')?.classList.contains('open')) return;
     if ($('vnMapBack')?.classList.contains('open')) return;
+    if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return;
     e.preventDefault(); advanceStory();
   }
 });

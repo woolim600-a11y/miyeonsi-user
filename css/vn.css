@@ -439,6 +439,74 @@
 .hud-reset-btn:hover { background: rgba(255,120,150,.46); }
 .hud-map-btn { cursor: pointer; font-family: inherit; background: rgba(92,184,245,.34); border-color: rgba(170,220,255,.62); color: #fff; }
 .hud-map-btn:hover { background: rgba(92,184,245,.52); }
+.hud-pov-btn { cursor: pointer; font-family: inherit; background: rgba(244,134,176,.34); border-color: rgba(255,190,215,.62); color: #fff; }
+.hud-pov-btn:hover { background: rgba(244,134,176,.52); }
+/* 가상 시간대 배지 — 장면 mood·배경 맥락에 맞춘 짧은 칩 */
+.time-chip { border-color: rgba(255,232,196,.5); background: rgba(26,20,46,.55); }
+.time-chip[data-time="morning"] { background: linear-gradient(135deg, rgba(255,196,120,.44), rgba(255,232,170,.34)); border-color: rgba(255,226,160,.66); color: #fff7e6; }
+.time-chip[data-time="noon"] { background: linear-gradient(135deg, rgba(92,184,245,.4), rgba(190,226,255,.28)); border-color: rgba(178,222,255,.62); color: #f2f9ff; }
+.time-chip[data-time="sunset"] { background: linear-gradient(135deg, rgba(255,140,96,.44), rgba(255,120,160,.34)); border-color: rgba(255,186,150,.66); color: #fff3ec; }
+.time-chip[data-time="dusk"] { background: linear-gradient(135deg, rgba(170,140,255,.4), rgba(255,150,190,.3)); border-color: rgba(210,190,255,.6); color: #f6f1ff; }
+.time-chip[data-time="night"] { background: linear-gradient(135deg, rgba(40,62,132,.62), rgba(120,100,210,.42)); border-color: rgba(160,180,255,.5); color: #e9eeff; }
+.time-chip[data-time="rain"] { background: linear-gradient(135deg, rgba(104,136,178,.52), rgba(140,176,222,.34)); border-color: rgba(186,214,246,.55); color: #eef5ff; }
+.time-chip[data-time="festival"] { background: linear-gradient(135deg, rgba(255,168,96,.48), rgba(244,134,176,.4)); border-color: rgba(255,206,150,.68); color: #fff6ea; }
+
+/* ---------- 속마음(POV) 보너스 씬 모달 · 독백 열람 뷰 ---------- */
+.pov-overall { padding-top: 12px; }
+.pov-cards { overflow-y: auto; padding: 4px 14px 6px 18px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent; }
+.pov-cards::-webkit-scrollbar { width: 6px; }
+.pov-cards::-webkit-scrollbar-thumb { background: rgba(255,255,255,.26); border-radius: 999px; }
+.pov-card {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px 8px 8px; text-align: left;
+  border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+  color: inherit; font-family: inherit;
+}
+.pov-card.unlocked { cursor: pointer; background: linear-gradient(135deg, rgba(92,184,245,.15), rgba(244,134,176,.13)); border-color: rgba(255,255,255,.22); transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease; }
+.pov-card.unlocked:hover { transform: translateY(-1px); border-color: rgba(255,170,210,.6); box-shadow: 0 8px 22px rgba(0,0,0,.28); }
+.pov-card.unlocked:active { transform: scale(.985); }
+.pov-card.locked { opacity: .84; }
+.pov-thumb { flex: 0 0 54px; width: 54px; height: 72px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(160deg, rgba(92,184,245,.22), rgba(244,134,176,.18)); border: 1px solid rgba(255,255,255,.14); }
+.pov-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pov-thumb.locked { background: rgba(255,255,255,.05); border-style: dashed; }
+.pov-lock-ic { font-size: 18px; opacity: .72; }
+.pov-body { flex: 1; min-width: 0; }
+.pov-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pov-ch { font-family: "Jua", "Pretendard", sans-serif; font-size: 12.5px; color: #8fd0ff; letter-spacing: .02em; }
+.pov-open { font-size: 10.5px; font-weight: 800; color: #ffc0dc; }
+.pov-lock { font-size: 11px; font-weight: 800; color: #ffd7a8; }
+.pov-title { margin-top: 2px; font-size: 13.5px; font-weight: 800; color: #f2f7ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pov-title.locked-title { color: #8ea3c4; letter-spacing: .1em; }
+.pov-preview, .pov-lockline { margin-top: 2px; font-size: 11px; font-weight: 700; color: #9fb3d1; }
+.pov-arrow { flex: 0 0 auto; margin-left: 2px; font-size: 20px; line-height: 1; color: rgba(255,255,255,.55); }
+
+.vn-pov-reader {
+  position: fixed; inset: 0; z-index: 93; display: none; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(4,10,22,.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.vn-pov-reader.open { display: flex; }
+.pov-reader-card {
+  width: 100%; max-width: 720px; max-height: 92dvh; overflow-y: auto; display: flex; flex-direction: column;
+  border-radius: 24px; color: #eef4ff; background: linear-gradient(170deg, rgba(16,28,54,.98), rgba(12,22,44,.98));
+  border: 1px solid rgba(255,255,255,.2); box-shadow: 0 30px 70px rgba(0,0,0,.55);
+  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent;
+}
+.pov-reader-card::-webkit-scrollbar { width: 6px; }
+.pov-reader-card::-webkit-scrollbar-thumb { background: rgba(255,255,255,.26); border-radius: 999px; }
+.pov-reader-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.12); background: rgba(16,28,54,.96); }
+.pov-reader-headtxt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pov-reader-headtxt strong { font-family: "Jua", "Pretendard", sans-serif; font-size: 16px; color: #fff; }
+.pov-reader-ch { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: #ffc0dc; }
+.pov-reader-body { display: flex; gap: 18px; padding: 16px 18px 6px; align-items: stretch; }
+.pov-reader-art { flex: 0 0 220px; display: flex; align-items: center; justify-content: center; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, rgba(92,184,245,.18), rgba(244,134,176,.16)); border: 1px solid rgba(255,255,255,.14); }
+.pov-reader-art img { display: block; width: 100%; max-height: 300px; object-fit: contain; }
+.pov-reader-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.pov-reader-text h4 { margin: 0; font-family: "Jua", "Pretendard", sans-serif; font-size: 19px; line-height: 1.35; color: #ffe1ee; }
+.pov-lines { display: flex; flex-direction: column; gap: 8px; }
+.pov-line { margin: 0; display: flex; gap: 8px; padding: 8px 11px; border-radius: 12px; background: rgba(255,255,255,.055); font-size: 13.5px; line-height: 1.68; color: #eaf2ff; word-break: keep-all; }
+.pov-line-no { flex: 0 0 auto; padding-top: 3px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: #8fd0ff; }
+.pov-reader-nav { display: flex; justify-content: space-between; gap: 8px; padding: 10px 18px 16px; }
+.pov-reader-nav .btn { min-width: 120px; }
+.pov-reader-nav .btn:disabled { opacity: .38; pointer-events: none; }
 .vn-drawer .muted { color: #b9c8e2; }
 
 /* LOG 백로그 */
@@ -550,6 +618,21 @@
   .vn-icon-btn { width: 31px; height: 31px; font-size: 14px; }
   .hud-reset-btn { height: 27px; padding: 0 8px; font-size: 10.5px; }
   .hud-map-btn { height: 27px; padding: 0 8px; font-size: 10.5px; }
+  .hud-pov-btn { height: 27px; padding: 0 8px; font-size: 10.5px; }
+  .time-chip { height: 27px; padding: 0 8px; font-size: 10.5px; }
+  .pov-cards { padding: 4px 10px 6px 12px; gap: 7px; }
+  .pov-card { padding: 7px 9px 7px 7px; gap: 8px; }
+  .pov-thumb { flex-basis: 45px; width: 45px; height: 60px; }
+  .pov-title { font-size: 12.5px; }
+  .vn-pov-reader { padding: 10px; }
+  .pov-reader-card { max-height: 90dvh; border-radius: 20px; }
+  .pov-reader-body { flex-direction: column; gap: 12px; padding: 12px 14px 4px; }
+  .pov-reader-art { flex: 0 0 auto; width: 100%; max-height: 240px; }
+  .pov-reader-art img { width: auto; max-width: 100%; max-height: 230px; }
+  .pov-reader-text h4 { font-size: 17px; }
+  .pov-line { font-size: 12.5px; line-height: 1.62; padding: 7px 9px; }
+  .pov-reader-nav { padding: 8px 14px 12px; }
+  .pov-reader-nav .btn { min-width: 0; flex: 1; }
   .vn-map-back { padding: 10px; }
   .vn-map-modal { max-height: 88dvh; border-radius: 20px; }
   .map-head { padding: 12px 14px 10px; }
