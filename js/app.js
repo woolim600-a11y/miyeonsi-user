@@ -17,12 +17,13 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import {
   BRAND, DEFAULT_SLATES, PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost, safeTitle,
-  MBTI_LIST, HARU_MBTI, compatOf, ENDINGS, endingById, CARDS, cardById, CARD_TIERS,
-  LIMITED_NOTICE, VOICE_CLIPS, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
+  MBTI_LIST, HARU_MBTI, KYODOL_MBTI, charMbtiOf, compatOf, ENDINGS, KYODOL_ENDINGS, endingById, CARDS, KYODOL_CARDS, cardById, CARD_TIERS,
+  LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js";
-import { HARU_STORY as STORY } from "./story-haru.js?v=geukya9";
+} from "./defaults.js?v=kyodol1";
+import { HARU_STORY } from "./story-haru.js?v=kyodol1";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol1";
 import { vnAudio } from "./audio.js?v=geukya9";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
@@ -58,6 +59,7 @@ let state = {
 };
 
 let activeCharId = state.chars[0]?.id || 'haru';
+let collectionCharId = null;
 let selectedPackId = 'p5';
 let currentView = 'home';
 let lastView = 'home';
@@ -69,67 +71,114 @@ const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollecti
 const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend' };
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
 
-/* ---------- 유틸 ---------- */
-/* 극야 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
-const GEUKYA_V = 'geukya5';
-function geukyaV(u) {
-  if (typeof u !== 'string') return u;
-  return u.replace(/^(assets\/(?:dj-haru-(?:normal|secret)|geukya-[a-z]+)\.png)(?:\?[^#]*)?/, `$1?v=${GEUKYA_V}`);
+/* ---------- 스토리·캐릭터 데이터 레지스트리 (극야 = haru · 쿄돌 = kyodol) ---------- */
+const STORIES = { haru: HARU_STORY, kyodol: KYODOL_STORY };
+function storyOf(cid) { return STORIES[cid] || HARU_STORY; }
+function hasStory(cid) { return !!STORIES[cid]; }
+function endingsOf(cid) { return cid === 'kyodol' ? KYODOL_ENDINGS : ENDINGS; }
+function cardsOf(cid) { return cid === 'kyodol' ? KYODOL_CARDS : CARDS; }
+function allCards() { return [...CARDS, ...KYODOL_CARDS]; }
+function cardPrefix(cid) { return cid === 'kyodol' ? 'k_' : ''; }
+function collectionCid() {
+  if (collectionCharId && hasStory(collectionCharId)) return collectionCharId;
+  if (hasStory(activeCharId)) return activeCharId;
+  return 'haru';
 }
 
-/* 극야 표정 세트 6종 (864×1152 · 보라-인디고 야간 배경 통일) — 장면 태그 + 대사 문맥 연동 */
-const GEUKYA_EXPR = {
-  default:   `assets/geukya-default.png?v=${GEUKYA_V}`,
-  cold:      `assets/geukya-cold.png?v=${GEUKYA_V}`,
-  sleepy:    `assets/geukya-sleepy.png?v=${GEUKYA_V}`,
-  smirk:     `assets/geukya-smirk.png?v=${GEUKYA_V}`,
-  flustered: `assets/geukya-flustered.png?v=${GEUKYA_V}`,
-  hidden:    `assets/geukya-hidden.png?v=${GEUKYA_V}`,
+/* ---------- 유틸 ---------- */
+/* 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
+const GEUKYA_V = 'geukya5';
+const KYODOL_V = 'kyodol1';
+function geukyaV(u) {
+  if (typeof u !== 'string') return u;
+  return u
+    .replace(/^(assets\/(?:dj-haru-(?:normal|secret)|geukya-[a-z]+)\.png)(?:\?[^#]*)?/, `$1?v=${GEUKYA_V}`)
+    .replace(/^(assets\/kyodol-[a-z]+\.png)(?:\?[^#]*)?/, `$1?v=${KYODOL_V}`);
+}
+
+/* ---------- 캐릭터별 표정 세트 6종 (864×1152 · 투명 PNG 컷아웃) — 장면 태그 + 대사 문맥 연동 ---------- */
+const CHAR_EXPR = {
+  haru: {
+    name: '극야',
+    expr: {
+      default:   `assets/geukya-default.png?v=${GEUKYA_V}`,
+      cold:      `assets/geukya-cold.png?v=${GEUKYA_V}`,
+      sleepy:    `assets/geukya-sleepy.png?v=${GEUKYA_V}`,
+      smirk:     `assets/geukya-smirk.png?v=${GEUKYA_V}`,
+      flustered: `assets/geukya-flustered.png?v=${GEUKYA_V}`,
+      hidden:    `assets/geukya-hidden.png?v=${GEUKYA_V}`,
+    },
+    /* 장면 표정 태그(img) → 6종 매핑 */
+    tag: { normal: 'default', smile: 'smirk', blush: 'flustered', serious: 'cold', secret: 'hidden', night: 'hidden', sad: 'cold' },
+    /* 대사 문맥 보정 — 뚜렷한 단서가 있을 때만 장면 태그를 덮어쓴다 */
+    cues: [
+      ['hidden',    /비공개|히든|심야|자정|속삭|단둘이|남몰래/],
+      ['sleepy',    /하품|졸(?:려|린|음)|나른|피곤|잠이|눈꺼풀|꾸벅|몽롱|밤새(?:웠|우)|자야/],
+      ['flustered', /당황|헉|빨개|붉어|놀라|깜짝|흔들|부들|쩔쩔|얼레벌레|어버버|으아|멈칫|뭐야, 그 대답|심장이 (?:쿵|두근)|얼굴이 (?:빨|붉)/],
+      ['smirk',     /ㅋ|ㅎㅎ|히죽|장난|놀려|능글|의미심장|쿡|쓱 웃|웃으며|웃었|미소/],
+      ['cold',      /차갑|냉정|싸늘|진지|단호|가차|노려|낮게|흐려|침묵|무섭|딱 잘라/],
+    ],
+    alphaExcept: 'hidden',
+  },
+  kyodol: {
+    name: '쿄돌',
+    expr: {
+      default: `assets/kyodol-default.png?v=${KYODOL_V}`,
+      smile:   `assets/kyodol-smile.png?v=${KYODOL_V}`,
+      blush:   `assets/kyodol-blush.png?v=${KYODOL_V}`,
+      pout:    `assets/kyodol-pout.png?v=${KYODOL_V}`,
+      angry:   `assets/kyodol-angry.png?v=${KYODOL_V}`,
+      serious: `assets/kyodol-serious.png?v=${KYODOL_V}`,
+    },
+    tag: { normal: 'default', smile: 'smile', blush: 'blush', serious: 'serious', secret: 'smile', night: 'default', sad: 'pout', pout: 'pout', angry: 'angry' },
+    cues: [
+      ['serious', /진지하게|심각|단호|냉정|낮게|흐려|침묵/],
+      ['blush',   /빨개|붉어|얼굴을 붉히|귀 끝이 (?:붉|빨)|쩔쩔|어버버|멈칫|심장이 (?:쿵|두근)|부끄/],
+      ['pout',    /흥,|흥\.|삐(?:친|쳐|짐)|토라|투덜|시무룩|새침/],
+      ['angry',   /화가 나|화났|짜증|엄하게|큰일/],
+      ['smile',   /ㅋ|ㅎㅎ|히죽|장난|놀려|능글|의미심장|싱긋|방긋|웃으며|웃었|미소|…풉/],
+    ],
+    alphaExcept: null,
+  }
 };
-/* 기존 장면 표정 태그(img) → 신규 6종 매핑 */
-const GEUKYA_TAG = { normal: 'default', smile: 'smirk', blush: 'flustered', serious: 'cold', secret: 'hidden', night: 'hidden', sad: 'cold' };
-/* 대사 문맥 보정 — 극야 대사에 뚜렷한 단서가 있을 때만 장면 태그를 덮어쓴다 */
-const GEUKYA_CUES = [
-  ['hidden',    /비공개|히든|심야|자정|속삭|단둘이|남몰래/],
-  ['sleepy',    /하품|졸(?:려|린|음)|나른|피곤|잠이|눈꺼풀|꾸벅|몽롱|밤새(?:웠|우)|자야/],
-  ['flustered', /당황|헉|빨개|붉어|놀라|깜짝|흔들|부들|쩔쩔|얼레벌레|어버버|으아|멈칫|뭐야, 그 대답|심장이 (?:쿵|두근)|얼굴이 (?:빨|붉)/],
-  ['smirk',     /ㅋ|ㅎㅎ|히죽|장난|놀려|능글|의미심장|쿡|쓱 웃|웃으며|웃었|미소/],
-  ['cold',      /차갑|냉정|싸늘|진지|단호|가차|노려|낮게|흐려|침묵|무섭|딱 잘라/],
-];
-function geukyaExprForLine(sc, line) {
-  const base = GEUKYA_TAG[sc?.img || 'normal'] || 'default';
-  if (line?.expr && GEUKYA_EXPR[line.expr]) return line.expr;
-  if (line && line.who === '극야' && line.text) {
-    for (const [k, re] of GEUKYA_CUES) if (re.test(line.text)) return k;
+function charExpr(cid) { return CHAR_EXPR[cid] || CHAR_EXPR.haru; }
+function exprForLine(cid, sc, line) {
+  const cf = charExpr(cid);
+  const base = cf.tag[sc?.img || 'normal'] || 'default';
+  if (line?.expr && cf.expr[line.expr]) return line.expr;
+  if (line && line.who === cf.name && line.text) {
+    for (const [k, re] of cf.cues) if (re.test(line.text)) return k;
   }
   return base;
 }
-function applyGeukyaExpr(expr) {
+function applyCharExpr(cid, expr) {
   const el = $('vnSprite'); if (!el) return;
-  const key = GEUKYA_EXPR[expr] ? expr : 'default';
-  if (el.dataset.expr === key) return;
-  el.dataset.expr = key;
+  const cf = charExpr(cid);
+  const key = cf.expr[expr] ? expr : 'default';
+  if (el.dataset.expr === key && el.dataset.char === cid) return;
+  el.dataset.expr = key; el.dataset.char = cid;
   el.className = 'sprite';
   void el.offsetWidth;
-  el.src = GEUKYA_EXPR[key];
+  el.src = cf.expr[key];
   el.classList.add(`expr-${key}`, 'expr-swap');
-  // 01~05는 투명 배경 컷아웃(카드 프레임 없음) · 06-hidden은 기존 심야 부스 프레임 유지
-  if (key !== 'hidden') el.classList.add('vn-sprite--alpha');
+  // 극야 06-hidden(심야 부스 프레임)만 카드 프레임 유지 · 나머지 투명 배경 컷아웃은 실루엣 드롭섀도우만
+  if (key !== cf.alphaExcept) el.classList.add('vn-sprite--alpha');
 }
-/* 6종 프리로드 — 표정 전환 시 깜빡임 방지 */
-Object.values(GEUKYA_EXPR).forEach(s => { const im = new Image(); im.src = s; });
+/* 표정 세트 프리로드 — 표정 전환 시 깜빡임 방지 */
+Object.values(CHAR_EXPR).forEach(cf => Object.values(cf.expr).forEach(s => { const im = new Image(); im.src = s; }));
+const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
 
-/* ---------- 장면 메타: 세부 챕터(Ch.1-1 · Ch.1-2 …) + 전체 진행률 ----------
+/* ---------- 장면 메타: 세부 챕터(Ch.1-1 · Ch.1-2 …) + 전체 진행률 (캐릭터별 캐시) ----------
    기존 39장면을 줄이지 않고, 메인 경로 기준으로 각 챕터 안의 파트 번호를 매긴다.
    오답 분기 노드(d5_w*, d5_bad)는 직전 파트 번호에 b를 붙여 표시. */
-const SCENE_SEQ = Object.keys(STORY.scenes);
-const SCENE_META = (() => {
-  const scenes = STORY.scenes;
+function buildSceneMeta(story) {
+  const scenes = story.scenes;
+  const seq = Object.keys(scenes);
   const meta = {};
   const chOf = id => scenes[id].ch || `Ch.${scenes[id].day || 1}`;
   const mainPath = [];
   const seen = new Set();
-  let cur = STORY.start;
+  let cur = story.start;
   while (cur && scenes[cur] && !seen.has(cur)) {
     seen.add(cur); mainPath.push(cur);
     const sc = scenes[cur];
@@ -146,11 +195,11 @@ const SCENE_META = (() => {
     meta[id] = { label: `${ch}-${chCount[ch]}`, sub: chCount[ch], ch };
   });
   let guard = 0;
-  while (Object.keys(meta).length < SCENE_SEQ.length && guard++ < 6) {
-    SCENE_SEQ.forEach(id => {
+  while (Object.keys(meta).length < seq.length && guard++ < 6) {
+    seq.forEach(id => {
       if (meta[id]) return;
       const ch = chOf(id);
-      for (const pid of SCENE_SEQ) {
+      for (const pid of seq) {
         if (!meta[pid] || chOf(pid) !== ch) continue;
         const ps = scenes[pid];
         const outs = new Set();
@@ -164,14 +213,19 @@ const SCENE_META = (() => {
       }
     });
   }
-  SCENE_SEQ.forEach(id => {
+  seq.forEach(id => {
     if (meta[id]) return;
     const ch = chOf(id); chCount[ch] = (chCount[ch] || 0) + 1;
     meta[id] = { label: `${ch}-${chCount[ch]}`, sub: chCount[ch], ch };
   });
-  SCENE_SEQ.forEach((id, i) => { meta[id].index = i + 1; meta[id].total = SCENE_SEQ.length; });
-  return meta;
-})();
+  seq.forEach((id, i) => { meta[id].index = i + 1; meta[id].total = seq.length; });
+  return { seq, meta };
+}
+const SCENE_INFO_CACHE = {};
+function sceneInfoOf(cid) {
+  if (!SCENE_INFO_CACHE[cid]) SCENE_INFO_CACHE[cid] = buildSceneMeta(storyOf(cid));
+  return SCENE_INFO_CACHE[cid];
+}
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -528,6 +582,8 @@ function subscribeChars() {
   onSnapshot(collection(db, 'miyeonsi_chars'), (snap) => {
     const arr = snap.docs.map(d => ({ ...d.data(), id: d.data().id || d.id }));
     if (arr.length) {
+      // Firestore에 아직 문서가 없는 기본 캐릭터(쿄돌 등)도 항상 보이도록 기본 정의를 병합
+      DEFAULT_CHARS.forEach(dc => { if (!arr.find(c => c.id === dc.id)) arr.push(dc); });
       arr.sort((a, b) => ((a.sortOrder ?? 0) - (b.sortOrder ?? 0)) || String(a.id).localeCompare(String(b.id)));
       state.chars = arr;
     } else {
@@ -600,7 +656,7 @@ function estimateCost(payload) {
   if (payload.kind === 'route') { const c = getChar(payload.charId || activeCharId); return Math.max(0, Number(c?.entryCost ?? 1)); }
   if (payload.kind === 'hidden') return HIDDEN_LINE_COST;
   if (payload.kind === 'card') { const card = cardById(payload.itemId); return card ? (CARD_UNLOCK_COST[card.tier] || 1) : 1; }
-  if (payload.kind === 'voice') { const v = VOICE_CLIPS.find(x => x.id === payload.itemId); return v ? calcVoiceCost(v.seconds) : 1; }
+  if (payload.kind === 'voice') { const v = voiceClipById(payload.itemId); return v ? calcVoiceCost(v.seconds) : 1; }
   if (payload.kind === 'mbti') return getMeta().mbti ? MBTI_CHANGE_COST : 0;
   if (payload.kind === 'item') return ITEM_PRICES[payload.itemId] || 2;
   return 0;
@@ -641,7 +697,7 @@ async function slateTx(payload) {
       if (nextUnlocks.gallery[card.id]) already = true; else nextUnlocks.gallery[card.id] = true;
       logCat = 'gallery'; title = `${card.tier} 카드 · ${card.name}`;
     } else if (payload.kind === 'voice') {
-      const v = VOICE_CLIPS.find(x => x.id === payload.itemId);
+      const v = voiceClipById(payload.itemId);
       if (!v) throw new Error('item_not_found');
       cost = calcVoiceCost(v.seconds);
       if (nextUnlocks.voices[v.id]) already = true; else nextUnlocks.voices[v.id] = true;
@@ -732,7 +788,7 @@ function doSpend(payload, opts = {}) {
 function hasCard(id) { return !!(state.unlocks.gallery && state.unlocks.gallery[id]); }
 function ownedCardCounts() {
   const out = { '노말': 0, '에픽': 0, '레전더리': 0 };
-  CARDS.forEach(c => { if (hasCard(c.id)) out[c.tier]++; });
+  allCards().forEach(c => { if (hasCard(c.id)) out[c.tier]++; });
   return out;
 }
 function grantCards(ids) {
@@ -745,12 +801,12 @@ function grantCards(ids) {
   });
   return got;
 }
-function rollDropId(compat) {
+function rollDropId(compat, cid = activeCharId) {
   const w = compat.diff === '쉬움' ? [0.6, 0.325, 0.075] : compat.diff === '어려움' ? [0.35, 0.35, 0.30] : [0.5, 0.35, 0.15];
   const r = Math.random();
   let tier = '노말';
   if (r < w[2]) tier = '레전더리'; else if (r < w[2] + w[1]) tier = '에픽';
-  const pickFrom = t => { const pool = CARDS.filter(c => c.tier === t && !hasCard(c.id)); return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null; };
+  const pickFrom = t => { const pool = cardsOf(cid).filter(c => c.tier === t && !hasCard(c.id)); return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null; };
   let id = pickFrom(tier);
   if (!id) { for (const t of ['에픽', '노말', '레전더리']) { id = pickFrom(t); if (id) break; } }
   return id;
@@ -790,7 +846,7 @@ function floatAff(delta) {
 
 /* ---------- MBTI 상성 · 호감도 ---------- */
 function applyAff(p, delta) {
-  const compat = compatOf(getMeta().mbti);
+  const compat = compatOf(getMeta().mbti, activeCharId);
   let d = Number(delta) || 0;
   if (d > 0) {
     if (compat.diff === '쉬움') d = Math.round(d * 1.1);
@@ -804,8 +860,8 @@ function applyAff(p, delta) {
   return p.aff;
 }
 
-function compatChipHTML(mbti) {
-  const c = compatOf(mbti);
+function compatChipHTML(mbti, cid = activeCharId) {
+  const c = compatOf(mbti, cid);
   if (!mbti) return `<span class="compat-chip compat-미설정">상성 미설정</span>`;
   return `<span class="compat-chip compat-${c.tone}">${c.tone} 상성 · ${c.diff}</span>`;
 }
@@ -819,12 +875,13 @@ function selectMbti(type) {
     return;
   }
   const isChange = !!meta.mbti;
-  const c = compatOf(type);
+  const mc = getChar(activeCharId) || { name: '극야' };
+  const c = compatOf(type, activeCharId);
   doSpend({ kind: 'mbti', mbti: type }, {
     title: isChange ? 'MBTI 변경' : 'MBTI 선택',
     desc: isChange
-      ? `MBTI를 ${meta.mbti} → ${type}(으)로 변경해요.\n극야(${HARU_MBTI})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}\n※ 변경 최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개 (프로토타입 예시값)`
-      : `MBTI를 ${type}(으)로 선택해요. (최초 선택 무료)\n극야(${HARU_MBTI})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}`,
+      ? `MBTI를 ${meta.mbti} → ${type}(으)로 변경해요.\n${mc.name}(${charMbtiOf(activeCharId)})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}\n※ 변경 최대 ${MBTI_CHANGE_MAX}회 · 회당 슬레이트 ${MBTI_CHANGE_COST}개 (프로토타입 예시값)`
+      : `MBTI를 ${type}(으)로 선택해요. (최초 선택 무료)\n${mc.name}(${charMbtiOf(activeCharId)})와의 상성: ${c.tone} · ${c.diff}\n${c.desc}`,
     onDone: (res) => {
       if (res.already) return;
       toast(isChange ? `MBTI 변경 완료 → ${type} (${c.tone}·${c.diff})` : `MBTI 선택 완료 → ${type} (${c.tone}·${c.diff})`);
@@ -836,9 +893,10 @@ function selectMbti(type) {
 /* ---------- 스토리 진행 ---------- */
 function ensureProg(cid) {
   if (!state.progress || typeof state.progress !== 'object') state.progress = {};
+  const story = storyOf(cid);
   let p = state.progress[cid];
-  if (!p || typeof p !== 'object' || typeof p.scene !== 'string' || !STORY.scenes[p.scene]) {
-    p = { scene: STORY.start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null };
+  if (!p || typeof p !== 'object' || typeof p.scene !== 'string' || !story.scenes[p.scene]) {
+    p = { scene: story.start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null };
     state.progress = { ...state.progress, [cid]: p };
   }
   if (!p.flags || typeof p.flags !== 'object') p.flags = {};
@@ -847,9 +905,9 @@ function ensureProg(cid) {
   if (typeof p.line !== 'number') p.line = 0;
   return p;
 }
-function freshProg() { return { scene: STORY.start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null }; }
+function freshProg(cid = activeCharId) { return { scene: storyOf(cid).start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null }; }
 function resetProg(cid) {
-  const p = freshProg();
+  const p = freshProg(cid);
   state.progress = { ...(state.progress || {}), [cid]: p };
   saveProgress();
 }
@@ -858,7 +916,8 @@ function resetProg(cid) {
    유지: 계정·닉네임·MBTI/변경 횟수·코인·슬레이트(betaSlate99Granted 포함)·엔딩 도감·카드·보이스/DLC·BGM/SFX 설정 */
 function resetStoryAndSlots() {
   const cid = activeCharId;
-  state.progress = { ...(state.progress || {}), [cid]: freshProg() };
+  if (!hasStory(cid)) return;
+  state.progress = { ...(state.progress || {}), [cid]: freshProg(cid) };
   state.progress = { ...state.progress, meta: { ...metaRaw(), saves: {} } };
   vnHistory = []; vnSeen = new Set();
   resetVnTransient();
@@ -882,11 +941,12 @@ function confirmResetStory() {
 
 function goScene(cid, sceneId) {
   const p = ensureProg(cid);
+  const story = storyOf(cid);
   let sid = sceneId;
-  let sc = STORY.scenes[sid];
+  let sc = story.scenes[sid];
   // 배드엔딩 직전 장면: 호감도가 충분하면 위기를 자동으로 넘김
   if (sc && sc.badEdge && p.aff >= 25 && sc.badEdgePass) {
-    sid = sc.badEdgePass; sc = STORY.scenes[sid];
+    sid = sc.badEdgePass; sc = story.scenes[sid];
     toast('호감도가 충분해서 위기를 넘겼어요!');
   }
   p.scene = sid; p.line = 0; p.ended = false; p.endingId = null;
@@ -897,8 +957,8 @@ function goScene(cid, sceneId) {
     p.hiddenRoll[sid] = show;
   }
   if (sc && sc.badEdge) {
-    const got = grantCards(['n5']);
-    if (got.length) toast('노말 카드 「흐린 날의 스튜디오」 해금');
+    const got = grantCards([cardPrefix(cid) + 'n5']);
+    if (got.length) toast(`노말 카드 「${got[0].name}」 해금`);
   }
   if (sc && sc.grantCard) {
     const got = grantCards([sc.grantCard]);
@@ -981,8 +1041,10 @@ function handleChoice(c, sc, scId, ch) {
     });
     return;
   }
+  const cfx = cardPrefix(cid);
+  const cname = c.name || '상대';
   if (kind === 'questionEdge') {
-    promptTicketPurchase('배드엔딩 직전 — 질문권으로 극야의 진심을 물어보세요.', () => {
+    promptTicketPurchase(`배드엔딩 직전 — 질문권으로 ${cname}의 진심을 물어보세요.`, () => {
       const p = ensureProg(cid);
       consumeQuestion(() => {
         applyAff(p, 25); p.flags.rescued = true;
@@ -1013,8 +1075,8 @@ function handleChoice(c, sc, scId, ch) {
     if (meta.coins < ITEM_COIN_COST) { toast(`인게임 코인이 ${ITEM_COIN_COST}개 필요해요 (보유 ${meta.coins}개). 출근해서 모아 보세요!`); return; }
     setMeta({ coins: meta.coins - ITEM_COIN_COST }, { silent: true });
     applyAff(p, ch.aff || 15); p.flags.itemUsed = true;
-    const got = grantCards(['n3']);
-    toast(`특수 아이템 전달! 호감도 +${ch.aff || 15}${got.length ? ' · 노말 카드 「티타임 브레이크」 해금' : ''}`);
+    const got = grantCards([cfx + 'n3']);
+    toast(`특수 아이템 전달! 호감도 +${ch.aff || 15}${got.length ? ` · 노말 카드 「${got[0].name}」 해금` : ''}`);
     goScene(cid, ch.next);
     return;
   }
@@ -1025,7 +1087,7 @@ function handleChoice(c, sc, scId, ch) {
     return;
   }
   if (kind === 'questionFinal') {
-    promptTicketPurchase('마지막 선택 — 질문권으로 극야의 진심을 확인해요.', () => {
+    promptTicketPurchase(`마지막 선택 — 질문권으로 ${cname}의 진심을 확인해요.`, () => {
       const p = ensureProg(cid);
       consumeQuestion(() => {
         applyAff(p, 10);
@@ -1054,13 +1116,14 @@ function handleChoice(c, sc, scId, ch) {
       if (ch.memory === 'correct') {
         applyAff(p, ch.aff || 18);
         p.flags.memoryOk = true;
-        const got = grantCards(['n2']);
-        toast(`기억 체크 성공! 호감도 +${ch.aff || 18}${got.length ? ' · 노말 카드 「복도의 아침」 해금' : ''}`);
+        const got = grantCards([cfx + 'n2']);
+        toast(`기억 체크 성공! 호감도 +${ch.aff || 18}${got.length ? ` · 노말 카드 「${got[0].name}」 해금` : ''}`);
         vnPulse('good');
       } else {
         p.aff = 0; p.flags.memoryOk = false;
         vnPulse('bad');
-        showModal({ title: '기억 체크 실패!', msg: '복숭아 알레르기를 기억하지 못했어요.\n호감도가 0으로 폭락했습니다! (경고)\n\n배드엔딩 직전에서 질문권으로만 구제할 수 있어요.', buttons: [{ label: '계속' }] });
+        const failWhat = cid === 'kyodol' ? '귤 알레르기를 기억하지 못했어요.' : '복숭아 알레르기를 기억하지 못했어요.';
+        showModal({ title: '기억 체크 실패!', msg: `${failWhat}\n호감도가 0으로 폭락했습니다! (경고)\n\n배드엔딩 직전에서 질문권으로만 구제할 수 있어요.`, buttons: [{ label: '계속' }] });
       }
     } else {
       applyAff(p, ch.aff || 0);
@@ -1073,13 +1136,14 @@ function handleChoice(c, sc, scId, ch) {
 function resolveEnding(cid, kind) {
   const p = ensureProg(cid);
   const meta = getMeta();
-  const compat = compatOf(meta.mbti);
+  const compat = compatOf(meta.mbti, cid);
+  const pre = cardPrefix(cid);
   let endingId;
   if (kind === 'bad_cold' || kind === 'bad_forced' || kind === 'bad_money' || kind === 'bad_memory') endingId = kind;
   else if (kind === 'friend') endingId = 'normal_friend';
   else {
     const aff = p.aff;
-    const hiddenUnlocked = Object.keys(state.unlocks.clues || {}).some(k => k.startsWith('hl_'));
+    const hiddenUnlocked = Object.keys(state.unlocks.clues || {}).some(k => k.startsWith(pre + 'hl_'));
     const th = compat.diff === '쉬움' ? 85 : compat.diff === '어려움' ? 60 : 70;
     const chance = compat.diff === '쉬움' ? 0.35 : compat.diff === '어려움' ? 0.85 : 0.7;
     if (aff >= 100) endingId = 'max_promise';
@@ -1088,7 +1152,8 @@ function resolveEnding(cid, kind) {
     else if (aff >= 25) endingId = 'normal_friend';
     else endingId = 'bad_cold';
   }
-  const e = endingById(endingId) || ENDINGS[0];
+  endingId = pre + endingId;
+  const e = endingById(endingId) || endingsOf(cid)[0];
   endingEnterPending = true;
   vnAudio.playSfx('ending');
   const prevEnds = meta.endings || {};
@@ -1097,11 +1162,11 @@ function resolveEnding(cid, kind) {
 
   // 엔딩 보상 카드 + 상성 확률 드롭
   const rewards = [];
-  if (endingId === 'max_promise') rewards.push('l1');
-  if (endingId === 'hidden_signal') rewards.push('l2');
-  if (endingId === 'normal_after_school') rewards.push('e3');
-  if (endingId === 'normal_friend') rewards.push('e2');
-  const dropId = rollDropId(compat);
+  if (endingId === pre + 'max_promise') rewards.push(pre + 'l1');
+  if (endingId === pre + 'hidden_signal') rewards.push(pre + 'l2');
+  if (endingId === pre + 'normal_after_school') rewards.push(pre + 'e3');
+  if (endingId === pre + 'normal_friend') rewards.push(pre + 'e2');
+  const dropId = rollDropId(compat, cid);
   if (dropId) rewards.push(dropId);
   const gotCards = grantCards(rewards);
 
@@ -1131,7 +1196,7 @@ function openSaveSheet() {
   }
   const p = ensureProg(c.id);
   const slots = meta.saves || {};
-  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">현재: <strong>${esc(STORY.scenes[p.scene]?.place || '')}</strong> · 호감도 ${p.aff} · 코인 ${meta.coins}<br>저장할 슬롯을 선택하세요. (보유 세이브 아이템 ${meta.inv.save}개)</div>`;
+  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">현재: <strong>${esc(storyOf(c.id).scenes[p.scene]?.place || '')}</strong> · 호감도 ${p.aff} · 코인 ${meta.coins}<br>저장할 슬롯을 선택하세요. (보유 세이브 아이템 ${meta.inv.save}개)</div>`;
   for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
     const s = slots[String(i)];
     html += `<div style="margin-top:8px;text-align:left;font-size:12px;color:#63738c;">슬롯 ${i}: ${s ? `${esc(s.place || s.scene)} · 호감도 ${s.aff} · ${esc(fmtTime(s.at))}` : '비어 있음'}</div>`;
@@ -1151,7 +1216,7 @@ function doSaveToSlot(slot) {
   if (meta.inv.save < 1) { toast('세이브 아이템이 없어요.'); return; }
   const inv = { ...(meta.inv || {}) }; inv.save = Math.max(0, Number(inv.save || 0) - 1);
   const saves = { ...(meta.saves || {}) };
-  saves[String(slot)] = { scene: p.scene, line: p.line, aff: p.aff, flags: { ...p.flags }, hiddenRoll: { ...p.hiddenRoll }, coins: meta.coins, place: STORY.scenes[p.scene]?.place || '', at: Date.now() };
+  saves[String(slot)] = { scene: p.scene, line: p.line, aff: p.aff, flags: { ...p.flags }, hiddenRoll: { ...p.hiddenRoll }, coins: meta.coins, place: storyOf(c.id).scenes[p.scene]?.place || '', at: Date.now(), charId: c.id };
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), inv, saves } };
   saveProgress({ immediate: true });
   toast(`슬롯 ${slot}에 저장했어요! (세이브 아이템 사용)`);
@@ -1178,7 +1243,8 @@ function doLoadFromSlot(slot) {
   const meta = getMeta();
   const s = (meta.saves || {})[String(slot)];
   if (!s) return;
-  const p = { scene: STORY.scenes[s.scene] ? s.scene : STORY.start, line: 0, aff: Number(s.aff || 20), flags: { ...(s.flags || {}) }, hiddenRoll: { ...(s.hiddenRoll || {}) }, ended: false, endingId: null };
+  const story = storyOf(c.id);
+  const p = { scene: story.scenes[s.scene] ? s.scene : story.start, line: 0, aff: Number(s.aff || 20), flags: { ...(s.flags || {}) }, hiddenRoll: { ...(s.hiddenRoll || {}) }, ended: false, endingId: null };
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), coins: Number(s.coins ?? getMeta().coins) }, [c.id]: p };
   saveProgress({ immediate: true });
   toast(`슬롯 ${slot} 불러왔어요!`);
@@ -1263,9 +1329,9 @@ function switchView(name) {
   // 첫 스토리 입장 시 노말 카드 「첫 만남」 자동 해금 (첫 만남 장면 도달 연동)
   if (name === 'play') {
     const cc = getChar(activeCharId);
-    if (cc && cc.id === 'haru' && state.unlocks?.routes?.haru && !hasCard('n1')) {
-      const got = grantCards(['n1']);
-      if (got.length) { toast('노말 카드 「첫 만남」 해금'); saveProgress(); }
+    if (cc && hasStory(cc.id) && state.unlocks?.routes?.[cc.id] && !hasCard(cardPrefix(cc.id) + 'n1')) {
+      const got = grantCards([cardPrefix(cc.id) + 'n1']);
+      if (got.length) { toast(`노말 카드 「${got[0].name}」 해금`); saveProgress(); }
     }
   }
   Object.keys(VIEW_IDS).forEach(k => $('view' + k.charAt(0).toUpperCase() + k.slice(1))?.classList.toggle('active', k === name));
@@ -1300,17 +1366,19 @@ function renderHome() {
 
 function renderMbti() {
   const m = getMeta();
-  const c = compatOf(m.mbti);
+  const mc = getChar(activeCharId) || { name: '극야' };
+  const cmbti = charMbtiOf(activeCharId);
+  const c = compatOf(m.mbti, activeCharId);
   const cur = $('mbtiCurrent');
   if (m.mbti) {
     cur.innerHTML = `<span class="mbti-big">${esc(m.mbti)}</span>${compatChipHTML(m.mbti)}<span class="muted" style="flex-basis:100%;">${esc(c.desc)}</span>`;
   } else {
-    cur.innerHTML = `<span class="mbti-big" style="color:var(--ink-soft);">MBTI 미선택</span><span class="compat-chip compat-미설정">상성 미판정</span><span class="muted" style="flex-basis:100%;">16개 MBTI 중 하나를 고르면 극야(${HARU_MBTI})와의 상성이 실시간으로 판정돼요. (최초 선택 무료)</span>`;
+    cur.innerHTML = `<span class="mbti-big" style="color:var(--ink-soft);">MBTI 미선택</span><span class="compat-chip compat-미설정">상성 미판정</span><span class="muted" style="flex-basis:100%;">16개 MBTI 중 하나를 고르면 ${esc(mc.name)}(${cmbti})와의 상성이 실시간으로 판정돼요. (최초 선택 무료)</span>`;
   }
   const grid = $('mbtiGrid');
   grid.innerHTML = '';
   MBTI_LIST.forEach(t => {
-    const cc = compatOf(t);
+    const cc = compatOf(t, activeCharId);
     const b = document.createElement('button');
     b.className = 'mbti-btn' + (cc.diff === '쉬움' ? ' pref' : cc.diff === '어려움' ? ' avoid' : '') + (m.mbti === t ? ' selected' : '');
     b.textContent = t;
@@ -1331,7 +1399,7 @@ function renderCharGrid() {
     card.className = 'char-card';
     card.innerHTML = `
       <div class="char-thumb">
-        <img src="${esc(geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya5')}" alt="${esc(c.name)}">
+        <img src="${esc(geukyaV(c.avatar) || DEFAULT_AVATAR)}" alt="${esc(c.name)}">
         <span class="char-tag">${esc(c.tag || '가상 샘플 DJ')}</span>
         <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost ?? 1}개`}</span>
       </div>
@@ -1359,10 +1427,10 @@ function renderPlay() {
 
 function renderStory(c) {
   const endEl = $('endingContainer');
-  if (c.id !== 'haru') {
-    // 관리자에서 추가된 다른 크리에이터: v4 데모 시나리오 준비 안내
+  if (!hasStory(c.id)) {
+    // 스토리가 아직 없는 크리에이터: 준비 안내
     $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
-    $('vnSprite').src = geukyaV(c.avatar) || 'assets/dj-haru-normal.png?v=geukya5';
+    $('vnSprite').src = geukyaV(c.avatar) || DEFAULT_AVATAR;
     $('vnSprite').className = 'sprite';
     $('vnSprite').dataset.expr = '';
     $('sceneLabel').textContent = '준비 중';
@@ -1378,11 +1446,13 @@ function renderStory(c) {
     return;
   }
 
+  const story = storyOf(c.id);
+  const sInfo = sceneInfoOf(c.id);
   const p = ensureProg(c.id);
   const scId = p.scene;
-  const sc = STORY.scenes[scId] || STORY.scenes[STORY.start];
+  const sc = story.scenes[scId] || story.scenes[story.start];
   const m = getMeta();
-  const compat = compatOf(m.mbti);
+  const compat = compatOf(m.mbti, c.id);
 
   const sceneBg = sc.bg === 'rooftop' ? (c.rooftopBg || 'assets/bg-rooftop.png')
     : sc.bg === 'convenience' ? 'assets/bg-convenience.png?v=geukya5'
@@ -1391,11 +1461,11 @@ function renderStory(c) {
   const stageEl = $('stageBox');
   if (stageEl) stageEl.className = `vn-stage mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
   vnAudio.setScene(sc.mood || 'noon');
-  const sm = SCENE_META[scId] || { index: 1, total: SCENE_SEQ.length, label: sc.ch || '' };
+  const sm = sInfo.meta[scId] || { index: 1, total: sInfo.seq.length, label: sc.ch || '' };
   const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sm.label || sc.ch} · ${sc.title || ''}` : '';
   const spFill = $('sceneProgressFill'), spLabel = $('sceneProgressLabel');
-  if (spFill) spFill.style.width = `${Math.round(((sm.index || 1) / (sm.total || SCENE_SEQ.length)) * 1000) / 10}%`;
-  if (spLabel) spLabel.textContent = `${sm.index || 1} / ${sm.total || SCENE_SEQ.length}`;
+  if (spFill) spFill.style.width = `${Math.round(((sm.index || 1) / (sm.total || sInfo.seq.length)) * 1000) / 10}%`;
+  if (spLabel) spLabel.textContent = `${sm.index || 1} / ${sm.total || sInfo.seq.length}`;
   $('sceneLabel').textContent = sc.place || '';
   $('affinityFill').style.width = `${Math.max(0, Math.min(100, p.aff))}%`;
   $('affinityText').textContent = p.aff;
@@ -1425,7 +1495,8 @@ function renderStory(c) {
             if (res.already) return;
             const pp = ensureProg(c.id);
             applyAff(pp, 8);
-            const pool = ['n4', ...(Math.random() < (compat.diff === '어려움' ? 0.6 : 0.35) ? ['e1'] : [])];
+            const pre = cardPrefix(c.id);
+            const pool = [pre + 'n4', ...(Math.random() < (compat.diff === '어려움' ? 0.6 : 0.35) ? [pre + 'e1'] : [])];
             const got = grantCards(pool);
             toast(`히든 대사 해금! 호감도 +8${got.length ? ` · 카드 ${got.map(g => `「${g.name}」`).join(', ')} 해금` : ''}`);
             saveProgress({ immediate: true });
@@ -1442,7 +1513,7 @@ function renderStory(c) {
 
   // 엔딩 카드
   if (p.ended) {
-    const e = endingById(p.endingId) || ENDINGS[0];
+    const e = endingById(p.endingId) || endingsOf(c.id)[0];
     const typeKey = TYPE_KEY[e.type] || 'normal';
     const cards = (p.lastRewards || []).map(id => cardById(id)).filter(Boolean);
     endEl.style.display = 'block';
@@ -1451,7 +1522,7 @@ function renderStory(c) {
         <span class="ec-type t-${typeKey}">${esc(e.type)} 엔딩 · ${esc(e.icon)}</span>
         <h3>${esc(e.name)}</h3>
         <p class="muted">최종 호감도 ${p.aff} · 상성 ${compat.tone}/${compat.diff} (${esc(m.mbti || '미설정')})</p>
-        ${e.id === 'max_promise' ? '<div class="ec-note">💡 호감도 100 ≠ 결혼 — 호감도 MAX 전용 엔딩이에요</div>' : ''}
+        ${String(e.id).endsWith('max_promise') ? '<div class="ec-note">💡 호감도 100 ≠ 결혼 — 호감도 MAX 전용 엔딩이에요</div>' : ''}
         ${cards.length ? `<div class="ec-note">🖼 획득 카드: ${cards.map(x => `[${esc(x.tier)}] ${esc(x.name)}`).join(' · ')}</div>` : ''}
         <div class="row" style="justify-content:center;margin-top:12px;">
           <button class="btn sm ghost" id="endToCollection">엔딩 도감</button>
@@ -1472,10 +1543,10 @@ function renderStory(c) {
   }
 
   // 대사 (타이핑 · AUTO/SKIP · LOG)
-  const lines = effectiveLines(sc);
+  const lines = effectiveLines(sc, c.id);
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const line = lines[li] || { who: c.name, text: sc.text || '' };
-  applyGeukyaExpr(geukyaExprForLine(sc, line));
+  applyCharExpr(c.id, exprForLine(c.id, sc, line));
   $('speakerName').textContent = line.who || c.name;
   const dbox = $('dialogueBox');
   dbox.classList.toggle('is-narrator', line.who === '나레이터');
@@ -1549,13 +1620,13 @@ let vnAuto = false, vnSkip = false, vnAutoTimer = null;
 let vnUiHidden = false;
 let vnHistory = [], vnSeen = new Set();
 
-function effectiveLines(sc) {
+function effectiveLines(sc, cid = activeCharId) {
   const base = Array.isArray(sc.lines) ? sc.lines.slice() : [];
   if (sc.mbtiBranch && sc.mbtiBranch.lines) {
     const m = getMeta();
-    const key = m.mbti ? compatOf(m.mbti).diff : '보통';
+    const key = m.mbti ? compatOf(m.mbti, cid).diff : '보통';
     const bt = sc.mbtiBranch.lines[key];
-    if (bt) base.splice(Math.min(sc.mbtiBranch.at ?? 0, base.length), 0, { who: '극야', text: bt, branch: true });
+    if (bt) base.splice(Math.min(sc.mbtiBranch.at ?? 0, base.length), 0, { who: (getChar(cid)?.name) || charExpr(cid).name, text: bt, branch: true });
   }
   return base;
 }
@@ -1592,10 +1663,10 @@ function scheduleAuto() {
   if ((!vnAuto && !vnSkip) || currentView !== 'play') return;
   if ($('modalBack').classList.contains('open')) return;
   if ($('vnLogBack')?.classList.contains('open')) return;
-  const c = getChar(activeCharId); if (!c || c.id !== 'haru') return;
+  const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended || !vnTypingDone) return;
-  const sc = STORY.scenes[p.scene]; if (!sc) return;
-  const lines = effectiveLines(sc);
+  const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
+  const lines = effectiveLines(sc, c.id);
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
   if (li >= lines.length - 1 && hasChoices) return; // 선택지에서 정지
@@ -1607,12 +1678,12 @@ function advanceStory() {
   if (currentView !== 'play') return;
   if ($('modalBack').classList.contains('open')) return;
   if ($('vnLogBack')?.classList.contains('open')) return;
-  const c = getChar(activeCharId); if (!c || c.id !== 'haru') return;
+  const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended) return;
-  const sc = STORY.scenes[p.scene]; if (!sc) return;
+  const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
   // 타이핑 중에는 클릭/탭/스페이스로 즉시 완성하지 않음 — 자연 완료를 기다렸다가 다음 줄로
   if (!vnTypingDone) return;
-  const lines = effectiveLines(sc);
+  const lines = effectiveLines(sc, c.id);
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
   if (li < lines.length - 1) {
@@ -1659,8 +1730,22 @@ function resetVnTransient() {
   syncVnControls();
 }
 
-/* ---------- 렌더: 도감 (엔딩 · 카드) ---------- */
+/* ---------- 렌더: 도감 (엔딩 · 카드) — 캐릭터별 도감 전환 ---------- */
+function renderCollectionChars() {
+  const box = $('collectionCharTabs'); if (!box) return;
+  box.innerHTML = '';
+  const cur = collectionCid();
+  state.chars.filter(c => hasStory(c.id)).forEach(c => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'seg-tab' + (c.id === cur ? ' active' : '');
+    b.textContent = `${c.name} 도감`;
+    b.onclick = () => { collectionCharId = c.id; renderCollection(); };
+    box.appendChild(b);
+  });
+}
 function renderCollection() {
+  renderCollectionChars();
   document.querySelectorAll('[data-ctab]').forEach(b => b.classList.toggle('active', b.dataset.ctab === collectionTab));
   $('ctabEndings').style.display = collectionTab === 'endings' ? 'block' : 'none';
   $('ctabCards').style.display = collectionTab === 'cards' ? 'block' : 'none';
@@ -1668,13 +1753,16 @@ function renderCollection() {
 }
 
 function renderEndings() {
+  const list = endingsOf(collectionCid());
   const m = getMeta();
   const got = m.endings || {};
-  const gotCount = ENDINGS.filter(e => got[e.id]).length;
-  $('endingSummary').textContent = `달성 ${gotCount} / ${ENDINGS.length}종 · 배드 ${ENDINGS.filter(e => e.type === '배드' && got[e.id]).length}/4 · 히든 ${ENDINGS.filter(e => e.type === '히든' && got[e.id]).length}/1 · 노말 ${ENDINGS.filter(e => e.type === '노말' && got[e.id]).length}/2 · 맥스 ${ENDINGS.filter(e => e.type === '맥스' && got[e.id]).length}/1`;
+  const gotCount = list.filter(e => got[e.id]).length;
+  const cnt = t => list.filter(e => e.type === t && got[e.id]).length;
+  const tot = t => list.filter(e => e.type === t).length;
+  $('endingSummary').textContent = `달성 ${gotCount} / ${list.length}종 · 배드 ${cnt('배드')}/${tot('배드')} · 히든 ${cnt('히든')}/${tot('히든')} · 노말 ${cnt('노말')}/${tot('노말')} · 맥스 ${cnt('맥스')}/${tot('맥스')}`;
   const grid = $('endingGrid');
   grid.innerHTML = '';
-  ENDINGS.forEach(e => {
+  list.forEach(e => {
     const achieved = !!got[e.id];
     const div = document.createElement('div');
     div.className = 'ending-item' + (achieved ? ' got' : '');
@@ -1688,12 +1776,15 @@ function renderEndings() {
 }
 
 function renderCards() {
-  const counts = ownedCardCounts();
-  const totalOwned = CARDS.filter(c => hasCard(c.id)).length;
-  $('cardSummary').textContent = `보유 ${totalOwned} / ${CARDS.length}종 · 노말 ${counts['노말']}/${CARDS.filter(c => c.tier === '노말').length} · 에픽 ${counts['에픽']}/${CARDS.filter(c => c.tier === '에픽').length} · 레전더리 ${counts['레전더리']}/${CARDS.filter(c => c.tier === '레전더리').length}`;
+  const cid = collectionCid();
+  const list = cardsOf(cid);
+  const counts = { '노말': 0, '에픽': 0, '레전더리': 0 };
+  list.forEach(c => { if (hasCard(c.id)) counts[c.tier]++; });
+  const totalOwned = list.filter(c => hasCard(c.id)).length;
+  $('cardSummary').textContent = `보유 ${totalOwned} / ${list.length}종 · 노말 ${counts['노말']}/${list.filter(c => c.tier === '노말').length} · 에픽 ${counts['에픽']}/${list.filter(c => c.tier === '에픽').length} · 레전더리 ${counts['레전더리']}/${list.filter(c => c.tier === '레전더리').length}`;
   const grid = $('cardGrid');
   grid.innerHTML = '';
-  CARDS.forEach(card => {
+  list.forEach(card => {
     const owned = hasCard(card.id);
     const cost = CARD_UNLOCK_COST[card.tier] || 1;
     const div = document.createElement('div');
@@ -1712,7 +1803,7 @@ function renderCards() {
       if (owned) {
         showModal({ title: `[${card.tier}] ${card.name}`, msg: card.hint, imgSrc: geukyaV(card.src), buttons: [{ label: '닫기' }] });
       } else {
-        doSpend({ kind: 'card', itemId: card.id, charId: 'haru' }, {
+        doSpend({ kind: 'card', itemId: card.id, charId: cid }, {
           title: `${card.tier} 카드 소장`,
           desc: `「${card.name}」 카드를 슬레이트 ${cost}개(프로토타입 예시값)로 직접 소장해요.\n(플레이 선택·엔딩으로도 해금돼요)`,
           onDone: (res) => { if (!res.already) { toast(`[${card.tier}] 「${card.name}」 카드 해금!`); renderCards(); } }
@@ -1727,7 +1818,7 @@ function renderCards() {
 function renderVoice() {
   const listEl = $('voiceList');
   listEl.innerHTML = '';
-  VOICE_CLIPS.forEach(v => {
+  ALL_VOICE_CLIPS.forEach(v => {
     const cost = calcVoiceCost(v.seconds);
     const open = !!state.unlocks?.voices?.[v.id];
     const card = document.createElement('div');
@@ -1736,7 +1827,7 @@ function renderVoice() {
       <div class="voice-top">
         <div>
           <div class="voice-title">${esc(v.title)}</div>
-          <div class="voice-meta">${v.seconds}초 → 자동 계산: 슬레이트 ${cost}개 (10초당 1개)${v.preview ? ' · 자막 프리뷰 샘플 오디오' : ''}</div>
+          <div class="voice-meta">${v.charId === 'kyodol' ? '🍁 쿄돌' : '🎤 극야'} · ${v.seconds}초 → 자동 계산: 슬레이트 ${cost}개 (10초당 1개)${v.preview ? ' · 자막 프리뷰 샘플 오디오' : ''}</div>
         </div>
         ${open ? '<span class="status-chip approved">해금 완료</span>' : `<button class="btn sm" data-vunlock="${esc(v.id)}">슬레이트 ${cost}개로 해금</button>`}
       </div>
@@ -1745,7 +1836,7 @@ function renderVoice() {
     `;
     const btn = card.querySelector('[data-vunlock]');
     if (btn) btn.onclick = () => {
-      doSpend({ kind: 'voice', itemId: v.id, title: v.title, charId: 'haru' }, {
+      doSpend({ kind: 'voice', itemId: v.id, title: v.title, charId: v.charId || 'haru' }, {
         title: '보이스 클립 해금',
         desc: `「${v.title}」 (${v.seconds}초) 보이스를 해금해요.\n규칙: 10초당 슬레이트 1개 → ${v.seconds}초 = 슬레이트 ${cost}개`,
         onDone: (res) => { if (!res.already) { toast('보이스 클립이 열렸어요!'); renderVoice(); } }
@@ -2092,12 +2183,14 @@ function openFeedbackFromScene() {
   let ref = '';
   try {
     const c = getChar(activeCharId);
-    if (c && c.id === 'haru') {
+    if (c && hasStory(c.id)) {
+      const story = storyOf(c.id);
+      const sInfo = sceneInfoOf(c.id);
       const p = ensureProg(c.id);
       const scId = p.scene;
-      const sc = STORY.scenes[scId];
-      const sm = SCENE_META[scId];
-      if (sc && sm) ref = `${sm.label} · ${sc.title || ''} · ${sm.index || 1}/${sm.total || SCENE_SEQ.length}`;
+      const sc = story.scenes[scId];
+      const sm = sInfo.meta[scId];
+      if (sc && sm) ref = `${c.name} · ${sm.label} · ${sc.title || ''} · ${sm.index || 1}/${sm.total || sInfo.seq.length}`;
     }
   } catch (e) { console.warn('[miyeonsi] feedback scene ref', e); }
   closeVnDrawer();
@@ -2248,7 +2341,7 @@ $('playQuestionBtn').onclick = () => {
   const m = getMeta();
   showModal({
     title: `질문권 ${m.inv.question}개 보유`,
-    msg: `질문권은 배드엔딩 직전(호감도 25 미만) 또는 마지막 선택에서 사용해요.\n위기를 넘기거나 극야의 진심을 물어볼 수 있어요.\n\n보유 슬레이트 ${state.slates}개 · 질문권 단가 슬레이트 ${ITEM_PRICES.question}개 (프로토타입 예시값)`,
+    msg: `질문권은 배드엔딩 직전(호감도 25 미만) 또는 마지막 선택에서 사용해요.\n위기를 넘기거나 ${getChar(activeCharId)?.name || '상대'}의 진심을 물어볼 수 있어요.\n\n보유 슬레이트 ${state.slates}개 · 질문권 단가 슬레이트 ${ITEM_PRICES.question}개 (프로토타입 예시값)`,
     buttons: [{ label: '닫기', cls: 'ghost' }, { label: '질문권 1개 구매', onClick: () => buyItem('question') }]
   });
 };
