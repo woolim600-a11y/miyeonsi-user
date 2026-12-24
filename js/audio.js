@@ -13,17 +13,25 @@
 const STORAGE_KEY = 'miyeonsi.audio.v1';
 const AC = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
 
-const state = { bgm: true, sfx: true };
+const state = { bgm: true, sfx: true, bgmVol: 80, sfxVol: 80, muted: false };
+function clampVol(v, dflt = 80) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return dflt;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
   if (saved && typeof saved === 'object') {
     if (typeof saved.bgm === 'boolean') state.bgm = saved.bgm;
     if (typeof saved.sfx === 'boolean') state.sfx = saved.sfx;
+    if (typeof saved.bgmVol === 'number') state.bgmVol = clampVol(saved.bgmVol);
+    if (typeof saved.sfxVol === 'number') state.sfxVol = clampVol(saved.sfxVol);
+    if (typeof saved.muted === 'boolean') state.muted = saved.muted;
   }
 } catch { /* 저장값 없음/손상 무시 */ }
 
 function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ bgm: state.bgm, sfx: state.sfx })); } catch { /* noop */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ bgm: state.bgm, sfx: state.sfx, bgmVol: state.bgmVol, sfxVol: state.sfxVol, muted: state.muted })); } catch { /* noop */ }
 }
 
 /* ---------- 무드별 코드 루프 정의 ---------- */
@@ -83,11 +91,17 @@ function ensureCtx() {
 
 function applyBus() {
   if (!ctx || !bgmBus) return;
-  const want = (state.bgm && active) ? BGM_GAIN : 0.0001;
+  const want = (state.bgm && active && !state.muted) ? Math.max(0.0001, BGM_GAIN * (state.bgmVol / 100)) : 0.0001;
   try {
     bgmBus.gain.cancelScheduledValues(ctx.currentTime);
     bgmBus.gain.setTargetAtTime(want, ctx.currentTime, 0.18);
   } catch { bgmBus.gain.value = want; }
+}
+function applySfxBus() {
+  if (!ctx || !sfxBus) return;
+  const want = state.muted ? 0.0001 : Math.max(0.0001, SFX_GAIN * (state.sfxVol / 100));
+  try { sfxBus.gain.setTargetAtTime(want, ctx.currentTime, 0.05); }
+  catch { sfxBus.gain.value = want; }
 }
 
 /* ---------- BGM 스케줄러 ---------- */
@@ -145,7 +159,7 @@ function tone(t, freq, dur, vol, type = 'sine', endFreq = null) {
   o.start(t); o.stop(t + dur + 0.04);
 }
 function playSfx(name) {
-  if (!state.sfx || !ctx || ctx.state !== 'running') return;
+  if (!state.sfx || state.muted || !ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime + 0.01;
   switch (name) {
     case 'advance': // 부드러운 페이지 틱
@@ -209,19 +223,43 @@ if (typeof document !== 'undefined') {
 export const vnAudio = {
   get bgmOn() { return state.bgm; },
   get sfxOn() { return state.sfx; },
+  get muted() { return state.muted; },
+  get volumes() { return { bgmVol: state.bgmVol, sfxVol: state.sfxVol, muted: state.muted }; },
+  /** 통합 설정(⚙)의 음량·음소거 — 0~100 볼륨, muted는 즉시 반영 */
+  setVolumes(v = {}) {
+    if (v.bgmVol !== undefined) state.bgmVol = clampVol(v.bgmVol);
+    if (v.sfxVol !== undefined) state.sfxVol = clampVol(v.sfxVol);
+    if (typeof v.muted === 'boolean') state.muted = v.muted;
+    persist();
+    applyBus();
+    applySfxBus();
+    return this.volumes;
+  },
+  setBgm(on) {
+    state.bgm = !!on; persist();
+    if (state.bgm) unlock();
+    applyBus();
+    return state.bgm;
+  },
+  setSfx(on) {
+    state.sfx = !!on; persist();
+    if (state.sfx) unlock();
+    return state.sfx;
+  },
   unlock,
   /** VN 플레이 화면 진입/이탈 — 이탈 시 BGM 페이드아웃 */
   setActive(on) {
     active = !!on;
     if (active) { ensureCtx(); startScheduler(); }
     applyBus();
+    applySfxBus();
   },
   /** 장면 무드에 맞는 BGM 루프로 전환 (morning/noon·sunset/dusk/convenience·night/rain) */
   setScene(mood) {
     const k = moodKind(mood || 'noon');
     if (k !== kind) { kind = k; stepIdx = 0; chordIdx = 0; }
     active = true;
-    ensureCtx(); startScheduler(); applyBus();
+    ensureCtx(); startScheduler(); applyBus(); applySfxBus();
   },
   playSfx,
   toggleBgm() {

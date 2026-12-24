@@ -21,11 +21,11 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol9";
-import { HARU_STORY } from "./story-haru.js?v=kyodol9";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol9";
-import { vnAudio } from "./audio.js?v=kyodol9";
-import { POV_CARDS } from "./pov.js?v=kyodol9";
+} from "./defaults.js?v=kyodol10";
+import { HARU_STORY } from "./story-haru.js?v=kyodol10";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol10";
+import { vnAudio } from "./audio.js?v=kyodol10";
+import { POV_CARDS } from "./pov.js?v=kyodol10";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -532,6 +532,651 @@ function closePovReader() {
   $('vnPovReader')?.classList.remove('open');
   povReaderIdx = -1;
   resumeChoiceTimer();
+}
+
+/* ============================================================
+   4회차 — 통합 설정(⚙) · 관계·상태 대시보드(📊) · 프롤로그 스킵(⏭) · 세이브 JSON · 엔딩 카드(📸)
+   ============================================================ */
+
+/* ---------- 통합 설정 (localStorage: miyeonsi_settings_v1) ---------- */
+const VN_SETTINGS_KEY = 'miyeonsi_settings_v1';
+const VN_FONT_SIZES = [100, 125, 150];
+const VN_SETTINGS_DEFAULT = {
+  fontSize: 100, font: 'sans', dlgTheme: 'dark',
+  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false
+};
+let vnSettings = { ...VN_SETTINGS_DEFAULT };
+function vnClamp(v, lo, hi, dflt) { const n = Number(v); if (!Number.isFinite(n)) return dflt; return Math.max(lo, Math.min(hi, n)); }
+function loadVnSettings() {
+  const out = { ...VN_SETTINGS_DEFAULT };
+  try {
+    const raw = localStorage.getItem(VN_SETTINGS_KEY);
+    const o = raw ? JSON.parse(raw) : null;
+    if (o && typeof o === 'object') {
+      if (VN_FONT_SIZES.includes(Number(o.fontSize))) out.fontSize = Number(o.fontSize);
+      if (o.font === 'sans' || o.font === 'serif') out.font = o.font;
+      if (o.dlgTheme === 'dark' || o.dlgTheme === 'light') out.dlgTheme = o.dlgTheme;
+      out.typingSpeed = Math.round(vnClamp(o.typingSpeed, 1, 10, out.typingSpeed));
+      out.autoWait = Math.round(vnClamp(o.autoWait, 1, 10, out.autoWait));
+      out.bgmVol = Math.round(vnClamp(o.bgmVol, 0, 100, out.bgmVol));
+      out.sfxVol = Math.round(vnClamp(o.sfxVol, 0, 100, out.sfxVol));
+      if (typeof o.muted === 'boolean') out.muted = o.muted;
+    }
+  } catch (e) { console.warn('[miyeonsi] settings load', e); }
+  vnSettings = out;
+  return out;
+}
+function persistVnSettings() {
+  try { localStorage.setItem(VN_SETTINGS_KEY, JSON.stringify(vnSettings)); } catch (e) { console.warn('[miyeonsi] settings save', e); }
+}
+function typingIntervalMs() { return Math.max(4, Math.round(38 - vnSettings.typingSpeed * 2.5)); } // 10 → 13ms(기본) · 1 → 36ms
+function autoWaitMult() { return 0.4 + vnSettings.autoWait * 0.12; } // 5 → 1.0배(기본)
+function typingSpeedLabel(v) { return v >= 8 ? '빠름' : v >= 4 ? '보통' : '느림'; }
+function autoWaitLabel(v) { return v >= 8 ? '길게' : v >= 4 ? '보통' : '짧게'; }
+function applyVnSettings() {
+  const s = vnSettings; const root = document.documentElement;
+  root.dataset.vnFont = s.font;
+  root.dataset.vnDlg = s.dlgTheme;
+  root.style.setProperty('--vn-font-scale', String(s.fontSize / 100));
+  try { vnAudio.setVolumes({ bgmVol: s.bgmVol, sfxVol: s.sfxVol, muted: s.muted }); } catch (e) { console.warn('[miyeonsi] audio volume', e); }
+  syncVnControls();
+  renderSettingsValues();
+}
+function renderSettingsValues() {
+  const s = vnSettings;
+  document.querySelectorAll('#setFontSize [data-fs]').forEach(b => { const on = Number(b.dataset.fs) === s.fontSize; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  document.querySelectorAll('#setFont [data-font]').forEach(b => { const on = b.dataset.font === s.font; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  document.querySelectorAll('#setDlgTheme [data-dlg]').forEach(b => { const on = b.dataset.dlg === s.dlgTheme; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const ts = $('setTypingSpeed'); if (ts) ts.value = String(s.typingSpeed);
+  const aw = $('setAutoWait'); if (aw) aw.value = String(s.autoWait);
+  const bv = $('setBgmVol'); if (bv) bv.value = String(s.bgmVol);
+  const sv = $('setSfxVol'); if (sv) sv.value = String(s.sfxVol);
+  const tv = $('setTypingVal'); if (tv) tv.textContent = typingSpeedLabel(s.typingSpeed);
+  const av = $('setAutoVal'); if (av) av.textContent = autoWaitLabel(s.autoWait);
+  const bvv = $('setBgmVolVal'); if (bvv) bvv.textContent = `${s.bgmVol}%`;
+  const svv = $('setSfxVolVal'); if (svv) svv.textContent = `${s.sfxVol}%`;
+  const mute = $('setMute');
+  if (mute) { mute.classList.toggle('on', s.muted); mute.textContent = s.muted ? 'MUTE ON' : 'OFF'; mute.setAttribute('aria-pressed', s.muted ? 'true' : 'false'); }
+}
+function onVnSettingsChanged() { persistVnSettings(); applyVnSettings(); }
+function openVnSettings() {
+  if (!hasStory(activeCharId)) { toast('이 캐릭터는 아직 준비 중이에요.'); return; }
+  closeVnDrawer();
+  closeChapterMap();
+  closePovAlbum();
+  closeStatusDash();
+  clearTimeout(vnAutoTimer); // 모달 열림 중 AUTO/SKIP 자동 일시정지
+  renderSettingsValues();
+  $('vnSettingsBack')?.classList.add('open');
+  pauseChoiceTimer();
+}
+function closeVnSettings() {
+  const el = $('vnSettingsBack');
+  if (!el || !el.classList.contains('open')) return;
+  el.classList.remove('open');
+  if (currentView === 'play' && (vnAuto || vnSkip)) scheduleAuto();
+  resumeChoiceTimer();
+}
+
+/* ---------- 관계·상태 미니 대시보드 (현재 캐릭터 전용 · 극야↔쿄돌 격리) ---------- */
+function endingCountOf(cid) {
+  const list = endingsOf(cid); const got = getMeta().endings || {};
+  const achieved = list.filter(e => got[e.id]).length;
+  return { got: achieved, total: list.length, pct: list.length ? Math.round((achieved / list.length) * 100) : 0 };
+}
+function renderStatusDash() {
+  const cid = activeCharId;
+  const c = getChar(cid);
+  if (!c || !hasStory(cid)) return;
+  const map = chapterMapOf(cid);
+  const pov = povStateOf(cid);
+  const end = endingCountOf(cid);
+  const p = ensureProg(cid);
+  const aff = Math.max(0, Math.min(100, Number(p.aff) || 0));
+  const m = getMeta();
+  const compat = compatOf(m.mbti, cid);
+  const sub = $('vnStatusSub'); if (sub) sub.textContent = `${c.name} 전용 기록 · 챕터·속마음·엔딩 수치를 한눈에`;
+  const body = $('vnStatusBody'); if (!body) return;
+  body.innerHTML = `
+    <div class="stat-aff">
+      <div class="stat-aff-top"><span>현재 호감도</span><b>${aff}%</b></div>
+      <div class="stat-aff-track"><div class="stat-aff-fill" style="width:${aff}%"></div></div>
+      <div class="stat-aff-sub">♥ ${esc(c.name)} · 상성 ${m.mbti ? `${esc(compat.tone)} · ${esc(compat.diff)} (${esc(m.mbti)})` : '미설정'}</div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="sc-top"><span class="sc-ic">🗺</span><span class="sc-l">장면 달성률</span></div>
+        <span class="sc-v">${map.totalSeen} / ${map.totalScenes}</span>
+        <span class="sc-pct">${map.pct}% · 챕터 ${map.openedChapters} / ${map.groups.length}</span>
+        <div class="sc-track"><div class="sc-fill" style="width:${map.pct}%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="sc-top"><span class="sc-ic">💭</span><span class="sc-l">해금 속마음</span></div>
+        <span class="sc-v">${pov.unlocked} / ${pov.total}</span>
+        <span class="sc-pct">${pov.pct}%</span>
+        <div class="sc-track"><div class="sc-fill" style="width:${pov.pct}%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="sc-top"><span class="sc-ic">🏁</span><span class="sc-l">해금 엔딩</span></div>
+        <span class="sc-v">${end.got} / ${end.total}</span>
+        <span class="sc-pct">${end.pct}%</span>
+        <div class="sc-track"><div class="sc-fill" style="width:${end.pct}%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="sc-top"><span class="sc-ic">⭐</span><span class="sc-l">현재 진행</span></div>
+        <span class="sc-v">${esc(sceneLabelOf(cid, p.scene))}</span>
+        <span class="sc-pct">${p.ended ? '엔딩 도달 · ' + esc(p.endingId || '') : '진행 중'}</span>
+      </div>
+    </div>
+    <p class="stat-foot">모든 수치는 「${esc(c.name)}」의 기록만으로 계산돼요. 다른 캐릭터의 진행·속마음·엔딩과 섞이지 않아요.</p>`;
+}
+function openStatusDash() {
+  if (!hasStory(activeCharId)) { toast('이 캐릭터는 아직 준비 중이에요.'); return; }
+  closeVnDrawer();
+  closeChapterMap();
+  closePovAlbum();
+  closeVnSettings();
+  renderStatusDash();
+  $('vnStatusBack')?.classList.add('open');
+  pauseChoiceTimer();
+}
+function closeStatusDash() {
+  const el = $('vnStatusBack');
+  if (!el || !el.classList.contains('open')) return;
+  el.classList.remove('open');
+  if (currentView === 'play' && (vnAuto || vnSkip)) scheduleAuto();
+  resumeChoiceTimer();
+}
+
+/* ---------- ⏭ 프롤로그 스킵 — Ch.1 시작 시 Ch.2-1로 즉시 점프 (확인 모달 1회) ---------- */
+function prologueTargetScene(cid) {
+  if (!hasStory(cid)) return null;
+  const groups = chapterGroupsOf(cid);
+  const g = groups.find(x => x.key === 'Ch.2') || groups[1];
+  return g ? g.first : null;
+}
+function updatePrologueSkipButton(sc) {
+  const cid = activeCharId;
+  const p = state.progress?.[cid];
+  const show = !!(currentView === 'play' && sc && sc.ch === 'Ch.1' && hasStory(cid) && p && !p.ended && prologueTargetScene(cid));
+  ['vnSkipPrologueBtn', 'playSkipPrologueBtn'].forEach(id => {
+    const el = $(id); if (!el) return;
+    el.hidden = !show;
+    el.style.display = show ? '' : 'none';
+  });
+}
+function skipPrologue() {
+  const cid = activeCharId;
+  const c = getChar(cid);
+  if (!c || !hasStory(cid)) return;
+  const target = prologueTargetScene(cid);
+  const p = ensureProg(cid);
+  const sc = storyOf(cid).scenes[p.scene];
+  if (!target || p.ended || !sc || sc.ch !== 'Ch.1') return;
+  const tsc = storyOf(cid).scenes[target];
+  const info = sceneInfoOf(cid).meta[target];
+  closeVnDrawer();
+  showModal({
+    title: '⏭ 프롤로그 스킵',
+    msg: `Ch.1 프롤로그를 건너뛰고 「${info?.label || 'Ch.2-1'} · ${tsc?.title || ''}」으로 바로 이동할까요?\n현재 호감도(${p.aff}%)와 기록은 그대로 유지돼요.`,
+    buttons: [
+      { label: '취소', cls: 'ghost' },
+      { label: '⏭ 프롤로그 스킵', onClick: () => {
+          const pp = ensureProg(cid);
+          if (pp.ended) return;
+          goScene(cid, target);
+          markSceneSeen(cid, target);
+          toast(`프롤로그를 건너뛰고 ${c.name} · ${info?.label || 'Ch.2-1'}로 이동했어요.`);
+      } }
+    ]
+  });
+}
+
+/* ---------- 세이브 슬롯 라벨·일시(MM/DD HH:MM) + JSON 내보내기/불러오기 ---------- */
+function fmtShortDate(ms) {
+  if (!ms) return '';
+  try {
+    const d = new Date(Number(ms));
+    if (Number.isNaN(d.getTime())) return '';
+    const p = n => String(n).padStart(2, '0');
+    return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  } catch { return ''; }
+}
+function sceneLabelOf(cid, sceneId) {
+  if (!hasStory(cid)) return '';
+  const story = storyOf(cid);
+  const sc = story.scenes[sceneId];
+  if (!sc) return '';
+  const meta = sceneInfoOf(cid).meta[sceneId];
+  return `${meta?.label || sc.ch || ''}${sc.title ? ` · ${sc.title}` : ''}`;
+}
+function saveSlotRowHtml(cid, slot, s) {
+  if (!s) return `<div class="save-slot-row"><span class="ss-no">슬롯 ${slot}</span><span class="ss-empty">비어 있음</span></div>`;
+  return `<div class="save-slot-row filled"><span class="ss-no">슬롯 ${slot}</span><span class="ss-label">${esc(sceneLabelOf(cid, s.scene))}</span><span class="ss-meta">♥ ${esc(s.aff)} · ${esc(fmtShortDate(s.at))}</span></div>`;
+}
+const SAVE_EXPORT_APP = 'miyeonsi-save';
+const SAVE_EXPORT_VERSION = 1;
+function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+function sanitizeFlagMap(o) {
+  const out = {};
+  if (!isPlainObj(o)) return out;
+  Object.keys(o).slice(0, 60).forEach(k => {
+    const v = o[k];
+    const key = String(k).slice(0, 40);
+    if (typeof v === 'boolean' || typeof v === 'number') out[key] = v;
+    else if (typeof v === 'string') out[key] = v.slice(0, 80);
+  });
+  return out;
+}
+function sanitizeProgress(cid, raw) {
+  const story = storyOf(cid);
+  if (!isPlainObj(raw) || !story.scenes[raw.scene]) return null;
+  const endId = (typeof raw.endingId === 'string' && endingById(raw.endingId)) ? raw.endingId : null;
+  return {
+    scene: raw.scene,
+    line: Math.max(0, Math.floor(Number(raw.line) || 0)),
+    aff: Math.max(0, Math.min(100, Math.round(Number(raw.aff) || 0))),
+    flags: sanitizeFlagMap(raw.flags),
+    hiddenRoll: sanitizeFlagMap(raw.hiddenRoll),
+    ended: !!raw.ended,
+    endingId: endId
+  };
+}
+function buildSaveExport() {
+  const chars = {};
+  ['haru', 'kyodol'].forEach(cid => {
+    if (!hasStory(cid)) return;
+    const story = storyOf(cid);
+    const p = ensureProg(cid);
+    const seen = loadChapterSeen(cid);
+    const saves = {};
+    for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
+      const s = getSaveSlot(cid, i);
+      if (!s || !story.scenes[s.scene]) continue;
+      saves[String(i)] = {
+        charId: cid, scene: s.scene, line: Math.max(0, Math.floor(Number(s.line) || 0)),
+        aff: Math.max(0, Math.min(100, Math.round(Number(s.aff) || 0))),
+        flags: sanitizeFlagMap(s.flags), hiddenRoll: sanitizeFlagMap(s.hiddenRoll),
+        coins: Math.max(0, Math.floor(Number(s.coins) || 0)),
+        place: String(s.place || '').slice(0, 80), at: Number(s.at) || Date.now()
+      };
+    }
+    chars[cid] = {
+      charId: cid,
+      progress: {
+        scene: p.scene, line: Math.max(0, Math.floor(Number(p.line) || 0)),
+        aff: Math.max(0, Math.min(100, Math.round(Number(p.aff) || 0))),
+        flags: sanitizeFlagMap(p.flags), hiddenRoll: sanitizeFlagMap(p.hiddenRoll),
+        ended: !!p.ended, endingId: p.endingId || null
+      },
+      chapterSeen: Object.keys(seen).filter(id => story.scenes[id]),
+      saves
+    };
+  });
+  const m = getMeta();
+  return {
+    app: SAVE_EXPORT_APP, version: SAVE_EXPORT_VERSION, exportedAt: Date.now(),
+    activeCharId: activeCharId === 'kyodol' ? 'kyodol' : 'haru',
+    chars,
+    meta: {
+      coins: m.coins, mbti: m.mbti || '', mbtiChanges: m.mbtiChanges,
+      endings: { ...(m.endings || {}) }, inv: { save: m.inv.save, question: m.inv.question }
+    }
+  };
+}
+function triggerDownload(url, filename) {
+  try {
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { console.warn('[miyeonsi] download', e); }
+}
+function exportSaveJson() {
+  try {
+    const data = buildSaveExport();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const d = new Date(); const p = n => String(n).padStart(2, '0');
+    const name = `miyeonsi-save-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+    triggerDownload(url, name);
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 5000);
+    toast('세이브 JSON 파일을 내보냈어요.');
+  } catch (e) { console.warn('[miyeonsi] save export', e); toast('세이브 내보내기에 실패했어요.'); }
+}
+function validateSaveImport(data) {
+  if (!isPlainObj(data) || data.app !== SAVE_EXPORT_APP || Number(data.version) !== SAVE_EXPORT_VERSION) {
+    return { ok: false, error: '팔레트 : 미연시 세이브 JSON 파일이 아니에요.' };
+  }
+  if (!isPlainObj(data.chars)) return { ok: false, error: '저장된 캐릭터 데이터가 없어요.' };
+  const out = { chars: {}, meta: null };
+  for (const key of Object.keys(data.chars)) {
+    const block = data.chars[key];
+    const cid = block && block.charId;
+    if (cid !== 'haru' && cid !== 'kyodol') return { ok: false, error: '알 수 없는 캐릭터 ID예요. (charId 검증 실패)' };
+    if (key !== cid) return { ok: false, error: 'charId와 캐릭터 키가 일치하지 않아요.' };
+    if (!hasStory(cid)) continue;
+    const story = storyOf(cid);
+    const prog = sanitizeProgress(cid, block.progress);
+    if (!prog) return { ok: false, error: `「${cid}」 진행 데이터의 장면이 올바르지 않아요.` };
+    const seen = Array.isArray(block.chapterSeen)
+      ? [...new Set(block.chapterSeen.filter(x => typeof x === 'string' && story.scenes[x]))]
+      : [];
+    const saves = {};
+    if (isPlainObj(block.saves)) {
+      Object.keys(block.saves).forEach(slotKey => {
+        const slot = Number(slotKey);
+        const s2 = block.saves[slotKey];
+        if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SAVE_SLOTS || !isPlainObj(s2)) return;
+        if (s2.charId !== cid || !story.scenes[s2.scene]) return;
+        saves[String(slot)] = {
+          charId: cid, scene: s2.scene,
+          line: Math.max(0, Math.floor(Number(s2.line) || 0)),
+          aff: Math.max(0, Math.min(100, Math.round(Number(s2.aff) || 0))),
+          flags: sanitizeFlagMap(s2.flags), hiddenRoll: sanitizeFlagMap(s2.hiddenRoll),
+          coins: Math.max(0, Math.floor(Number(s2.coins) || 0)),
+          place: String(s2.place || '').slice(0, 80), at: Number(s2.at) || Date.now()
+        };
+      });
+    }
+    out.chars[cid] = { progress: prog, chapterSeen: seen, saves };
+  }
+  if (!Object.keys(out.chars).length) return { ok: false, error: '불러올 수 있는 캐릭터 데이터가 없어요.' };
+  if (isPlainObj(data.meta)) {
+    const dm = data.meta;
+    const endings = {};
+    if (isPlainObj(dm.endings)) {
+      Object.keys(dm.endings).slice(0, 40).forEach(id => { if (endingById(id)) endings[id] = Number(dm.endings[id]) || Date.now(); });
+    }
+    out.meta = {
+      coins: Math.max(0, Math.floor(Number(dm.coins) || 0)),
+      mbti: MBTI_LIST.includes(dm.mbti) ? dm.mbti : '',
+      mbtiChanges: Math.max(0, Math.floor(Number(dm.mbtiChanges) || 0)),
+      endings,
+      inv: {
+        save: Math.max(0, Math.floor(Number(dm.inv?.save) || 0)),
+        question: Math.max(0, Math.floor(Number(dm.inv?.question) || 0))
+      }
+    };
+  }
+  return { ok: true, data: out };
+}
+function applySaveImport(parsed) {
+  const m = metaRaw();
+  const nextSaves = { ...(m.saves || {}) };
+  Object.keys(parsed.chars).forEach(cid => {
+    if (!hasStory(cid)) return;
+    const block = parsed.chars[cid];
+    Object.keys(nextSaves).forEach(k => {
+      if (k.startsWith(cid + ':')) { delete nextSaves[k]; return; }
+      const sv = nextSaves[k];
+      if (sv && (sv.charId || 'haru') === cid) delete nextSaves[k];
+    });
+    Object.keys(block.saves).forEach(slot => { nextSaves[`${cid}:${slot}`] = { ...block.saves[slot], charId: cid }; });
+    state.progress = { ...(state.progress || {}), [cid]: { ...block.progress } };
+    chapterSeenCache[cid] = {};
+    block.chapterSeen.forEach(id => { chapterSeenCache[cid][id] = true; });
+    persistChapterSeen(cid);
+  });
+  const patch = { saves: nextSaves };
+  if (parsed.meta) {
+    patch.coins = parsed.meta.coins;
+    patch.mbti = parsed.meta.mbti;
+    patch.mbtiChanges = parsed.meta.mbtiChanges;
+    patch.endings = parsed.meta.endings;
+    patch.inv = parsed.meta.inv;
+  }
+  state.progress = { ...(state.progress || {}), meta: { ...m, ...patch } };
+  saveProgress({ immediate: true });
+  resetVnTransient();
+  renderAll();
+  toast('세이브 데이터를 불러왔어요!');
+}
+function triggerSaveImport() {
+  const input = $('saveImportFile');
+  if (!input) { toast('파일 선택을 열 수 없어요.'); return; }
+  try { input.value = ''; input.click(); } catch (e) { console.warn('[miyeonsi] import trigger', e); }
+}
+function handleSaveImportFile(file) {
+  if (!file) return;
+  if (file.size > 512 * 1024) { toast('세이브 파일이 너무 커요 (최대 512KB).'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data = null;
+    try { data = JSON.parse(String(reader.result || '')); } catch { showModal({ title: '세이브 불러오기 실패', msg: 'JSON 파일을 읽을 수 없어요. 내보낸 세이브 파일인지 확인해 주세요.', buttons: [{ label: '확인' }] }); return; }
+    const res = validateSaveImport(data);
+    if (!res.ok) { showModal({ title: '세이브 불러오기 실패', msg: res.error, buttons: [{ label: '확인' }] }); return; }
+    const lines = Object.keys(res.data.chars).map(cid => {
+      const ch = getChar(cid); const b = res.data.chars[cid];
+      return `· ${ch?.name || cid}: ${sceneLabelOf(cid, b.progress.scene)} · 호감도 ${b.progress.aff} · 세이브 ${Object.keys(b.saves).length}개 · 열람 ${b.chapterSeen.length}/39`;
+    }).join('\n');
+    showModal({
+      title: '세이브 JSON 불러오기',
+      msg: `아래 데이터를 현재 기록에 덮어쓸까요?\n\n${lines}\n\n(엔딩·코인·MBTI도 파일에 있으면 함께 복원돼요.)`,
+      buttons: [
+        { label: '취소', cls: 'ghost' },
+        { label: '불러오기', onClick: () => applySaveImport(res.data) }
+      ]
+    });
+  };
+  reader.onerror = () => toast('세이브 파일을 읽지 못했어요.');
+  reader.readAsText(file, 'utf-8');
+}
+function confirmLoadFromSlot(slot) {
+  const c = getChar(activeCharId);
+  const s = getSaveSlot(c.id, slot);
+  if (!s || (s.charId && s.charId !== c.id)) return;
+  showModal({
+    title: `슬롯 ${slot} 불러오기`,
+    msg: `「${c.name}」 · ${sceneLabelOf(c.id, s.scene)} · 호감도 ${s.aff} · ${fmtShortDate(s.at)}\n\n지금 진행 중인 장면과 호감도가 이 세이브로 덮어써집니다. 불러올까요?`,
+    buttons: [
+      { label: '취소', cls: 'ghost' },
+      { label: '불러오기', onClick: () => doLoadFromSlot(slot) }
+    ]
+  });
+}
+
+/* ---------- 📸 엔딩 카드 저장 (Canvas 1080×1350 · PNG · 로컬 렌더 $0) ---------- */
+const ENDCARD_W = 1080, ENDCARD_H = 1350;
+let endCardUrl = null;
+function endingCardExpr(cid, e) {
+  const cf = charExpr(cid);
+  const type = e?.type || '노말';
+  let want;
+  if (cid === 'kyodol') want = type === '맥스' ? 'blush' : type === '히든' ? 'smile' : type === '노말' ? 'smile' : 'pout';
+  else want = type === '맥스' ? 'flustered' : type === '히든' ? 'hidden' : type === '노말' ? 'smirk' : 'cold';
+  return cf.expr[want] || cf.expr.default;
+}
+function loadCanvasImage(src) {
+  return new Promise(resolve => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = () => resolve(null);
+    im.src = src;
+  });
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+async function buildEndingCard(cid, e, p) {
+  const c = getChar(cid);
+  if (!c || !e) return null;
+  const cv = document.createElement('canvas');
+  cv.width = ENDCARD_W; cv.height = ENDCARD_H;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return null;
+  const W = ENDCARD_W, H = ENDCARD_H;
+  const ky = cid === 'kyodol';
+  const th = ky
+    ? { a: '#0b1326', b: '#17284a', c: '#2e1d16', line: '#e9c27a', accent: '#ff9a5a', accent2: '#f2c66d', title: '#fff3dd', soft: 'rgba(255,214,170,.18)' }
+    : { a: '#0a1124', b: '#172244', c: '#2c1638', line: '#f0c987', accent: '#f486b0', accent2: '#8fd0ff', title: '#fff2f8', soft: 'rgba(255,170,210,.18)' };
+  // 1) 배경 그라데이션
+  let g = ctx.createLinearGradient(0, 0, W * 0.35, H);
+  g.addColorStop(0, th.a); g.addColorStop(0.55, th.b); g.addColorStop(1, th.c);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // 2) 앰비언트 글로우
+  const glow = (x, y, r, col) => {
+    const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  };
+  glow(W * 0.78, 220, 520, ky ? 'rgba(255,154,90,.26)' : 'rgba(244,134,176,.28)');
+  glow(W * 0.16, 620, 480, ky ? 'rgba(233,194,122,.16)' : 'rgba(143,208,255,.2)');
+  glow(W * 0.5, 1180, 560, ky ? 'rgba(255,190,120,.12)' : 'rgba(255,140,190,.14)');
+  // 3) 비네트
+  const vg = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.25, W / 2, H * 0.5, H * 0.78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,5,12,.62)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  // 4) 장식 프레임 — 이중 헤어라인 + 코너 다이아
+  ctx.save();
+  ctx.strokeStyle = 'rgba(240,201,135,.6)'; ctx.lineWidth = 2.5;
+  roundRectPath(ctx, 42, 42, W - 84, H - 84, 34); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1;
+  roundRectPath(ctx, 58, 58, W - 116, H - 116, 24); ctx.stroke();
+  ctx.fillStyle = th.line;
+  [[42, 42], [W - 42, 42], [42, H - 42], [W - 42, H - 42]].forEach(([x, y]) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-7, -7, 14, 14); ctx.restore();
+  });
+  ctx.restore();
+  // 5) 캐릭터 표정 컷
+  const im = await loadCanvasImage(endingCardExpr(cid, e));
+  const rg2 = ctx.createRadialGradient(W / 2, 470, 40, W / 2, 470, 430);
+  rg2.addColorStop(0, th.soft); rg2.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rg2; ctx.beginPath(); ctx.arc(W / 2, 470, 430, 0, Math.PI * 2); ctx.fill();
+  if (im && im.naturalWidth) {
+    const maxH = 720, maxW = 600;
+    const sc = Math.min(maxW / im.naturalWidth, maxH / im.naturalHeight);
+    const dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+    const dx = (W - dw) / 2, dy = 860 - dh;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 24;
+    ctx.drawImage(im, dx, dy, dw, dh);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,.3)';
+    ctx.font = '700 36px "Jua","Pretendard",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(c.name || '', W / 2, 470);
+  }
+  // 하단 페이드 — 텍스트 영역과 자연스럽게 연결
+  const fade = ctx.createLinearGradient(0, 700, 0, 880);
+  fade.addColorStop(0, 'rgba(9,15,32,0)'); fade.addColorStop(1, 'rgba(9,15,32,.96)');
+  ctx.fillStyle = fade; ctx.fillRect(0, 700, W, 180);
+  // 6) 상단 브랜드 · 날짜
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  ctx.fillStyle = th.line; ctx.font = '700 28px "Pretendard","Noto Sans KR",sans-serif';
+  ctx.fillText('◆ 팔레트 : 미연시', 88, 108);
+  const dt = new Date(Number(p?.endedAt) || Date.now()); const pad2 = n => String(n).padStart(2, '0');
+  ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.font = '600 22px "Pretendard","Noto Sans KR",sans-serif';
+  ctx.fillText(`${dt.getFullYear()}.${pad2(dt.getMonth() + 1)}.${pad2(dt.getDate())}`, W - 88, 106);
+  // 7) 엔딩 타입 배지
+  const badge = `${e.type} 엔딩 · ${e.icon || ''}`;
+  ctx.font = '800 27px "Pretendard","Noto Sans KR",sans-serif';
+  const bw = ctx.measureText(badge).width + 64, bh = 54, bx = (W - bw) / 2, by = 866;
+  const bg = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+  bg.addColorStop(0, th.accent); bg.addColorStop(1, th.accent2);
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = bg; roundRectPath(ctx, bx, by, bw, bh, 27); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#141a26'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(badge, W / 2, by + bh / 2 + 1);
+  // 8) 엔딩 타이틀 — 한 줄에 맞게 폰트 크기 자동 축소
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+  ctx.fillStyle = th.title;
+  let titleSize = 58;
+  const fitFont = () => ctx.font = `700 ${titleSize}px "Jua","Pretendard","Noto Sans KR",sans-serif`;
+  fitFont();
+  const titleTxt = String(e.name || '');
+  while (titleSize > 36 && ctx.measureText(titleTxt).width > 900) { titleSize -= 2; fitFont(); }
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
+  ctx.fillText(titleTxt, W / 2, 1012);
+  ctx.restore();
+  // 9) 최종 호감도 %
+  const aff = Math.max(0, Math.min(100, Math.round(Number(p?.aff) || 0)));
+  ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,.74)'; ctx.font = '700 24px "Pretendard","Noto Sans KR",sans-serif';
+  ctx.fillText('최종 호감도', 142, 1074);
+  ctx.textAlign = 'right'; ctx.fillStyle = th.accent; ctx.font = '700 42px "Jua","Pretendard","Noto Sans KR",sans-serif';
+  ctx.fillText(`♥ ${aff}%`, 938, 1076);
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,.14)'; roundRectPath(ctx, 140, 1092, 800, 22, 11); ctx.fill();
+  if (aff > 0) {
+    ctx.save(); roundRectPath(ctx, 140, 1092, 800, 22, 11); ctx.clip();
+    const fg = ctx.createLinearGradient(140, 0, 940, 0);
+    fg.addColorStop(0, '#ffd3e4'); fg.addColorStop(1, th.accent);
+    ctx.fillStyle = fg; ctx.fillRect(140, 1092, 800 * (aff / 100), 22);
+    ctx.restore();
+  }
+  ctx.restore();
+  // 10) 수치 3종 — 장면 달성률 · 해금 속마음 · 해금 엔딩
+  const map = chapterMapOf(cid);
+  const pov = povStateOf(cid);
+  const end = endingCountOf(cid);
+  const stats = [
+    { label: `장면 ${map.totalSeen} / ${map.totalScenes}`, value: `${map.pct}%`, sub: '장면 달성률' },
+    { label: '해금 속마음', value: `${pov.unlocked} / ${pov.total}`, sub: `속마음 ${pov.pct}%` },
+    { label: '해금 엔딩', value: `${end.got} / ${end.total}`, sub: `엔딩 ${end.pct}%` }
+  ];
+  const cw = 258, gap = 16, cx0 = (W - (cw * 3 + gap * 2)) / 2, cy = 1134, chh = 86;
+  stats.forEach((st, i) => {
+    const x = cx0 + i * (cw + gap);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,.06)';
+    roundRectPath(ctx, x, cy, cw, chh, 18); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1.5;
+    roundRectPath(ctx, x, cy, cw, chh, 18); ctx.stroke();
+    ctx.restore();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.font = '700 18px "Pretendard","Noto Sans KR",sans-serif';
+    ctx.fillText(st.label, x + cw / 2, cy + 28);
+    ctx.fillStyle = th.title; ctx.font = '700 32px "Jua","Pretendard","Noto Sans KR",sans-serif';
+    ctx.fillText(st.value, x + cw / 2, cy + 68);
+  });
+  // 11) 브랜드 URL
+  ctx.textAlign = 'center'; ctx.fillStyle = th.line;
+  ctx.font = '800 30px "Pretendard","Noto Sans KR",sans-serif';
+  ctx.save();
+  try { ctx.letterSpacing = '1px'; } catch {}
+  ctx.fillText('miyeonsi-user.vercel.app', W / 2, 1276);
+  ctx.restore();
+  return cv;
+}
+function endingCardBlob(cv) {
+  return new Promise(resolve => {
+    try { cv.toBlob(b => resolve(b), 'image/png'); } catch (e) { console.warn('[miyeonsi] toBlob', e); resolve(null); }
+  });
+}
+function showEndingCardPreview(url, filename) {
+  const img = $('vnEndCardImg'); if (img) img.src = url;
+  const dl = $('vnEndCardDownload'); if (dl) { dl.href = url; dl.download = filename; }
+  $('vnEndCardBack')?.classList.add('open');
+}
+function closeEndingCardPreview() { $('vnEndCardBack')?.classList.remove('open'); }
+async function saveEndingCard(cid, e, p) {
+  const c = getChar(cid);
+  if (!c || !e) return;
+  toast('📸 엔딩 카드를 만드는 중…');
+  try {
+    const cv = await buildEndingCard(cid, e, p);
+    if (!cv) { toast('엔딩 카드 생성에 실패했어요.'); return; }
+    const blob = await endingCardBlob(cv);
+    if (!blob) { toast('PNG 변환에 실패했어요.'); return; }
+    const url = URL.createObjectURL(blob);
+    const filename = `miyeonsi-ending-${cid}-${String(e.id || 'ending').replace(/^k_/, '')}.png`;
+    showEndingCardPreview(url, filename);
+    triggerDownload(url, filename);
+    if (endCardUrl && endCardUrl !== url) { try { URL.revokeObjectURL(endCardUrl); } catch {} }
+    endCardUrl = url;
+    window.__miyeonsiEndCard = { w: ENDCARD_W, h: ENDCARD_H, bytes: blob.size, type: blob.type, cid, endingId: e.id, url };
+    toast('📸 엔딩 카드 PNG를 저장했어요!');
+  } catch (err) {
+    console.warn('[miyeonsi] ending card', err);
+    toast('엔딩 카드 생성 중 문제가 생겼어요.');
+  }
 }
 
 function esc(s) {
@@ -1577,23 +2222,31 @@ function openSaveSheet() {
   if (meta.inv.save < 1) {
     showModal({
       title: '세이브 아이템이 없어요',
-      msg: `세이브 아이템은 슬레이트 2개(프로토타입 예시값)로 구매할 수 있어요.\n원하는 분기를 슬롯에 저장하고 언제든 불러올 수 있어요.`,
-      buttons: [{ label: '닫기', cls: 'ghost' }, { label: '2개로 구매하기', onClick: () => buyItem('save', () => openSaveSheet()) }]
+      msg: `세이브 아이템은 슬레이트 2개(프로토타입 예시값)로 구매할 수 있어요.\n원하는 분기를 슬롯에 저장하고 언제든 불러올 수 있어요.\n\n세이브 데이터는 JSON 파일로 내보내기·불러오기도 할 수 있어요 (무료).`,
+      buttons: [
+        { label: '닫기', cls: 'ghost' },
+        { label: '2개로 구매하기', onClick: () => buyItem('save', () => openSaveSheet()) },
+        { label: '⬇ JSON 내보내기', cls: 'ghost', onClick: () => exportSaveJson() },
+        { label: '⬆ JSON 불러오기', cls: 'ok', onClick: () => triggerSaveImport() }
+      ]
     });
     return;
   }
   const p = ensureProg(c.id);
-  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">현재: <strong>${esc(storyOf(c.id).scenes[p.scene]?.place || '')}</strong> · 호감도 ${p.aff} · 코인 ${meta.coins}<br>「${esc(c.name)}」 전용 슬롯이에요. 저장할 슬롯을 선택하세요. (보유 세이브 아이템 ${meta.inv.save}개)</div>`;
-  for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
-    const s = getSaveSlot(c.id, i);
-    html += `<div style="margin-top:8px;text-align:left;font-size:12px;color:#63738c;">슬롯 ${i}: ${s ? `${esc(s.place || s.scene)} · 호감도 ${s.aff} · ${esc(fmtTime(s.at))}` : '비어 있음'}</div>`;
-  }
+  let html = `<div class="save-sheet-head">현재: <strong>${esc(sceneLabelOf(c.id, p.scene))}</strong> · 호감도 ${p.aff} · 코인 ${meta.coins}<br>「${esc(c.name)}」 전용 슬롯이에요. 저장할 슬롯을 선택하세요. (보유 세이브 아이템 ${meta.inv.save}개)</div>`;
+  for (let i = 1; i <= MAX_SAVE_SLOTS; i++) html += saveSlotRowHtml(c.id, i, getSaveSlot(c.id, i));
+  html += `<div class="save-io-row"><span class="save-io-note">세이브 데이터를 파일(JSON)로 옮길 수 있어요 · 무료</span></div>`;
   showSheet('세이브 슬롯 선택', html, (actions) => {
     for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
       const btn = document.createElement('button'); btn.className = 'btn sm ok'; btn.textContent = `슬롯 ${i}에 저장`;
       btn.onclick = () => { closeModal(); doSaveToSlot(i); };
       actions.appendChild(btn);
     }
+    const exp = document.createElement('button'); exp.className = 'btn sm ghost'; exp.textContent = '⬇ 세이브 JSON 내보내기';
+    exp.onclick = () => { closeModal(); exportSaveJson(); };
+    const imp = document.createElement('button'); imp.className = 'btn sm ok'; imp.textContent = '⬆ 세이브 JSON 불러오기';
+    imp.onclick = () => { closeModal(); triggerSaveImport(); };
+    actions.appendChild(exp); actions.appendChild(imp);
   });
 }
 function doSaveToSlot(slot) {
@@ -1610,21 +2263,38 @@ function doSaveToSlot(slot) {
   saves[saveSlotKey(c.id, slot)] = { scene: p.scene, line: p.line, aff: p.aff, flags: { ...p.flags }, hiddenRoll: { ...p.hiddenRoll }, coins: meta.coins, place: storyOf(c.id).scenes[p.scene]?.place || '', at: Date.now(), charId: c.id };
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), inv, saves } };
   saveProgress({ immediate: true });
-  toast(`슬롯 ${slot}에 저장했어요! (세이브 아이템 사용)`);
+  toast(`슬롯 ${slot}에 저장했어요! (${sceneLabelOf(c.id, p.scene)})`);
   renderAll();
 }
 function openLoadSheet() {
   const c = getChar(activeCharId);
   const list = saveSlotsOf(c.id);
-  if (!list.length) { showModal({ title: '불러올 세이브가 없어요', msg: `「${c.name}」 루트에 저장된 세이브가 없어요.\n스토리 중 「세이브 아이템 사용」으로 원하는 분기를 저장해 보세요.`, buttons: [{ label: '확인' }] }); return; }
-  let html = `<div style="text-align:left;font-size:13px;line-height:1.6;">「${esc(c.name)}」 루트 세이브예요. 불러오기는 무료예요. 슬롯을 선택하세요.</div>`;
-  list.forEach(({ slot: k, data: s }) => { html += `<div style="margin-top:8px;text-align:left;font-size:12px;color:#63738c;">슬롯 ${k}: ${esc(s.place || s.scene)} · 호감도 ${s.aff} · 코인 ${s.coins ?? 0} · ${esc(fmtTime(s.at))}</div>`; });
+  if (!list.length) {
+    showModal({
+      title: '불러올 세이브가 없어요',
+      msg: `「${c.name}」 루트에 저장된 세이브가 없어요.\n스토리 중 「세이브 아이템 사용」으로 원하는 분기를 저장해 보세요.\n\n전에 내보낸 JSON 파일이 있다면 여기서 불러올 수 있어요.`,
+      buttons: [
+        { label: '확인', cls: 'ghost' },
+        { label: '⬆ 세이브 JSON 불러오기', cls: 'ok', onClick: () => triggerSaveImport() },
+        { label: '⬇ 세이브 JSON 내보내기', cls: 'ghost', onClick: () => exportSaveJson() }
+      ]
+    });
+    return;
+  }
+  let html = `<div class="save-sheet-head">「${esc(c.name)}」 루트 세이브예요. 불러오기는 무료예요. 슬롯을 선택하세요.<br>슬롯을 누르면 확인창을 거쳐 불러와요.</div>`;
+  list.forEach(({ slot: k, data: s }) => { html += saveSlotRowHtml(c.id, k, s); });
+  html += `<div class="save-io-row"><span class="save-io-note">세이브 데이터를 파일(JSON)로 옮길 수 있어요 · 무료</span></div>`;
   showSheet('세이브 불러오기', html, (actions) => {
     list.forEach(({ slot: k }) => {
       const btn = document.createElement('button'); btn.className = 'btn sm ghost'; btn.textContent = `슬롯 ${k} 불러오기`;
-      btn.onclick = () => { closeModal(); doLoadFromSlot(k); };
+      btn.onclick = () => { closeModal(); confirmLoadFromSlot(k); };
       actions.appendChild(btn);
     });
+    const exp = document.createElement('button'); exp.className = 'btn sm ghost'; exp.textContent = '⬇ 세이브 JSON 내보내기';
+    exp.onclick = () => { closeModal(); exportSaveJson(); };
+    const imp = document.createElement('button'); imp.className = 'btn sm ok'; imp.textContent = '⬆ 세이브 JSON 불러오기';
+    imp.onclick = () => { closeModal(); triggerSaveImport(); };
+    actions.appendChild(exp); actions.appendChild(imp);
   });
 }
 function doLoadFromSlot(slot) {
@@ -1635,7 +2305,7 @@ function doLoadFromSlot(slot) {
   const p = { scene: story.scenes[s.scene] ? s.scene : story.start, line: 0, aff: Number(s.aff || 20), flags: { ...(s.flags || {}) }, hiddenRoll: { ...(s.hiddenRoll || {}) }, ended: false, endingId: null };
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), coins: Number(s.coins ?? getMeta().coins) }, [c.id]: p };
   saveProgress({ immediate: true });
-  toast(`슬롯 ${slot} 불러왔어요!`);
+  toast(`슬롯 ${slot} 불러왔어요! (${sceneLabelOf(c.id, p.scene)})`);
   renderAll();
 }
 
@@ -1857,6 +2527,7 @@ function renderStory(c) {
     $('compatChip').className = 'compat-chip compat-미설정 on-dark';
     $('dialogueBox').onclick = null;
     endEl.style.display = 'none';
+    updatePrologueSkipButton(null);
     return;
   }
 
@@ -1866,6 +2537,7 @@ function renderStory(c) {
   const scId = p.scene;
   const sc = story.scenes[scId] || story.scenes[story.start];
   markSceneSeen(c.id, scId); // 챕터 타임라인 열람 기록 (캐릭터별 localStorage 격리)
+  updatePrologueSkipButton(p.ended ? null : sc); // ⏭ 프롤로그 스킵 — Ch.1에서만 표시
   const m = getMeta();
   const compat = compatOf(m.mbti, c.id);
 
@@ -1938,6 +2610,9 @@ function renderStory(c) {
         <p class="muted">최종 호감도 ${p.aff} · 상성 ${compat.tone}/${compat.diff} (${esc(m.mbti || '미설정')})</p>
         ${String(e.id).endsWith('max_promise') ? '<div class="ec-note">💡 호감도 100 ≠ 결혼 — 호감도 MAX 전용 엔딩이에요</div>' : ''}
         ${cards.length ? `<div class="ec-note">🖼 획득 카드: ${cards.map(x => `[${esc(x.tier)}] ${esc(x.name)}`).join(' · ')}</div>` : ''}
+        <div class="ec-share-row">
+          <button class="btn ec-share" id="endShareCard" type="button" title="현재 캐릭터 표정 컷·엔딩 타이틀·호감도·달성률을 담은 SNS용 카드 이미지(1080×1350 PNG)로 저장">📸 엔딩 카드 저장</button>
+        </div>
         <div class="ec-retry">
           <button class="btn ec-retry-map" id="endRetryMap">🗺 다른 선택지로 재도전</button>
           <button class="btn ghost ec-retry-reset" id="endReplay">↺ 처음부터</button>
@@ -1952,6 +2627,7 @@ function renderStory(c) {
       endingEnterPending = false;
       endEl.classList.remove('end-enter'); void endEl.offsetWidth; endEl.classList.add('end-enter');
     }
+    $('endShareCard').onclick = () => { saveEndingCard(c.id, e, p); };
     $('endRetryMap').onclick = () => { openChapterMap(); };
     $('endToCollection').onclick = () => { collectionCharId = c.id; collectionTab = 'endings'; switchView('collection'); };
     $('endToCards').onclick = () => { collectionCharId = c.id; collectionTab = 'cards'; switchView('collection'); };
@@ -2083,6 +2759,8 @@ function choiceTimerBlocked() {
   if ($('vnLogBack')?.classList.contains('open')) return true;
   if ($('vnMapBack')?.classList.contains('open')) return true;
   if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return true;
+  if ($('vnSettingsBack')?.classList.contains('open') || $('vnStatusBack')?.classList.contains('open')) return true;
+  if ($('vnEndCardBack')?.classList.contains('open')) return true;
   if ($('vnDrawer')?.classList.contains('open')) return true;
   return false;
 }
@@ -2208,8 +2886,8 @@ function startTyping(text, cb) {
   const dbox = $('dialogueBox'); if (dbox) dbox.classList.add('typing');
   if (vnSkip) { finishTyping(); return; }
   let i = 0;
-  // 타이핑: 경쾌하게 (18ms → 13ms, 약 1.4배) — 클릭으로 즉시 완성하지 않고 자연스럽게 출력
-  const TYPING_MS = 13;
+  // 타이핑 속도 — 통합 설정(⚙)의 텍스트 속도 슬라이더로 조절 (기본 10 = 13ms)
+  const TYPING_MS = typingIntervalMs();
   vnTyping = setInterval(() => {
     i += 1;
     if (i >= vnFullText.length) { finishTyping(); return; }
@@ -2224,6 +2902,8 @@ function scheduleAuto() {
   if ($('vnLogBack')?.classList.contains('open')) return;
   if ($('vnMapBack')?.classList.contains('open')) return;
   if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return;
+  if ($('vnSettingsBack')?.classList.contains('open') || $('vnStatusBack')?.classList.contains('open')) return; // 설정·상태 모달 열림 중 AUTO/SKIP 일시정지
+  if ($('vnEndCardBack')?.classList.contains('open')) return;
   const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended || !vnTypingDone) return;
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
@@ -2231,7 +2911,8 @@ function scheduleAuto() {
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
   if (li >= lines.length - 1 && hasChoices) return; // 선택지에서 정지
-  const wait = vnSkip ? 110 : Math.max(1500, (vnFullText.length || 20) * 48 + 600);
+  const baseWait = Math.max(1500, (vnFullText.length || 20) * 48 + 600);
+  const wait = vnSkip ? 110 : Math.max(1200, Math.round(baseWait * autoWaitMult()));
   vnAutoTimer = setTimeout(() => { if (vnAuto || vnSkip) advanceStory(); }, wait);
 }
 
@@ -2241,6 +2922,8 @@ function advanceStory() {
   if ($('vnLogBack')?.classList.contains('open')) return;
   if ($('vnMapBack')?.classList.contains('open')) return;
   if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return;
+  if ($('vnSettingsBack')?.classList.contains('open') || $('vnStatusBack')?.classList.contains('open')) return;
+  if ($('vnEndCardBack')?.classList.contains('open')) return;
   const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended) return;
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
@@ -2307,6 +2990,9 @@ function resetVnTransient() {
   $('vnMapBack')?.classList.remove('open');
   $('vnPovBack')?.classList.remove('open');
   $('vnPovReader')?.classList.remove('open');
+  $('vnSettingsBack')?.classList.remove('open');
+  $('vnStatusBack')?.classList.remove('open');
+  $('vnEndCardBack')?.classList.remove('open');
   povReaderIdx = -1;
   $('vnDrawer')?.classList.remove('open');
   $('vnDrawerScrim')?.classList.remove('open');
@@ -2901,10 +3587,33 @@ $('vnPovBack')?.addEventListener('click', (e) => { if (e.target === $('vnPovBack
 $('vnPovReaderBack')?.addEventListener('click', closePovReader);
 $('vnPovReaderClose')?.addEventListener('click', closePovAlbum);
 $('vnPovReader')?.addEventListener('click', (e) => { if (e.target === $('vnPovReader')) closePovReader(); });
+/* 4회차 — ⚙ 통합 설정 · 📊 관계·상태 · ⏭ 프롤로그 스킵 · 📸 엔딩 카드 미리보기 · ⬇⬆ 세이브 JSON */
+$('vnSettingsTopBtn')?.addEventListener('click', openVnSettings);
+$('playSettingsBtn')?.addEventListener('click', openVnSettings);
+$('vnSettingsClose')?.addEventListener('click', closeVnSettings);
+$('vnSettingsBack')?.addEventListener('click', (e) => { if (e.target === $('vnSettingsBack')) closeVnSettings(); });
+$('vnStatusTopBtn')?.addEventListener('click', openStatusDash);
+$('playStatusBtn')?.addEventListener('click', openStatusDash);
+$('vnStatusClose')?.addEventListener('click', closeStatusDash);
+$('vnStatusBack')?.addEventListener('click', (e) => { if (e.target === $('vnStatusBack')) closeStatusDash(); });
+$('vnSkipPrologueBtn')?.addEventListener('click', skipPrologue);
+$('playSkipPrologueBtn')?.addEventListener('click', skipPrologue);
+$('vnEndCardClose')?.addEventListener('click', closeEndingCardPreview);
+$('vnEndCardBack')?.addEventListener('click', (e) => { if (e.target === $('vnEndCardBack')) closeEndingCardPreview(); });
+document.querySelectorAll('#setFontSize [data-fs]').forEach(b => b.addEventListener('click', () => { vnSettings.fontSize = Number(b.dataset.fs); onVnSettingsChanged(); }));
+document.querySelectorAll('#setFont [data-font]').forEach(b => b.addEventListener('click', () => { vnSettings.font = b.dataset.font === 'serif' ? 'serif' : 'sans'; onVnSettingsChanged(); }));
+document.querySelectorAll('#setDlgTheme [data-dlg]').forEach(b => b.addEventListener('click', () => { vnSettings.dlgTheme = b.dataset.dlg === 'light' ? 'light' : 'dark'; onVnSettingsChanged(); }));
+$('setTypingSpeed')?.addEventListener('input', (e) => { vnSettings.typingSpeed = Math.round(vnClamp(e.target.value, 1, 10, 10)); onVnSettingsChanged(); });
+$('setAutoWait')?.addEventListener('input', (e) => { vnSettings.autoWait = Math.round(vnClamp(e.target.value, 1, 10, 5)); onVnSettingsChanged(); });
+$('setBgmVol')?.addEventListener('input', (e) => { vnSettings.bgmVol = Math.round(vnClamp(e.target.value, 0, 100, 80)); onVnSettingsChanged(); });
+$('setSfxVol')?.addEventListener('input', (e) => { vnSettings.sfxVol = Math.round(vnClamp(e.target.value, 0, 100, 80)); onVnSettingsChanged(); });
+$('setMute')?.addEventListener('click', () => { vnSettings.muted = !vnSettings.muted; onVnSettingsChanged(); toast(vnSettings.muted ? '🔇 전체 음소거 ON' : '🔊 전체 음소거 OFF'); });
+$('setResetBtn')?.addEventListener('click', () => { vnSettings = { ...VN_SETTINGS_DEFAULT }; onVnSettingsChanged(); toast('설정을 기본값으로 되돌렸어요.'); });
+$('saveImportFile')?.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; try { e.target.value = ''; } catch {} handleSaveImportFile(f); });
 $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); };
 $('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); resumeChoiceTimer(); };
-$('btnBgm').onclick = () => { vnAudio.toggleBgm(); syncVnControls(); };
-$('btnSfx').onclick = () => { vnAudio.toggleSfx(); syncVnControls(); };
+$('btnBgm').onclick = () => { const on = vnAudio.toggleBgm(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); };
+$('btnSfx').onclick = () => { const on = vnAudio.toggleSfx(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); };
 
 /* 메뉴 드로어 — X는 pointerdown에서도 즉시 닫고, 배경(스킬) 탭·Esc로도 닫힌다 */
 function openVnDrawer() { $('vnDrawer')?.classList.add('open'); $('vnDrawerScrim')?.classList.add('open'); pauseChoiceTimer(); }
@@ -2920,6 +3629,9 @@ $('playSaveBtn').onclick = () => { openSaveSheet(); };
 document.addEventListener('keydown', (e) => {
   if (currentView !== 'play') return;
   if (e.key === 'Escape') {
+    if ($('vnEndCardBack')?.classList.contains('open')) { closeEndingCardPreview(); return; }
+    if ($('vnSettingsBack')?.classList.contains('open')) { closeVnSettings(); return; }
+    if ($('vnStatusBack')?.classList.contains('open')) { closeStatusDash(); return; }
     if ($('vnPovReader')?.classList.contains('open')) { closePovReader(); return; }
     if ($('vnPovBack')?.classList.contains('open')) { closePovAlbum(); return; }
     if ($('vnMapBack')?.classList.contains('open')) { closeChapterMap(); return; }
@@ -2933,6 +3645,8 @@ document.addEventListener('keydown', (e) => {
     if ($('vnLogBack')?.classList.contains('open')) return;
     if ($('vnMapBack')?.classList.contains('open')) return;
     if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return;
+    if ($('vnSettingsBack')?.classList.contains('open') || $('vnStatusBack')?.classList.contains('open')) return;
+    if ($('vnEndCardBack')?.classList.contains('open')) return;
     e.preventDefault(); advanceStory();
   }
 });
@@ -3041,6 +3755,8 @@ function startGlobalSubs() {
   subscribeFeedback();
 }
 
+loadVnSettings();
+applyVnSettings();
 syncVnControls();
 renderAll();
 renderAuthArea();
