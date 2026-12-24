@@ -389,7 +389,7 @@ export const DEFAULT_CHARS = [
     description: '단풍잎 핀과 둥근 안경이 트레이드마크. 시크해 보이지만 말을 걸면 다정하고 살짝 장난기 많은 문예부 선배.',
     quote: '네 이름, 괜히 책갈피에 끼워 두고 싶은 날이 있더라.',
     avatar: 'assets/kyodol-default.png?v=kyodol1',
-    normalBg: 'assets/bg-campus.png',
+    normalBg: 'assets/bg-autumn-library.png?v=kyodol1',
     rooftopBg: 'assets/bg-rooftop.png',
     clueText: '단서: 도서관 대출 카드 맨 뒷면에 잉크로 적힌 「단풍잎 책갈피 — 금요일, 해 질 무렵 옥상에서」.',
     gallery: [

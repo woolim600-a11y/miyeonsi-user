@@ -1369,6 +1369,7 @@ function renderMbti() {
   const mc = getChar(activeCharId) || { name: '극야' };
   const cmbti = charMbtiOf(activeCharId);
   const c = compatOf(m.mbti, activeCharId);
+  const charNote = $('mbtiCharNote'); if (charNote) charNote.textContent = `${mc.name}의 MBTI는 ${cmbti}`;
   const cur = $('mbtiCurrent');
   if (m.mbti) {
     cur.innerHTML = `<span class="mbti-big">${esc(m.mbti)}</span>${compatChipHTML(m.mbti)}<span class="muted" style="flex-basis:100%;">${esc(c.desc)}</span>`;
@@ -1427,6 +1428,7 @@ function renderPlay() {
 
 function renderStory(c) {
   const endEl = $('endingContainer');
+  $('vnSprite').alt = c.name || '';
   if (!hasStory(c.id)) {
     // 스토리가 아직 없는 크리에이터: 준비 안내
     $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
