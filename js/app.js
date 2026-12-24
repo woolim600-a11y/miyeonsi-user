@@ -2907,9 +2907,11 @@ function scheduleAuto() {
   const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
   const p = ensureProg(c.id); if (p.ended || !vnTypingDone) return;
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
-  const lines = effectiveLines(sc, c.id);
-  const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
-  const hasChoices = Array.isArray(sc.choices) && sc.choices.length > 0;
+  // 무응답(침묵) 반응 중에는 전용 침묵 대사를 기준으로 AUTO/SKIP을 이어 간다 (설정·상태 모달을 닫은 뒤 재개 포함)
+  const sil = (vnSilence && vnSilence.cid === c.id && vnSilence.scId === p.scene) ? vnSilence : null;
+  const lines = sil ? sil.lines : effectiveLines(sc, c.id);
+  const li = Math.min(Math.max(0, sil ? sil.idx : p.line), Math.max(0, lines.length - 1));
+  const hasChoices = !sil && Array.isArray(sc.choices) && sc.choices.length > 0;
   if (li >= lines.length - 1 && hasChoices) return; // 선택지에서 정지
   const baseWait = Math.max(1500, (vnFullText.length || 20) * 48 + 600);
   const wait = vnSkip ? 110 : Math.max(1200, Math.round(baseWait * autoWaitMult()));
