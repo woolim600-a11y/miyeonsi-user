@@ -21,10 +21,10 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol2";
-import { HARU_STORY } from "./story-haru.js?v=kyodol2";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol2";
-import { vnAudio } from "./audio.js?v=kyodol2";
+} from "./defaults.js?v=kyodol3";
+import { HARU_STORY } from "./story-haru.js?v=kyodol3";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol3";
+import { vnAudio } from "./audio.js?v=kyodol3";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -88,7 +88,7 @@ function collectionCid() {
 /* ---------- 유틸 ---------- */
 /* 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
 const GEUKYA_V = 'geukya5';
-const KYODOL_V = 'kyodol2';
+const KYODOL_V = 'kyodol3';
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
   return u
@@ -171,9 +171,9 @@ const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
 /* ---------- 장면 배경 매핑 (캐릭터 기본 배경 normalBg·rooftopBg 외 추가 배경 키) ---------- */
 const BG_EXTRA = {
   convenience: 'assets/bg-convenience.png?v=geukya5',   // 극야 편의점 장면(야간)
-  store: 'assets/bg-store-day.png?v=kyodol2',           // 쿄돌 점심시간 매점(낮)
-  gate: 'assets/bg-autumn-gate.png?v=kyodol2',          // 쿄돌 교문 앞(가을 노을)
-  festival: 'assets/bg-festival-autumn.png?v=kyodol2'   // 쿄돌 축제 전야 교정(가을)
+  store: 'assets/bg-store-day.png?v=kyodol3',           // 쿄돌 점심시간 매점(낮)
+  gate: 'assets/bg-autumn-gate.png?v=kyodol3',          // 쿄돌 교문 앞(가을 노을)
+  festival: 'assets/bg-festival-autumn.png?v=kyodol3'   // 쿄돌 축제 전야 교정(가을)
 };
 function sceneBgFor(c, sc) {
   if (sc?.bg === 'rooftop') return c.rooftopBg || 'assets/bg-rooftop.png';
@@ -1061,6 +1061,8 @@ function handleChoice(c, sc, scId, ch) {
           p.aff = Math.max(p.aff, 25); p.flags.rescued = true;
           toast('질문권 사용! 위기를 넘기고 호감도 25 회복');
           goScene(cid, ch.next);
+          // 슬레이트 트랜잭션 직후 도착하는 Firestore 에코(구매 직전 상태)가 방금 한 구제를 덮어쓰지 않도록 즉시 저장
+          saveProgress({ immediate: true });
         });
       }
     });
@@ -1089,6 +1091,7 @@ function handleChoice(c, sc, scId, ch) {
           applyAff(p, 25); p.flags.rescued = true;
           toast(`질문권 사용! 호감도 +25 (현재 ${p.aff})`);
           goScene(cid, ch.next);
+          saveProgress({ immediate: true }); // Firestore 에코 덮어쓰기 방지
         });
       }
     });
