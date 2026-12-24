@@ -764,6 +764,7 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .stat-card .sc-ic { font-size: 15px; line-height: 1; }
 .stat-card .sc-l { font-size: 11px; font-weight: 800; color: #9fb3d1; }
 .stat-card .sc-v { font-family: "Jua", "Pretendard", sans-serif; font-size: 21px; line-height: 1.25; color: #fff; letter-spacing: .01em; }
+.stat-card .sc-v.sc-v-label { font-size: 15.5px; line-height: 1.4; word-break: keep-all; }
 .stat-card .sc-pct { font-size: 11px; font-weight: 800; color: #ffc0dc; }
 .stat-card .sc-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 5px; }
 .stat-card .sc-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8fd0ff, #ffb3d1); }
@@ -802,5 +803,6 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
   .stat-grid { gap: 7px; }
   .stat-card { padding: 10px 11px; }
   .stat-card .sc-v { font-size: 19px; }
+  .stat-card .sc-v.sc-v-label { font-size: 14.5px; }
   .vn-endcard-modal { max-width: 100%; }
 }

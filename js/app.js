@@ -664,7 +664,7 @@ function renderStatusDash() {
       </div>
       <div class="stat-card">
         <div class="sc-top"><span class="sc-ic">⭐</span><span class="sc-l">현재 진행</span></div>
-        <span class="sc-v">${esc(sceneLabelOf(cid, p.scene))}</span>
+        <span class="sc-v sc-v-label">${esc(sceneLabelOf(cid, p.scene))}</span>
         <span class="sc-pct">${p.ended ? '엔딩 도달 · ' + esc(p.endingId || '') : '진행 중'}</span>
       </div>
     </div>
@@ -2303,6 +2303,9 @@ function doLoadFromSlot(slot) {
   if (!s || (s.charId && s.charId !== c.id)) return;
   const story = storyOf(c.id);
   const p = { scene: story.scenes[s.scene] ? s.scene : story.start, line: 0, aff: Number(s.aff || 20), flags: { ...(s.flags || {}) }, hiddenRoll: { ...(s.hiddenRoll || {}) }, ended: false, endingId: null };
+  // 불러오기 직전의 침묵(무응답) 반응·선택지 타이머가 새 세이브 장면에 남지 않도록 정리
+  vnSilence = null;
+  clearChoiceTimer();
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), coins: Number(s.coins ?? getMeta().coins) }, [c.id]: p };
   saveProgress({ immediate: true });
   toast(`슬롯 ${slot} 불러왔어요! (${sceneLabelOf(c.id, p.scene)})`);
