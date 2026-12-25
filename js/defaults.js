@@ -108,7 +108,7 @@ export function compatOf(mbti, charId = 'haru') {
    (type 값은 배지·카드 색상 CSS 키와의 호환을 위해 유지) ---------- */
 export const ENDINGS = [
   { id: 'bad_memory', type: '배드', rank: 'BAD', icon: '💔', name: '기억 실패 — 복숭아의 상처', hint: '제5회 기억 체크에서 복숭아를 피하는 이유를 틀리면… (질문권으로만 구제 가능)' },
-  { id: 'bad_cold', type: '배드', rank: 'BAD', icon: '🌧️', name: '차가운 작별', hint: '호감도가 25 미만인 채로 「그만둘래요?」에 대답하면…' },
+  { id: 'bad_cold', type: '배드', rank: 'BAD', icon: '🌧️', name: '차가운 작별', hint: '호감도 하락(냉담) 선택을 2회 이상 쌓아 「그만둘래요?」 장면을 열고 「그만둘게요」를 고르면…' },
   { id: 'bad_forced', type: '배드', rank: 'BAD', icon: '🚪', name: '성급한 고백', hint: '호감도 60 미만에서 진심 고백을 하면…' },
   { id: 'bad_money', type: '배드', rank: 'BAD', icon: '💰', name: '돈으로 굴복', hint: '인게임 코인 100개로 마음을 사려 하면… (재화 조건 분기)' },
   { id: 'hidden_signal', type: '히든', rank: 'HIDDEN', icon: '📡', name: '비밀 주파수', hint: '히든 대사 + 높은 호감도 + 확률 돌파. 관찰 노트 완독 시 히든 대사 1종 자동 해금' },
@@ -123,7 +123,7 @@ export function endingById(id) { return ENDINGS.find(e => e.id === id) || KYODOL
 /* ---------- 쿄돌 엔딩 8종 (v2 등급 동일) — id는 k_ 접두사로 극야와 분리 ---------- */
 export const KYODOL_ENDINGS = [
   { id: 'k_bad_memory', type: '배드', rank: 'BAD', icon: '💔', name: '기억 실패 — 귤의 상처', hint: '제5장 기억 체크에서 귤을 피하는 이유를 틀리면… (질문권으로만 구제 가능)' },
-  { id: 'k_bad_cold', type: '배드', rank: 'BAD', icon: '🌧️', name: '낙엽처럼 스러진 작별', hint: '호감도가 25 미만인 채로 「그만둘래요?」에 대답하면…' },
+  { id: 'k_bad_cold', type: '배드', rank: 'BAD', icon: '🌧️', name: '낙엽처럼 스러진 작별', hint: '호감도 하락(냉담) 선택을 2회 이상 쌓아 「그만둘래요?」 장면을 열고 「그만둘게요」를 고르면…' },
   { id: 'k_bad_forced', type: '배드', rank: 'BAD', icon: '🚪', name: '성급한 고백', hint: '호감도 60 미만에서 진심 고백을 하면…' },
   { id: 'k_bad_money', type: '배드', rank: 'BAD', icon: '💰', name: '돈으로 굴복', hint: '인게임 코인 100개로 마음을 사려 하면… (재화 조건 분기)' },
   { id: 'k_hidden_signal', type: '히든', rank: 'HIDDEN', icon: '🍁', name: '비밀 책갈피', hint: '히든 대사 + 높은 호감도 + 확률 돌파. 관찰 노트 완독 시 히든 대사 1종 자동 해금' },
@@ -132,9 +132,9 @@ export const KYODOL_ENDINGS = [
   { id: 'k_max_promise', type: '맥스', rank: 'TRUE', icon: '🍂', name: '열두 번째 서가의 낙엽 — 우리가 쓰는 장서록', hint: '호감도 100 + 기억 체크 3/3 + 관찰 노트 4/4 확정 + 반송 메모를 남기고 진심 고백' }
 ];
 
-/* ---------- 공용 히든 에필로그 1종 (EP-X) — 두 루트 GOOD 이상 + 관점 전환 3장 열람 ---------- */
+/* ---------- 공용 히든 에필로그 1종 (EP-X) — 두 루트 GOOD 이상(히든 포함) + 관점 전환 3장 순서 열람 ---------- */
 export const EPILOGUE_ENDINGS = [
-  { id: 'x_epilogue', type: '히든', rank: 'EPILOGUE', icon: '🕙', name: '10시 12분의 교실', hint: '극야·쿄돌 엔딩 GOOD 이상 + 관점 전환 3장을 모두 열람하면 열립니다' }
+  { id: 'x_epilogue', type: '히든', rank: 'EPILOGUE', icon: '🕙', name: '10시 12분의 교실', hint: '극야·쿄돌 엔딩 GOOD 이상(히든 포함) + 관점 전환 3장을 모두 열람하면 열립니다' }
 ];
 
 /* ---------- 일러스트 등급 카드 컬렉션 (노말 5 · 에픽 4 · 레전더리 3) ---------- */

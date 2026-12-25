@@ -1,68 +1,78 @@
 # 팔레트 : 미연시 — 유저용 게임 웹
 
-방과 후 방송실 청춘 로맨스 비주얼 노벨. **유저용 게임 사이트**로, 관리자 기능·코드는 이 저장소에 없습니다.
+방과 후 방송실·도서관 청춘 로맨스 비주얼 노벨. **유저용 게임 사이트**로, 관리자 기능·코드는 이 저장소에 없습니다.
 
-- 유저용: 이 저장소 (`miyeonsi-user`)
+- 유저용: 이 저장소 (`miyeonsi-user`) · 캐시 버스트 `?v=v2_1`
 - 관리자·정산 기능은 이 저장소에 없으며, 별도 저장소·별도 배포의 관리자 센터에서만 제공합니다.
+- 이 문서(`README.md`)와 `firestore.rules`는 `.vercelignore`로 정적 배포에서 제외됩니다(라이브 404).
 
 ## 구조
 
 ```
 miyeonsi-user/
-├── index.html        # 유저용 게임 UI (하늘색·연분홍 고등학교 방송부 테마)
-├── js/app.js         # Firebase Auth(익명 게스트 · 이메일/Google 회원) + Firestore 실시간 DB 연동
-├── js/defaults.js    # DB가 비어 있을 때의 기본 DJ(극야)·설정·슬레이트 패키지
-├── assets/           # 배경 2 · DJ 스탠딩/시크릿 2 · 음성 2 (12초/25초)
-├── firestore.rules   # atelier-select 프로젝트에 게시한 전체 보안 규칙 원본 (miyeonsi_* 포함)
-├── robots.txt · vercel.json
+├── index.html            # 유저용 게임 UI (탭 9개 · VN 화면 · 관찰 노트 · 에필로그 오버레이)
+├── css/vn.css            # 시네마틱 VN 스타일 (HUD·대사창·관찰 노트·에필로그·모바일 390px)
+├── js/app.js             # Firebase Auth/Firestore · 스토리 엔진(게이트·단서·추리·엔딩) · 세이브 JSON · 엔딩 카드
+├── js/defaults.js        # 기본 캐릭터·엔딩 17종(등급 rank)·카드·보이스·상성·요금 예시값
+├── js/story-haru.js      # 극야 「심야 주파수 10PM」 38노드 (G1~G7)
+├── js/story-kyodol.js    # 쿄돌 「열두 번째 서가」 37노드 (K1~K7)
+├── js/story-xover.js     # 공용 히든 에필로그 「10시 12분의 교실」 EP-X 6노드
+├── js/deductions.js      # 관찰 노트 추리 8문항 · 확정 문구 · 관찰 메모 5종
+├── js/pov.js             # 캐릭터 속마음 4+4장 · 관점 전환 3장(pov_x1~x3, 순서 잠금)
+├── js/audio.js           # Web Audio 합성 BGM·SFX (볼륨·음소거)
+├── assets/               # 배경 7 · 표정 6종(교복) · 음성 2
+├── firestore.rules       # 보안 규칙 원본 (배포 제외)
+├── robots.txt · vercel.json · .vercelignore
 ```
+
+## 서사 v2 (2026-12-25, `?v=v2_0` → `?v=v2_1`)
+
+- **두 루트 완전 분리**: 극야 「심야 주파수 10PM」(4월·밤·오디오 미스터리, 38노드, Day 3 2갈래) / 쿄돌 「열두 번째 서가」(10월·낮·기록 청춘 반전, 37노드, Day 2 2갈래). 씬 ID `g{n}_{m}` · `k{n}_{m}`.
+- **자백 0 · 관찰 100**: 취향·약점을 대사로 말하지 않고, 관찰 단서 **24개**(8대상 × 3: 자동 16 · 관찰 선택 8) + 관찰 메모 5종을 모아 「📓 관찰 노트」에서 추리 8문항에 답해 「확정」한다. 단서 2개 이상이면 추리 가능, 첫 오답에만 호감도 −2, 정답 +5, 추리는 무료.
+- **Day 5 기억 체크**: 확정한 대상은 보기 2지 + 근거 캡션, 미확정은 3지. 오답 시 호감도 0 → `bad_memory`(질문권으로만 구제).
+- **크로스오버 4접점**: XO-1 `g2_5`↔`k2_4` · XO-2 `g4_3`↔`k4_3` · XO-3 `g6_2·g6_3`↔`k6_2·k6_3`(해금판 열람만 완료로 인정) · XO-4 관점 전환 3장(시점 1→2→3 순서 잠금) + EP-X 6노드. 게이트는 `unlockIf` 식(`*_seen` · `xo1_open` · `deduced:cid:target`)으로 판정하며, 양 루트 Day 4 위기 장면(`g4_5`/`k4_5`)은 자동 통과해도 열람 기록에 남는다.
+- **엔딩 17종**: 루트별 8종(TRUE/GOOD/NORMAL/BAD/HIDDEN) + 공용 `x_epilogue` 1종. TRUE 조건 = 호감도 100 + 기억 체크 3/3 + 관찰 노트 4/4 + 마지막 선택(`receiverOff`/`memoLeft`). EP-X는 「양 루트 GOOD 이상(히든 포함) + 관점 전환 3장 열람」.
+- **관찰 노트 완독**: 4/4 확정 시 히든 대사 1종 자동 해금.
+- **v1 세이브 마이그레이션**: v1 씬/`sv<2`는 진행만 리셋(엔딩 도감·카드·재화·MBTI·설정 보존) 후 1회 안내 모달. v1 슬롯은 목록에서 제외.
+- **세이브 JSON**: `{ app: 'miyeonsi-save', version: 2 }` — 숫자 버전만 허용, 최대 512KB 초과 차단. `progress`(장면·호감도·flags — `memAll` 0~3·`coldCount` 0~9 클램프), `chapterSeen`(≤80), `saves`(슬롯), `meta.deduced`/`meta.xover`(허용 키만, 교체 방식)·`endings`(타임스탬프 보정, `x_epilogue`는 조건 충족 시에만), `activeCharId` 복원.
+- **프롤로그 스킵**: 첫 챕터(제1회/제1장)에서만 노출, 확인 모달 1회 후 다음 챕터 첫 장면으로 점프. 건너뛴 챕터의 자동 관찰 단서는 함께 기록된다.
+- **엔딩 카드 PNG**: Canvas 1080×1350, `Jua`·`Noto Sans KR` 웹폰트(Google Fonts) 로드 후 그린다.
 
 ## 데이터 (Firestore `atelier-select` 프로젝트 · `miyeonsi_*` 네임스페이스)
 
 | 컬렉션 | 내용 |
 |---|---|
 | `miyeonsi_settings/global` | `{ title, bank, settleUnitPrice, updatedAt }` — 공개 읽기 |
-| `miyeonsi_chars/{charId}` | DJ 문서 (이름·소개·멘트·대사·갤러리·보이스·단서) — 공개 읽기, 관리자 쓰기 |
-| `miyeonsi_users/{uid}` | Auth uid(익명 게스트 또는 회원)별 `{ slates, baseSlates:3, unlocks:{routes,clues,gallery,voices}, progress, createdAt, updatedAt }` — 본인만 읽기/쓰기, 잔액 증가는 관리자만 |
-| `miyeonsi_spend_logs/{logId}` | 슬레이트 소모 기록 `{ uid, charId, charName, category, itemTitle, slates, settled, settlementId, createdAt }` — 본인 생성, 관리자 정산 |
-| `miyeonsi_orders/{orderId}` | 개인 계좌 입금(슬레이트 충전) 요청 `{ uid, depositor, count, price, status, createdAt }` — 본인 생성, 관리자 승인 |
-| `miyeonsi_settlements/{settlementId}` | DJ 정산 기록 `{ charId, charName, slates, amount, settledLogIds, settledAt, settledBy }` — 관리자 전용 |
-| `miyeonsi_feedback/{feedbackId}` | 오류 제보·건의 게시글 `{ type, status, author, uid, sceneRef, title, body, adminReply, createdAt, updatedAt, userAgent }` — 누구나 읽기, 로그인한 유저만 작성(`status:'접수'`), 상태·답변 변경·삭제는 관리자만 |
+| `miyeonsi_chars/{charId}` | DJ 문서 (이름·소개·멘트·대사·갤러리·보이스·단서) — 공개 읽기, 관리자 쓰기. v2 카피는 앱의 로컬 기본값 우선 |
+| `miyeonsi_users/{uid}` | Auth uid별 `{ slates, baseSlates, unlocks:{routes,clues,gallery,voices}, progress:{ meta, haru, kyodol }, createdAt, updatedAt }` — 본인만 읽기/쓰기, 잔액 증가는 관리자만 |
+| `miyeonsi_spend_logs/{logId}` | 슬레이트 소모 기록 — 본인 생성, 관리자 정산 |
+| `miyeonsi_orders/{orderId}` | 개인 계좌 입금(슬레이트 충전) 요청 — 본인 생성, 관리자 승인 |
+| `miyeonsi_settlements/{settlementId}` | DJ 정산 기록 — 관리자 전용 |
+| `miyeonsi_feedback/{feedbackId}` | 오류 제보·건의 게시글 — 누구나 읽기, 로그인한 유저만 작성(`status:'접수'`), 상태·답변 변경·삭제는 관리자만 |
 
-## 오류 제보 · 건의 게시판 (2026-12-23)
-
-- 메인 탭 「제보 · 게시판」: 유형 선택(오타·대사 오류 / 버그·작동 오류 / 이미지·소리 / 아이디어·건의 / 자유 의견) · 닉네임(회원은 프로필명 자동, 게스트는 직접 입력 또는 `익명 테스터`) · 관련 장면(선택) · 제목(−80자) · 내용(−2,000자) · 10초 연속 등록 쿨다운
-- 스토리 화면 ☰ 드로어의 「오류 제보하기 · 현재 장면 자동 입력」으로 들어오면 현재 장면(`Ch.X-Y · 장면제 · 현재/39`)이 `관련 장면` 칸에 자동으로 채워짐
-- 상단 요약 배지(전체 / 접수 / 확인 중 / 수정 완료=상태 필터), 분류 필터(전체 / 오타·대사 / 버그 / 이미지·소리 / 건의 / 자유), 최신순 목록, 클릭 시 본문 + 관리자 답변 박스 상세 보기
-- 모든 사용자 입력은 `textContent`로만 렌더링(XSS 방지) · 실시간 `onSnapshot`으로 게시판과 관리자 답변이 즉시 반영
+`progress.meta = { coins, mbti, mbtiChanges, endings, inv:{save,question}, saves, deduced, xover, dedWrong, storyV2, dlcWish, djApplication }`, `progress.haru|kyodol = { scene, line, aff, flags:{clues,memos,coldCount,memAll,receiverOff,memoLeft,…}, hiddenRoll, ended, endingId, sv }`.
 
 ## 규칙
 
-- 슬레이트 패키지: 1개 2,200원 / 5개 10,000원 / 10개 20,000원
-- 음성 잠금 해제: `max(1, floor(초/10))` 슬레이트 (12초=1, 19초=1, 20초=2, 25초=2)
-- 루트 입장 `entryCost`(기본 1) · 히든 단서 `clueCost`(기본 1) · 비공개 컷 `cost`(기본 2)
+- 슬레이트 패키지: 1개 2,200원 / 5개 10,000원 / 10개 20,000원 (프로토타입 예시값) · 신규/기본 유저 베타 1회 99개 지급
+- 음성 잠금 해제: `max(1, floor(초/10))` 슬레이트 (12초=1, 25초=2)
+- 루트 입장 `entryCost`(기본 1) · 히든 단서 `clueCost`(기본 1) · 비공개 컷 `cost`(기본 2) · 랜덤 히든 대사 1 · MBTI 변경 최대 2회(회당 1) · 세이브 아이템/질문권 각 2
+- 인게임 코인: `출근해서 코인 벌기`(5초, 초당 3코인) · 호감도 30%↑ 아이템(코인 30) · `bad_money` 엔딩(코인 100)
 - DJ 정산: 미정산 소모 슬레이트 × 1,500원
-- 신규 방문자(익명 계정)에게 슬레이트 3개 지급
-- 입금 요청 → 관리자 1클릭 승인 시 해당 유저 잔액에 즉시 충전
 
 ## 회원 인증 (게스트 유지 + 선택 가입)
 
-- 첫 방문자는 익명(게스트) 세션으로 바로 둘러보고 슬레이트 3개를 받습니다. 헤더 우측 「로그인」 버튼으로 이메일/비밀번호 회원가입·로그인, Google 로그인, 비밀번호 재설정 이메일을 이용할 수 있습니다.
-- 회원가입·Google 로그인은 익명(게스트) uid에 `linkWithCredential` / `linkWithPopup`으로 연결해 보유 슬레이트·해금 기록을 그대로 승격합니다. 이미 있는 계정이면 `signInWithEmailAndPassword` / `signInWithCredential`로 전환 로그인해 그 계정의 데이터를 불러옵니다.
-- 로그인 후 헤더에 닉네임(또는 이메일 앞부분)과 「로그아웃」이 표시됩니다. 로그아웃하면 새 게스트 세션으로 돌아갑니다.
-- 게스트도 스토리·비공개 컷·보이스 룸을 이용할 수 있지만, 슬레이트 충전·입금 요청은 로그인 안내 모달을 거쳐야 합니다(기기 변경 시 충전 내역·해금 콘텐츠 유지).
+- 첫 방문자는 익명(게스트) 세션으로 바로 둘러봅니다. 헤더 우측 「로그인」 버튼으로 이메일/비밀번호 회원가입·로그인, Google 로그인, 비밀번호 재설정 이메일을 이용할 수 있습니다.
+- 회원가입·Google 로그인은 익명(게스트) uid에 `linkWithCredential` / `linkWithPopup`으로 연결해 보유 슬레이트·해금 기록을 그대로 승격합니다. 이미 있는 계정이면 `signInWithEmailAndPassword` / `signInWithCredential`로 전환 로그인합니다.
+- 게스트도 스토리·비공개 컷·보이스 룸을 이용할 수 있지만, 슬레이트 충전·입금 요청은 로그인 안내 모달을 거쳐야 합니다.
 
+## 오류 제보 · 건의 게시판
 
-## 프로토타입 v4 반영 내용 (2026-12-23)
+- 메인 탭 「제보 · 게시판」: 유형 선택 5종 · 닉네임 · 관련 장면(드로어 「오류 제보하기」에서 현재 장면 자동 입력) · 제목(−80자) · 내용(−2,000자) · 10초 연속 등록 쿨다운
+- 실시간 `onSnapshot` 목록·관리자 답변 표시, 모든 사용자 입력은 `textContent`/이스케이프 렌더링
 
-- **브랜드**: `팔레트 : 미연시` (외부 UI·코드·카피에 조직/플랫폼 실명 없음 · DB의 옛 제목은 `safeTitle()`로 차단)
-- **슬레이트 + 인게임 코인(출근 알바)**: 슬레이트는 입장(1)·랜덤 히든 대사 해금(1)·보이스(10초당 1)·MBTI 변경(최대 2회, 회당 1)·세이브 아이템/질문권(각 2)에 사용. 인게임 코인은 `[출근해서 코인 벌기]`(5초, 초당 3코인)로 무료 적립되며 호감도 조건 아이템(호감도 30%↑ · 코인 30)과 "돈으로 굴복" 엔딩(코인 100)에 쓰임. 강제 과금 퀘스트 없음.
-- **MBTI 상성**: 16종 선택(최초 무료) · 극야(ENFP) 기준 선호(쉬움: 호감도 ×1.1 / 히든 엔딩 확률 ↓)·혐오(어려움: 호감도 ×0.8 / 고등급 일러스트 확률 ↑)·보통.
-- **스토리**: `js/defaults.js`의 `STORY`(s1~s10) 완주 데모 — 기억 체크(복숭아 알레르기 오답 시 호감도 0), 호감도 30% 조건 아이템, 랜덤 히든 대사(장면별 65% 등장 · 데모 최소 1회 보장 · 슬레이트 1개 해금), 배드엔딩 직전 질문권 구제, 최종 선택(고백/질문권/코인 100 돈으로 굴복/선후배).
-- **엔딩 8종**: 배드 4(기억 실패·차가운 작별·억지 고백·돈으로 굴복) · 히든 1(비밀 주파수) · 노말 2 · 맥스 1(호감도 MAX — **호감도 100 ≠ 결혼**). 도감에 달성 여부·힌트 표시.
-- **일러스트 등급제**: 노말 5 · 에픽 4 · 레전더리 3 (기존 v3 일러스트 + CSS 필터 변주). 플레이 선택/엔딩/상성 확률로 해금, 잠긴 카드는 슬레이트로 직접 소장(1/2/3).
-- **보이스 샵**: `VOICE_CLIPS` 5종, `calcVoiceCost`(10초당 1개) 자동 계산, 해금 시 실제 `<audio>` 재생 + 자막 프리뷰.
-- **굿즈샵**: 카드 수집 커트라인(레전더리 10 · 에픽 20 · 노말 30 — 프로토타입 예시값) 진행률 바 + 미달 시 잠금.
-- **DLC/시즌·DJ 입점**: 출시 예정·예시 가격 표기, 입점 신청은 `progress.meta.djApplication`에 저장(실제 결제 없음).
-- **저장 구조**: 새 상태는 모두 `miyeonsi_users/{uid}.progress`(자유 맵) 아래에 저장 → 기존 보안 규칙 변경 없이 동작. `progress.meta = { coins, mbti, mbtiChanges, endings, inv:{save,question}, saves, dlcWish, djApplication }`, `progress.haru = { scene, line, aff, flags, hiddenRoll, ended, endingId, lastRewards }`. 해금은 기존 `unlocks`의 `routes/clues(히든 대사 hl_*)/gallery(카드 id)/voices` 맵 사용.
-- **주의**: `saveProgress()`는 단조 증가 `updatedAt`을 기록하고, 스냅샷 에코가 과거 `updatedAt`이면 무시해 연속 저장 레이스(이전 장면 덮어쓰기)를 막는다. 슬레이트 소모 로그(`miyeonsi_spend_logs.category`)는 규칙상 4종(route/clue/gallery/voice)을 유지하며, 히든 대사·MBTI 변경은 clue, 카드·아이템은 gallery, 보이스는 voice로 기록된다.
+## 변경 이력 (요약)
+
+- 2026-12-23: 프로토타입 v4 골격 · 로그인 · 제보 게시판 · 쿄돌 루트 · POV·시간대 배지 · 타이머
+- 2026-12-24: 설정·관계·상태·프롤로그 스킵·세이브 JSON(version 1)·엔딩 카드 · 4.5차 보안 핫픽스(`.vercelignore`) · 5차 통합 패치
+- 2026-12-25: **서사 v2 전면 이식**(`?v=v2_0`, `3443b77`) → **v2.1 교차 QA 통합 패치**(`?v=v2_1`): XO-3 해금 게이트 정상화(자동 통과 장면 열람 기록 + 해금판 열람 기준), HIDDEN 엔딩 EP-X 인정, `g6_4` 연속성·시간선 정리, GY-LE 자동 단서 보강, `KD-AL` 카드 이중 접두 수정, 관찰 노트 안내·중복 반응·EP-X 문구 정리, Day 7 약점 대사 `deduced` 게이트, 경계선 자백성 대사 순화, 세이브 JSON 방어 강화(version 2·`memAll` 클램프·xover 교체·EP-X 조건 검증·상한), 프롤로그 스킵 자동 단서 보장, 관점 전환 순서 잠금, 모바일 터치 영역·근거 캡션 확대, 엔딩 카드 웹폰트 로드

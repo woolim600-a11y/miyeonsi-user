@@ -99,7 +99,7 @@ export const DEDUCTIONS = {
     ],
     aff: 5, firstWrongAff: -2,
     evidence: '관찰: 손바닥이 먼저 잔을 덮었다, 대출대 아래 항히스타민제',
-    memoryQ: 'k5_2', card: 'k_n2'
+    memoryQ: 'k5_2', card: 'n2'
   },
   'KD-CO': {
     character: 'kyodol', target: 'KD-CO', title: '쿄돌이 마시는 커피',

@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_0";
-import { HARU_STORY } from "./story-haru.js?v=v2_0";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_0";
-import { vnAudio } from "./audio.js?v=v2_0";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_0";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_0";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_0";
+} from "./defaults.js?v=v2_1";
+import { HARU_STORY } from "./story-haru.js?v=v2_1";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_1";
+import { vnAudio } from "./audio.js?v=v2_1";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_1";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_1";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_1";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -339,6 +339,23 @@ function clearChapterSeen(cid) {
   chapterSeenCache[cid] = {};
   try { localStorage.removeItem(chapterSeenKey(cid)); } catch (e) { console.warn('[miyeonsi] chapter seen clear', e); }
 }
+/* 게이트(unlockIf) 해금판을 실제로 열람했음을 기록 — 잠금판만 본 경우와 구분한다 (XO-3 해금 기준) */
+function markSceneUnlocked(cid, scId) {
+  if (!cid || !scId || !hasStory(cid)) return;
+  if (!isStorySceneId(cid, scId)) return;
+  const key = `${cid}:${scId}_u`;
+  const xo = { ...(metaRaw().xover || {}) };
+  if (xo[key]) return;
+  xo[key] = Date.now();
+  setMeta({ xover: xo }, { silent: true });
+  persistXoverCache();
+  saveProgress();
+}
+function xseenUnlocked(cid, scId) {
+  if (!cid || !scId) return false;
+  const xo = metaRaw().xover || {};
+  return !!xo[`${cid}:${scId}_u`];
+}
 
 /* ============================================================
    서사 v2 — 크로스오버 게이트 · 관찰 단서 · 추리(확정) · 에필로그
@@ -365,13 +382,15 @@ function persistXoverCache() {
   try { localStorage.setItem(XOVER_KEY, JSON.stringify({ xo: metaRaw().xover || {}, deduced: metaRaw().deduced || {}, updatedAt: Date.now() })); } catch (e) { console.warn('[miyeonsi] xover cache', e); }
 }
 
-/* 등급 비교 — TRUE > GOOD > NORMAL > BAD, HIDDEN은 별도 */
+/* 등급 비교 — TRUE > GOOD > NORMAL > BAD. HIDDEN은 확률로 GOOD 대신 나오는 상위 등급이므로
+   「GOOD 이상」 판정에서는 GOOD과 같은 자리로 인정한다 (EP-X 「GOOD 이상」 안내와 일치) */
 function bestRankOf(cid) {
   const got = getMeta().endings || {};
   let best = -1;
   endingsOf(cid).forEach(e => {
     if (!got[e.id]) return;
-    const i = ENDING_RANKS.indexOf(e.rank || 'NORMAL');
+    const r = e.rank || 'NORMAL';
+    const i = r === 'HIDDEN' ? ENDING_RANKS.indexOf('GOOD') : ENDING_RANKS.indexOf(r);
     if (i >= 0 && (best < 0 || i < best)) best = i;
   });
   return best;
@@ -381,6 +400,17 @@ function rankAtLeast(cid, rank) {
   const best = bestRankOf(cid);
   return want >= 0 && best >= 0 && best <= want;
 }
+/* 세이브 JSON 검증용 — 게임 상태를 건드리지 않고 endings 맵만으로 「GOOD 이상(히든 포함)」을 판정 */
+function rankOkInEndings(cid, endingsMap) {
+  if (!isPlainObj(endingsMap)) return false;
+  const goodIdx = ENDING_RANKS.indexOf('GOOD');
+  return endingsOf(cid).some(e => {
+    if (!endingsMap[e.id]) return false;
+    const r = e.rank || 'NORMAL';
+    const i = r === 'HIDDEN' ? goodIdx : ENDING_RANKS.indexOf(r);
+    return i >= 0 && i <= goodIdx;
+  });
+}
 
 /* 파생 플래그 (설계서 6.3 R-01~R-10) */
 function xflags() {
@@ -388,7 +418,8 @@ function xflags() {
     xo1_open: xseen('haru', 'g2_5') && xseen('kyodol', 'k2_4'),
     g4_3_unlock: xseen('kyodol', 'k1_1'),
     k4_3_unlock: xseen('haru', 'g1_1'),
-    xo3_complete: xseen('haru', 'g6_2') && xseen('kyodol', 'k6_2')
+    // XO-3 완료 = 양 루트에서 수신기 해금판(g6_2/k6_2)을 실제로 열람 — 잠금판 열람만으로는 개방하지 않는다
+    xo3_complete: xseenUnlocked('haru', 'g6_2') && xseenUnlocked('kyodol', 'k6_2')
   };
   f.g6_2_unlock = f.xo1_open && xseen('kyodol', 'k4_5');
   f.k6_2_unlock = f.xo1_open && xseen('haru', 'g4_5');
@@ -463,11 +494,14 @@ function markPovXRead(id) {
   saveProgress();
   if (povXSeen()) toast('💭 관점 전환 3장을 모두 열람했어요!' + (xflags().epx_open ? ' 히든 에필로그가 열렸습니다.' : ''));
 }
+/* 관점 전환 카드(pov_x1 → pov_x2 → pov_x3)는 순서 고정 — 앞 카드를 읽어야 다음 카드가 열린다 */
 function xoverPovUnlocked(card, cid) {
   const f = xflags();
-  if (card.id === 'pov_x3') return f.crossover_pov_x_unlock;
-  if (card.view === cid) return xseen(cid, cid === 'haru' ? 'g6_2' : 'k6_2');
-  return f.crossover_pov_x_unlock;
+  if (!f.crossover_pov_x_unlock) return false;
+  if (card.id === 'pov_x1' || card.order === 1) return true;
+  if (card.id === 'pov_x2' || card.order === 2) return povXRead('pov_x1');
+  if (card.id === 'pov_x3' || card.order === 3) return povXRead('pov_x1') && povXRead('pov_x2');
+  return false;
 }
 function epilogueUnlocked() { return xflags().epx_open; }
 function chapterGroupsOf(cid) {
@@ -597,8 +631,8 @@ function povCardUnlocked(group, card, cid = activeCharId) {
 }
 function povUnlockHint(card, cid = activeCharId) {
   if (card && card.req === 'xover') {
-    if (card.view === cid) return `🔒 ${cid === 'haru' ? 'G6' : 'K6'} 도달 시 해금`;
-    return '🔒 다른 시점의 기록이 아직 도착하지 않았어요';
+    if (card.order === 1) return '🔒 두 루트의 XO-3 해금판을 모두 본 뒤 해금';
+    return `🔒 시점 ${card.order - 1} 카드를 먼저 열람하면 해금`;
   }
   return card.req === 'complete' ? `🔒 ${card.ch} 완료 시 해금` : `🔒 ${card.ch} 도달 시 해금`;
 }
@@ -941,7 +975,7 @@ function renderNoteBook() {
     const confirmed = deduced(cid, t)
       ? `<div class="note-confirmed">📌 ${esc(TARGET_CONFIRMED[t] || '')}</div>`
       : '';
-    const reactLine = (noteReact && noteReactTarget === t) ? `<div class="nq-react">${esc(noteReact)}</div>` : '';
+    const reactLine = (noteReact && noteReactTarget === t && noteDeduct !== t) ? `<div class="nq-react">${esc(noteReact)}</div>` : '';
     const question = (noteDeduct === t) ? `
       <div class="note-quiz">
         <div class="nq-q">${esc(d.q)}</div>
@@ -1045,7 +1079,7 @@ let epNode = 0;
 function epProgressText() {
   const f = xflags();
   const reads = XOVER_POV_CARDS.filter(c => povXRead(c.id)).length;
-  return `극야 GOOD 이상 ${rankAtLeast('haru', 'GOOD') ? '✓' : '·'} · 쿄돌 GOOD 이상 ${rankAtLeast('kyodol', 'GOOD') ? '✓' : '·'} · 관점 전환 ${reads}/3`;
+  return `극야 GOOD 이상(히든 포함) ${rankAtLeast('haru', 'GOOD') ? '✓' : '✗'} · 쿄돌 GOOD 이상(히든 포함) ${rankAtLeast('kyodol', 'GOOD') ? '✓' : '✗'} · 관점 전환 ${reads}/3`;
 }
 function renderEpiloguePanel() {
   const box = $('epiloguePanel');
@@ -1057,7 +1091,7 @@ function renderEpiloguePanel() {
       <div class="epi-top"><span class="epi-ic">🕙</span><span class="epi-rank">EP-X · 히든 에필로그</span></div>
       <div class="epi-title">${unlocked ? esc(XOVER_EPILOGUE.title) : esc(XOVER_EPILOGUE.lockText)}</div>
       <div class="epi-sub">${unlocked ? '두 루트의 기록이 모였습니다 · 6장면' : epProgressText()}</div>
-      <div class="epi-state">${got ? '열람 완료 · 도감 등록' : unlocked ? '열람 가능' : '잠금'}</div>
+      <div class="epi-state">${unlocked ? (got ? '열람 완료 · 도감 등록' : '열람 가능') : (got ? '기록 있음 · 조건 미달' : '잠금')}</div>
       <button class="btn sm ${unlocked ? '' : 'ghost'}" id="epiOpenBtn" type="button" ${unlocked ? '' : 'disabled'}>${unlocked ? '▶ 에필로그 열람' : '🔒 조건 미달'}</button>
     </div>`;
   $('epiOpenBtn')?.addEventListener('click', () => { if (epilogueUnlocked()) openEpilogue(0); else toast('아직 조건이 모자라요. ' + epProgressText()); });
@@ -1152,7 +1186,7 @@ function skipPrologue() {
   closeVnDrawer();
   showModal({
     title: '⏭ 프롤로그 스킵',
-    msg: `${firstKey} 프롤로그를 건너뛰고 「${info?.label || ''} · ${tsc?.title || ''}」으로 바로 이동할까요?\n${firstKey} 선택지·호감도 보상을 건너뛰고 호감도 ${p.aff}%로 다음 챕터부터 시작합니다.\n(현재 기록·열람 현황은 그대로 유지돼요.)`,
+    msg: `${firstKey} 프롤로그를 건너뛰고 「${info?.label || ''} · ${tsc?.title || ''}」으로 바로 이동할까요?\n${firstKey} 선택지·호감도 보상을 건너뛰고 호감도 ${p.aff}%로 다음 챕터부터 시작합니다.\n(현재 기록·열람 현황은 그대로 유지돼요. 건너뛴 프롤로그에서 자동으로 보았을 관찰 단서는 관찰 노트에 함께 기록돼요.)`,
     buttons: [
       { label: '취소', cls: 'ghost' },
       { label: '⏭ 프롤로그 스킵', onClick: () => {
@@ -1160,10 +1194,29 @@ function skipPrologue() {
           if (pp.ended) return;
           goScene(cid, target);
           markSceneSeen(cid, target);
-          toast(`프롤로그를 건너뛰고 ${c.name} · ${info?.label || ''}로 이동했어요.`);
+          const added = grantPrologueAutoClues(cid);
+          toast(`프롤로그를 건너뛰고 ${c.name} · ${info?.label || ''}로 이동했어요.${added ? ` · 관찰 단서 ${added}개 기록` : ''}`);
       } }
     ]
   });
+}
+/* 프롤로그 스킵 시 G1/K1의 자동 관찰 단서(나레이터·행동 묘사로 자동 획득되는 단서)를 대신 기록해
+   단서 유실로 추리가 영구 불가해지는 일을 막는다 (선택지 단서는 직접 다시 고를 수 있어 그대로 둔다) */
+function grantPrologueAutoClues(cid) {
+  if (!hasStory(cid)) return 0;
+  const p = ensureProg(cid);
+  const firstKey = firstChKeyOf(cid);
+  const story = storyOf(cid);
+  let added = 0;
+  Object.keys(story.scenes).forEach(sid => {
+    const sc = story.scenes[sid];
+    if (!sc || sc.ch !== firstKey) return;
+    [sc.lines, sc.linesLocked, sc.linesUnlocked].forEach(arr => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(l => { if (l && l.clue && acquireClue(cid, l.clue, p)) added++; });
+    });
+  });
+  return added;
 }
 
 /* ---------- 세이브 슬롯 라벨·일시(MM/DD HH:MM) + JSON 내보내기/불러오기 ---------- */
@@ -1189,7 +1242,9 @@ function saveSlotRowHtml(cid, slot, s) {
   return `<div class="save-slot-row filled"><span class="ss-no">슬롯 ${slot}</span><span class="ss-label">${esc(sceneLabelOf(cid, s.scene))}</span><span class="ss-meta">♥ ${esc(s.aff)} · ${esc(fmtShortDate(s.at))}</span></div>`;
 }
 const SAVE_EXPORT_APP = 'miyeonsi-save';
-const SAVE_EXPORT_VERSION = 1;
+// v2 서사 전용 세이브 JSON — version은 숫자 2만 엄격 허용
+const SAVE_EXPORT_VERSION = 2;
+const SAVE_IMPORT_MAX_BYTES = 512 * 1024;
 function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 /* 프로토타입 체인 키 방어 — 세이브 JSON·localStorage에서 들어온 장면/엔딩/플래그 키는 소유 속성만 허용 */
 const UNSAFE_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf']);
@@ -1250,11 +1305,15 @@ function restoreAffValue(v) {
 function sanitizeProgress(cid, raw) {
   if (!isPlainObj(raw) || !isStorySceneId(cid, raw.scene)) return null;
   const endId = isEndingIdFor(cid, raw.endingId) ? raw.endingId : null;
+  const flags = sanitizeFlagMap(raw.flags);
+  // 기억 체크 성공 누적(0~3)·냉담 선택 누적(0~9)은 정수 범위로 클램프 — 1e21 같은 값으로 TRUE 조건 우회 차단
+  if (hasOwnKey(flags, 'memAll')) flags.memAll = clampSafeInt(flags.memAll, 0, 3, 0);
+  if (hasOwnKey(flags, 'coldCount')) flags.coldCount = clampSafeInt(flags.coldCount, 0, 9, 0);
   return {
     scene: raw.scene,
     line: clampSafeInt(raw.line, 0, SAVE_LINE_MAX, 0),
     aff: clampSafeInt(raw.aff, 0, 100, 0),
-    flags: sanitizeFlagMap(raw.flags),
+    flags,
     hiddenRoll: sanitizeFlagMap(raw.hiddenRoll),
     ended: !!raw.ended,
     endingId: endId,
@@ -1368,12 +1427,12 @@ function exportSaveJson() {
   } catch (e) { console.warn('[miyeonsi] save export', e); toast('세이브 내보내기에 실패했어요.'); }
 }
 function validateSaveImport(data) {
-  if (!isPlainObj(data) || data.app !== SAVE_EXPORT_APP || Number(data.version) !== SAVE_EXPORT_VERSION) {
+  if (!isPlainObj(data) || data.app !== SAVE_EXPORT_APP || typeof data.version !== 'number' || data.version !== SAVE_EXPORT_VERSION) {
     return { ok: false, error: '팔레트 : 미연시 세이브 JSON 파일이 아니에요.' };
   }
   if (!isPlainObj(data.chars)) return { ok: false, error: '저장된 캐릭터 데이터가 없어요.' };
   const out = { chars: {}, meta: null, activeCharId: null };
-  for (const key of Object.keys(data.chars)) {
+  for (const key of Object.keys(data.chars).slice(0, 4)) {
     const block = data.chars[key];
     const cid = block && block.charId;
     if (cid !== 'haru' && cid !== 'kyodol') return { ok: false, error: '알 수 없는 캐릭터 ID예요. (charId 검증 실패)' };
@@ -1382,11 +1441,11 @@ function validateSaveImport(data) {
     const prog = sanitizeProgress(cid, block.progress);
     if (!prog) return { ok: false, error: `「${cid}」 진행 데이터의 장면이 올바르지 않아요.` };
     const seen = Array.isArray(block.chapterSeen)
-      ? [...new Set(block.chapterSeen.filter(x => isStorySceneId(cid, x)))]
+      ? [...new Set(block.chapterSeen.slice(0, 200).filter(x => isStorySceneId(cid, x)))].slice(0, 80)
       : [];
     const saves = {};
     if (isPlainObj(block.saves)) {
-      Object.keys(block.saves).forEach(slotKey => {
+      Object.keys(block.saves).slice(0, MAX_SAVE_SLOTS * 2).forEach(slotKey => {
         const slot = Number(slotKey);
         const s2 = block.saves[slotKey];
         if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SAVE_SLOTS || !isPlainObj(s2)) return;
@@ -1430,6 +1489,10 @@ function validateSaveImport(data) {
         else if (/^read:pov_x[123]$/.test(k)) xover[k] = 1;
       });
     }
+    // EP-X(x_epilogue)는 실제 해금 조건(양 루트 GOOD 이상(히든 포함) + 관점 전환 3장 열람)을
+    // 이 파일의 데이터로 만족할 때만 수용 — 조건 없이 주입된 「열람 완료」를 차단한다
+    const povAllRead = ['pov_x1', 'pov_x2', 'pov_x3'].every(id => xover[`read:${id}`] === 1);
+    if (!(rankOkInEndings('haru', endings) && rankOkInEndings('kyodol', endings) && povAllRead)) delete endings.x_epilogue;
     out.meta = {
       coins: clampSafeInt(dm.coins, 0, SAVE_COINS_MAX, 0),
       mbti: MBTI_LIST.includes(dm.mbti) ? dm.mbti : '',
@@ -1469,7 +1532,8 @@ function applySaveImport(parsed) {
     patch.endings = parsed.meta.endings;
     patch.inv = parsed.meta.inv;
     if (parsed.meta.deduced) patch.deduced = parsed.meta.deduced;
-    if (parsed.meta.xover) patch.xover = { ...(m.xover || {}), ...parsed.meta.xover };
+    // xover는 deduced·endings와 동일하게 병합하지 않고 파일 값으로 일관 교체 (이전 잔존 키 제거)
+    if (parsed.meta.xover) patch.xover = { ...parsed.meta.xover };
   }
   state.progress = { ...(state.progress || {}), meta: { ...m, ...patch } };
   // 파일의 activeCharId가 유효하면 활성 캐릭터도 함께 복원(그 캐릭터 데이터가 파일에 있을 때만)
@@ -1488,7 +1552,10 @@ function triggerSaveImport() {
 }
 function handleSaveImportFile(file) {
   if (!file) return;
-  if (file.size > 512 * 1024) { toast('세이브 파일이 너무 커요 (최대 512KB).'); return; }
+  if (file.size > SAVE_IMPORT_MAX_BYTES) {
+    showModal({ title: '세이브 불러오기 실패', msg: `세이브 파일이 너무 커요 (최대 512KB · 현재 ${Math.round(file.size / 1024)}KB). 확인 후 다시 선택해 주세요.`, buttons: [{ label: '확인' }] });
+    return;
+  }
   const reader = new FileReader();
   reader.onload = () => {
     let data = null;
@@ -1528,6 +1595,19 @@ function confirmLoadFromSlot(slot) {
 /* ---------- 📸 엔딩 카드 저장 (Canvas 1080×1350 · PNG · 로컬 렌더 $0) ---------- */
 const ENDCARD_W = 1080, ENDCARD_H = 1350;
 let endCardUrl = null;
+let endCardFontLoaded = false;
+/* 엔딩 카드 캔버스용 웹폰트(Jua·Noto Sans KR) 로드 대기 — 준비되면 제목이 웹폰트로 그려진다 */
+async function ensureEndingCardFonts() {
+  try {
+    if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return false;
+    const waits = [
+      document.fonts.load('700 58px "Jua"', '가나다'),
+      document.fonts.load('700 28px "Noto Sans KR"', '가나다')
+    ];
+    await Promise.race([Promise.all(waits), new Promise(r => setTimeout(r, 1500))]);
+    return !!(document.fonts.check && document.fonts.check('700 58px "Jua"'));
+  } catch { return false; }
+}
 function endingCardExpr(cid, e) {
   const cf = charExpr(cid);
   const type = e?.type || '노말';
@@ -1561,6 +1641,7 @@ async function buildEndingCard(cid, e, p) {
   cv.width = ENDCARD_W; cv.height = ENDCARD_H;
   const ctx = cv.getContext('2d');
   if (!ctx) return null;
+  endCardFontLoaded = await ensureEndingCardFonts();
   const W = ENDCARD_W, H = ENDCARD_H;
   const ky = cid === 'kyodol';
   const th = ky
@@ -1721,7 +1802,7 @@ async function saveEndingCard(cid, e, p) {
     triggerDownload(url, filename);
     if (endCardUrl && endCardUrl !== url) { try { URL.revokeObjectURL(endCardUrl); } catch {} }
     endCardUrl = url;
-    window.__miyeonsiEndCard = { w: ENDCARD_W, h: ENDCARD_H, bytes: blob.size, type: blob.type, cid, endingId: e.id, url };
+    window.__miyeonsiEndCard = { w: ENDCARD_W, h: ENDCARD_H, bytes: blob.size, type: blob.type, cid, endingId: e.id, url, fonts: endCardFontLoaded };
     toast('📸 엔딩 카드 PNG를 저장했어요!');
   } catch (err) {
     console.warn('[miyeonsi] ending card', err);
@@ -2537,6 +2618,8 @@ function goScene(cid, sceneId) {
   const coldCount = Math.max(0, Math.floor(Number(p.flags && p.flags.coldCount) || 0));
   const coldBlock = !!(sc && sc.badEdge && coldCount >= COLD_EDGE_LIMIT);
   if (sc && sc.badEdge && p.aff >= 25 && sc.badEdgePass && !coldBlock) {
+    // 자동 통과한 위기 장면도 "지나갔다"를 열람 기록에 남긴다 — XO-3 해금 게이트(g4_5/k4_5 열람)가 정상 플레이에서 열리도록
+    markSceneSeen(cid, sceneId);
     sid = sc.badEdgePass; sc = story.scenes[sid];
     toast('호감도가 충분해서 위기를 넘겼어요!');
   } else if (coldBlock) {
@@ -3159,6 +3242,8 @@ function renderStory(c) {
   const scId = p.scene;
   const sc = story.scenes[scId] || story.scenes[story.start];
   markSceneSeen(c.id, scId); // 챕터 타임라인 열람 기록 (캐릭터별 localStorage 격리)
+  // 게이트 장면을 해금판으로 실제 열람했으면 별도 표시 (잠금판 열람과 구분 — XO-3 완료 판정)
+  if (sc.unlockIf && gateOk(sc.unlockIf)) markSceneUnlocked(c.id, scId);
   updatePrologueSkipButton(p.ended ? null : sc); // ⏭ 프롤로그 스킵 — Ch.1에서만 표시
   const m = getMeta();
   const compat = compatOf(m.mbti, c.id);

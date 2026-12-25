@@ -277,7 +277,7 @@
 .choice-btn.locked { opacity: .62; background: rgba(228,235,246,.7); color: #5b6a82; cursor: not-allowed; }
 .choice-btn.gold { background: linear-gradient(135deg, rgba(255,246,220,.94), rgba(255,255,255,.85)); border-color: #f2d48a; color: #7a5400; }
 .choice-btn.special { background: linear-gradient(135deg, rgba(255,240,247,.94), rgba(234,246,255,.9)); border-color: #f486b0; color: #c43d74; }
-.choice-btn .cb-sub { display: block; font-size: calc(11px * var(--vn-font-scale, 1)); font-weight: 700; color: #63738c; margin-top: 2px; }
+.choice-btn .cb-sub { display: block; font-size: calc(11.5px * var(--vn-font-scale, 1)); font-weight: 700; color: #63738c; margin-top: 2px; line-height: 1.35; }
 
 /* 글래스 대사창 */
 .dialogue {
@@ -636,14 +636,15 @@
 .mc-go { height: 30px; padding: 0 12px; border-radius: 999px; border: 0; background: linear-gradient(135deg, #6cc4fa, #f486b0); color: #fff; font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 6px 16px rgba(244,134,176,.32); transition: transform .12s ease; }
 .mc-go:active { transform: scale(.95); }
 .mc-locktag { display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); color: #8ea3c4; font-size: 11px; font-weight: 800; white-space: nowrap; }
-.map-foot { margin: 0; padding: 8px 18px 12px; font-size: 10.5px; line-height: 1.5; color: #8ea3c4; border-top: 1px solid rgba(255,255,255,.08); }
+.map-foot { margin: 0; padding: 8px 18px 12px; font-size: 11.5px; line-height: 1.5; color: #8ea3c4; border-top: 1px solid rgba(255,255,255,.08); }
 
 /* ---------- 모바일 (390px) ---------- */
 @media (max-width: 480px) {
   .vn-stage .sprite-wrap { padding-bottom: 176px; }
   .vn-stage .sprite { max-height: 52vh; max-width: 92%; }
   .vn-hud { padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 18px; gap: 5px; }
-  .hud-chip { height: 27px; padding: 0 8px; font-size: 10.5px; }
+  /* 터치 영역 보강 — HUD 칩·아이콘 버튼·추리 선택지·보조 버튼 최소 34~44px */
+  .hud-chip { height: 34px; padding: 0 10px; font-size: 11px; }
   .aff-chip .aff-track { width: 48px; }
   .place-chip { max-width: 34vw; }
   .vn-bottom { padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
@@ -651,17 +652,18 @@
   .dialogue .speaker { left: 14px; top: -12px; height: 25px; font-size: calc(12.5px * var(--vn-font-scale, 1)); padding: 0 11px; }
   .dialogue .line-text { font-size: calc(14px * var(--vn-font-scale, 1)); line-height: 1.66; }
   .choice-btn { font-size: calc(12.5px * var(--vn-font-scale, 1)); padding: 10px 12px; min-height: 44px; border-radius: 14px; }
-  .choice-btn .cb-sub { font-size: calc(10.5px * var(--vn-font-scale, 1)); }
+  .choice-btn .cb-sub { font-size: calc(11.5px * var(--vn-font-scale, 1)); line-height: 1.4; }
   .choice-timer { padding: 4px 10px; font-size: 10.5px; gap: 6px; }
   .choice-timer .ct-sec { min-width: 36px; }
   .ec-retry .btn { flex: 1 1 100%; min-width: 0; }
-  .vn-ctrl { height: 30px; padding: 0 10px; font-size: 10.5px; }
+  .vn-ctrl { height: 36px; padding: 0 11px; font-size: 11px; }
   .hedron-banner, .hidden-banner { font-size: 11.5px; padding: 8px 10px; }
-  .vn-icon-btn { width: 31px; height: 31px; font-size: 14px; }
-  .hud-reset-btn { height: 27px; padding: 0 8px; font-size: 10.5px; }
-  .hud-map-btn { height: 27px; padding: 0 8px; font-size: 10.5px; }
-  .hud-pov-btn { height: 27px; padding: 0 8px; font-size: 10.5px; }
-  .time-chip { height: 27px; padding: 0 8px; font-size: 10.5px; }
+  .vn-icon-btn { width: 38px; height: 38px; font-size: 16px; }
+  .btn.sm { min-height: 42px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
+  .hud-reset-btn, .hud-map-btn, .hud-pov-btn, .hud-status-btn, .hud-skip-btn { height: 34px; padding: 0 10px; font-size: 11px; }
+  .time-chip { height: 34px; padding: 0 10px; font-size: 11px; }
+  .mc-go { height: 36px; padding: 0 14px; font-size: 12px; }
+  .mc-locktag { height: 36px; padding: 0 12px; font-size: 11.5px; }
   .pov-cards { padding: 4px 10px 6px 12px; gap: 7px; }
   .pov-card { padding: 7px 9px 7px 7px; gap: 8px; }
   .pov-thumb { flex-basis: 45px; width: 45px; height: 60px; }
@@ -796,7 +798,6 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .endcard-actions .btn.gold { color: #5b3c00; }
 
 @media (max-width: 480px) {
-  .hud-status-btn, .hud-skip-btn { height: 27px; padding: 0 8px; font-size: 10.5px; }
   .vn-settings-modal, .vn-status-modal { max-height: 90dvh; border-radius: 20px; }
   .settings-body { padding: 8px 12px 14px; gap: 8px; }
   .status-body { padding: 4px 12px 14px; }
@@ -826,7 +827,7 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .note-badge.nb-ready { background: rgba(255,199,120,.22); color: #ffd79a; }
 .note-sub { font-size: 11px; font-weight: 700; color: #9fb3d1; }
 .note-clues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.note-clue { display: flex; align-items: center; gap: 6px; font-size: 11.8px; line-height: 1.45; color: #dce8f7; word-break: keep-all; }
+.note-clue { display: flex; align-items: center; gap: 6px; font-size: 12.2px; line-height: 1.45; color: #dce8f7; word-break: keep-all; }
 .note-clue .nc-ic { font-size: 9px; color: #7f93ad; }
 .note-clue.got .nc-ic { color: #8fd0ff; }
 .note-clue.missing .nc-txt { color: #7f8ea4; font-style: italic; }
@@ -835,9 +836,9 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .note-deduce { align-self: flex-start; }
 .note-quiz { background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .nq-q { font-size: 12.5px; font-weight: 800; color: #fff; word-break: keep-all; }
-.note-opt { text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #e8f1fb; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.note-opt { text-align: left; padding: 9px 11px; min-height: 42px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #e8f1fb; font-size: 12.5px; font-weight: 700; font-family: inherit; cursor: pointer; }
 .note-opt:hover { border-color: rgba(255,170,210,.55); background: rgba(255,255,255,.12); }
-.nq-react { font-size: 11.5px; font-weight: 800; color: #ffd79a; word-break: keep-all; }
+.nq-react { font-size: 12px; font-weight: 800; color: #ffd79a; word-break: keep-all; }
 .note-cancel { align-self: flex-start; }
 .note-memo { margin-top: 14px; padding: 11px 13px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,255,255,.16); }
 .note-memo-title { font-size: 12px; font-weight: 800; color: #cfe0f5; margin-bottom: 5px; }
@@ -865,6 +866,7 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 @media (max-width: 520px) {
   .note-cards { grid-template-columns: 1fr; }
   .note-body, .ep-body { padding: 4px 10px 8px 12px; }
+  .note-opt { min-height: 46px; font-size: 13px; }
   .epi-title { font-size: 16px; }
 }
 .mc-xo { color: #ffc78a; font-size: 10px; vertical-align: 1px; }

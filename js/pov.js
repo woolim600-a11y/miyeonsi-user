@@ -105,8 +105,8 @@ export const POV_CARDS = {
 };
 
 /* ---------- 관점 전환 카드 (XO-4 · 「0호의 마지막 방송 — 세 개의 시점」) ----------
-   순서 고정(1 → 2 → 3). 각 루트에서는 자기 시점 카드만 먼저 열람할 수 있고,
-   다른 시점 카드는 두 루트의 접점이 모두 열린 뒤(crossover_pov_x_unlock)에 열린다. */
+   순서 고정(1 → 2 → 3). 두 루트의 XO-3 해금판(g6_2·k6_2)과 G5·K5를 모두 본 뒤(crossover_pov_x_unlock)
+   시점 1(극야)이 먼저 열리고, 시점 1을 읽어야 시점 2(쿄돌), 시점 2를 읽어야 시점 3(나)이 열린다. */
 export const XOVER_POV_CARDS = [
   {
     id: 'pov_x1', ch: 'EP-X', req: 'xover', order: 1, view: 'haru', viewName: '극야', expr: 'hidden',
