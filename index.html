@@ -409,7 +409,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_2">
+<link rel="stylesheet" href="css/vn.css?v=v2_3">
 </head>
 <body>
 <div class="app">
@@ -560,6 +560,7 @@
         <div class="vn-controls">
           <button class="vn-ctrl" id="btnAuto">AUTO</button>
           <button class="vn-ctrl" id="btnSkip">SKIP</button>
+          <button class="vn-ctrl vn-ctrl-jump" id="btnJumpChoice" type="button" title="현재 장면의 대사를 빠르게 넘겨 다음 선택지·관찰 단서·엔딩 직전에서 멈춰요 (다시 누르면 중지)" aria-pressed="false">⏭ 선택지</button>
           <button class="vn-ctrl" id="btnLog">LOG</button>
           <button class="vn-ctrl" id="btnMap">🗺 챕터 맵</button>
           <button class="vn-ctrl" id="playSaveBtn">SAVE</button>
@@ -578,6 +579,7 @@
         <div class="tool-row" style="margin-top:0;">
           <button class="btn sm gold" id="playWorkBtn">🪙 출근해서 코인 벌기</button>
           <button class="btn sm ghost" id="playQuestionBtn">🎟 질문권</button>
+          <button class="btn sm ghost" id="playJumpBtn" type="button">⏭ 다음 선택지까지 점프</button>
           <button class="btn sm ghost" id="playToCollectionBtn">🖼 도감</button>
           <button class="btn sm ghost" id="playMapBtn">🗺 챕터 맵</button>
           <button class="btn sm ghost" id="playPovBtn">💭 속마음</button>
@@ -762,7 +764,9 @@
     <section id="ctabEndings">
       <div class="panel">
         <h3>엔딩 도감 <span class="sample-tag">8종 · TRUE 1 / GOOD 1 / NORMAL 1 / BAD 4 / HIDDEN 1</span></h3>
-        <p class="muted"><strong>TRUE 엔딩은 「호감도 100 + 기억 체크 3/3 + 관찰 노트 4/4 + 마지막 선택」</strong>을 모두 맞혔을 때만 열려요. 재화 조건(코인) 분기와 "돈으로 굴복" 엔딩도 포함되어 있어요. 두 루트를 모두 GOOD 이상(히든 포함)으로 마치면 공용 히든 에필로그 「10시 12분의 교실」이 열립니다(총 17종).</p>
+        <p class="muted"><strong>TRUE 엔딩은 「호감도 100 + 기억 체크 3/3 + 관찰 노트 4/4 + 마지막 선택」</strong>을 모두 맞혔을 때만 열려요.</p>
+        <p class="muted" style="margin-top:4px;">그와 별개로, 인게임 코인 100개가 있으면 마지막 선택에서 「돈으로 굴복」 배드엔딩 분기가 열려요. 재화 조건 분기는 TRUE 엔딩 조건과 무관해요.</p>
+        <p class="muted" style="margin-top:4px;">두 루트를 모두 GOOD 이상(히든 포함)으로 마치면 공용 히든 에필로그 「10시 12분의 교실」이 열립니다(총 17종).</p>
         <p class="muted" id="endingSummary" style="margin-top:6px;font-weight:800;color:var(--pink-deep);"></p>
         <div class="ending-grid" id="endingGrid" style="margin-top:12px;"></div>
       </div>
@@ -1012,7 +1016,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_2"></script>
-<script type="module" src="js/app.js?v=v2_2"></script>
+<script type="module" src="js/audio.js?v=v2_3"></script>
+<script type="module" src="js/app.js?v=v2_3"></script>
 </body>
 </html>

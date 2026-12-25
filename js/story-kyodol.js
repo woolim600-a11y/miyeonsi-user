@@ -266,8 +266,8 @@ export const KYODOL_STORY = {
         { text: '방송부 쪽에도 물어볼게요.', aff: 6, next: 'k3_1' }
       ],
       choices: [
-        { text: '이 대여표, 장부에 붙여 둬요.', aff: 5, next: 'k3_1' },
-        { text: '방송부에 물어볼까요?', aff: 5, next: 'k3_1' }
+        { text: '이 대여표, 장부에 붙여 둬요.', aff: 6, next: 'k3_1' },
+        { text: '방송부에 물어볼까요?', aff: 4, next: 'k3_1' }
       ]
     },
 
@@ -466,19 +466,19 @@ export const KYODOL_STORY = {
       ],
       choicesUnlocked: [
         { text: '저 목소리, 저는 들어 본 것 같아요.', aff: 6, next: 'k4_4' },
-        { text: '방송부에 가 볼까요?', aff: 5, next: 'k4_4' },
+        { text: '구석 서고 쪽을 확인해 볼까요?', aff: 5, next: 'k4_4' },
         { text: '그 메모, 제가 읽어 볼게요.', aff: 6, next: 'k4_4' }
       ],
       choices: [
-        { text: '볼륨을 조금 올려 볼게요.', aff: 4, next: 'k4_4' },
-        { text: '그냥 장부로 돌아가죠.', aff: 5, next: 'k4_4' }
+        { text: '구석 서고 쪽에서 나는 소리예요. 가 볼게요.', aff: 4, next: 'k4_4' },
+        { text: '장부는 내일 보고, 구석 서고 쪽을 확인해 보죠.', aff: 5, next: 'k4_4' }
       ]
     },
     k4_4: {
       day: 4, ch: 'K4', title: '제4장 · 폐쇄 통보문', place: '구 서고 · 열두 번째 서가',
       bg: 'library', mood: 'night', img: 'serious',
       lines: [
-        { who: '나레이터', text: '구 서고는 열쇠가 없어도 열렸다. 봉인 전이라 그런지, 문이 반쯤 열린 채였다.' },
+        { who: '나레이터', text: '구석 서고 앞에 멈춰 섰다. 구 서고는 열쇠가 없어도 열렸다. 봉인 전이라 그런지, 문이 반쯤 열린 채였다.' },
         { who: '쿄돌', text: '열두 번째 서가. 여기가 마지막이에요. 여기 책부터 이관 대상이라.' },
         { who: '나', text: '여기 있던 그 시집도요?' },
         { who: '쿄돌', text: '네. 「10월 31일 반납」. …아직 아무도 반납하지 않았는데.' },
@@ -748,8 +748,8 @@ export const KYODOL_STORY = {
         { text: '방송부에 알려야 할까요?', aff: 5, next: 'k6_3' }
       ],
       choices: [
-        { text: '전원은 두고, 내일까지 확인해요.', aff: 5, next: 'k6_3' },
-        { text: '방송부에 알려 볼게요.', aff: 5, next: 'k6_3' }
+        { text: '전원은 두고, 내일까지 확인해요.', aff: 6, next: 'k6_3' },
+        { text: '방송부에 알려 볼게요.', aff: 4, next: 'k6_3' }
       ]
     },
     k6_3: {

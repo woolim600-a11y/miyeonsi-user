@@ -422,6 +422,9 @@
 }
 .vn-ctrl:active { transform: scale(.95); }
 .vn-ctrl.on { background: linear-gradient(135deg, #6cc4fa, #f486b0); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(244,134,176,.36); }
+/* ⏭ 선택지 — 다음 선택지까지 점프 (v2.3) */
+.vn-ctrl-jump { border-color: rgba(255,226,170,.6); color: #fff7e6; background: rgba(46,32,76,.58); }
+.vn-ctrl-jump.on { background: linear-gradient(135deg, #ffbf6e, #f486b0); color: #fff; border-color: transparent; }
 
 /* UI 숨김 */
 .vn-unhide {
@@ -467,6 +470,8 @@
 .vn-drawer .btn.vn-reset-btn:hover { background: rgba(255,120,150,.3); }
 .hud-reset-btn { cursor: pointer; font-family: inherit; background: rgba(255,120,150,.32); border-color: rgba(255,170,190,.6); color: #fff; }
 .hud-reset-btn:hover { background: rgba(255,120,150,.46); }
+/* ⏭ 프롤로그 스킵 ↔ ↺ 처음부터 다시하기 — 나란히 붙을 때 오터치 방지 간격 (v2.3) */
+.hud-skip-btn:not([hidden]) + .hud-reset-btn { margin-left: 10px; }
 .hud-map-btn { cursor: pointer; font-family: inherit; background: rgba(92,184,245,.34); border-color: rgba(170,220,255,.62); color: #fff; }
 .hud-map-btn:hover { background: rgba(92,184,245,.52); }
 .hud-pov-btn { cursor: pointer; font-family: inherit; background: rgba(244,134,176,.34); border-color: rgba(255,190,215,.62); color: #fff; }
@@ -661,6 +666,7 @@
   .vn-icon-btn { width: 38px; height: 38px; font-size: 16px; }
   .btn.sm { min-height: 42px; padding: 0 14px; font-size: 13px; border-radius: 12px; }
   .hud-reset-btn, .hud-map-btn, .hud-pov-btn, .hud-status-btn, .hud-skip-btn { height: 34px; padding: 0 10px; font-size: 11px; }
+  .hud-skip-btn:not([hidden]) + .hud-reset-btn { margin-left: 12px; }
   .time-chip { height: 34px; padding: 0 10px; font-size: 11px; }
   .mc-go { height: 36px; padding: 0 14px; font-size: 12px; }
   .mc-locktag { height: 36px; padding: 0 12px; font-size: 11.5px; }

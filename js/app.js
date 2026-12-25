@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_2";
-import { HARU_STORY } from "./story-haru.js?v=v2_2";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_2";
-import { vnAudio } from "./audio.js?v=v2_2";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_2";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_2";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_2";
+} from "./defaults.js?v=v2_3";
+import { HARU_STORY } from "./story-haru.js?v=v2_3";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_3";
+import { vnAudio } from "./audio.js?v=v2_3";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_3";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_3";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_3";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -3483,6 +3483,9 @@ let vnTyping = null, vnTypingDone = true, vnFullText = '', vnTypeCb = null;
 let vnAuto = false, vnSkip = false, vnAutoTimer = null;
 let vnUiHidden = false;
 let vnHistory = [], vnSeen = new Set();
+/* ⏭ 선택지(다음 선택지까지 점프) 상태 — v2.3 */
+let vnJumping = false, vnJumpTimer = null, vnJumpSteps = 0;
+const VN_JUMP_MS = 70;
 
 /* ---------- 하이라이트 선택지 타이머(7초) & 무응답(침묵) 반응 ----------
    - 스토리 장면에 `timer: 7`(초) + `silence: { lines, aff, next }`가 있는 하이라이트 장면에서만 동작 (일반 선택지는 타이머 없음)
@@ -3606,6 +3609,109 @@ function triggerSilence(cid, scId, sc) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+/* ---------- ⏭ 선택지 — 다음 선택지·기억 체크·엔딩·관찰 단서 직전까지 빠르게 넘김 (v2.3) ----------
+   - 기존 진행 경로(advanceStory → renderStory)를 그대로 통과한다: 관찰 단서(acquireClue)·장면 열람 기록(markSceneSeen)·
+     선택지 타이머 초기화(initChoiceTimer)·LOG 기록이 모두 기존 함수로 처리된다.
+   - 관찰 단서 줄 직전에서 멈추고(단서 줄은 직접 넘겨 획득), 선택지 장면 마지막 줄에서 멈춘다(타이머는 정상 시작).
+   - 버튼을 다시 누르면 중지. 모달·드로어·챕터 맵·HUD 숨김·탭 전환 시 자동 중지. */
+function vnJumpBlocked() {
+  if (currentView !== 'play') return true;
+  if (typeof document !== 'undefined' && document.hidden) return true;
+  if (vnUiHidden) return true;
+  if ($('modalBack')?.classList.contains('open')) return true;
+  if ($('authBack')?.classList.contains('open')) return true;
+  if ($('vnLogBack')?.classList.contains('open')) return true;
+  if ($('vnMapBack')?.classList.contains('open')) return true;
+  if ($('vnPovBack')?.classList.contains('open') || $('vnPovReader')?.classList.contains('open')) return true;
+  if ($('vnSettingsBack')?.classList.contains('open') || $('vnStatusBack')?.classList.contains('open')) return true;
+  if ($('vnNoteBack')?.classList.contains('open') || $('vnEpBack')?.classList.contains('open')) return true;
+  if ($('vnEndCardBack')?.classList.contains('open')) return true;
+  if ($('vnDrawer')?.classList.contains('open')) return true;
+  return false;
+}
+/* 지금 위치에서 계속 점프할지 판정 — { stop, reason, clue } */
+function jumpStopState(cid, sc, scId, p) {
+  const sil = (vnSilence && vnSilence.cid === cid && vnSilence.scId === scId) ? vnSilence : null;
+  if (sil) return { stop: false }; // 침묵·관찰 반응 줄은 지나 다음 장면으로 이어 간다
+  const lines = effectiveLines(sc, cid);
+  const last = Math.max(0, lines.length - 1);
+  const li = Math.min(Math.max(0, Number(p.line) || 0), last);
+  const hasChoices = sceneChoices(sc, cid).length > 0;
+  // 다음 줄이 관찰 단서 줄이면 그 직전에서 멈춘다 (단서 줄은 플레이어가 직접 넘겨 획득)
+  if (li < last && lines[li + 1] && lines[li + 1].clue) {
+    return { stop: true, reason: 'clue', clue: lines[li + 1].clue };
+  }
+  if (li >= last) {
+    if (hasChoices) return { stop: true, reason: sc.memoryCheck ? 'memory' : 'choice' };
+    if (sc.ending) return { stop: true, reason: 'ending' };
+    if (sc.next) return { stop: false }; // 선택지 없는 연결 장면(g7_3→g7_4 등)은 다음 장면으로 이어 계속
+    return { stop: true, reason: 'end' };
+  }
+  return { stop: false };
+}
+function stopVnJump(msg) {
+  const was = vnJumping;
+  vnJumping = false;
+  if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }
+  syncVnControls();
+  if (was && msg) toast(msg);
+  return was;
+}
+function vnJumpTick() {
+  vnJumpTimer = null;
+  if (!vnJumping) return;
+  if (vnJumpBlocked()) { stopVnJump(); return; }
+  const c = getChar(activeCharId); if (!c || !hasStory(c.id)) { stopVnJump(); return; }
+  const p = ensureProg(c.id); if (p.ended) { stopVnJump(); return; }
+  const sc = storyOf(c.id).scenes[p.scene]; if (!sc) { stopVnJump(); return; }
+  const st = jumpStopState(c.id, sc, p.scene, p);
+  if (st.stop) {
+    vnJumping = false;
+    syncVnControls();
+    if (st.reason === 'clue') toast('📓 바로 다음 줄에 관찰 단서가 있어요 — 다음 ▾로 확인해 보세요.');
+    else if (st.reason === 'memory') toast('⏭ 기억 체크 선택지 앞에서 멈췄어요.');
+    else if (st.reason === 'ending') toast('⏭ 엔딩 직전에서 멈췄어요 — 다음 ▾로 이어 가요.');
+    else if (st.reason === 'choice') toast('⏭ 선택지 앞에서 멈췄어요.');
+    else toast('⏭ 여기서 멈췄어요.');
+    scheduleAuto(); // AUTO·SKIP이 켜져 있었다면 멈춘 지점부터 자연 재개
+    return;
+  }
+  if (!vnTypingDone) finishTyping();
+  advanceStory(); // 기존 진행 함수 그대로 통과 (단서·열람 기록·타이머·LOG)
+  vnJumpSteps += 1;
+  if (vnJumping) vnJumpTimer = setTimeout(vnJumpTick, VN_JUMP_MS);
+}
+function jumpToNextChoice() {
+  if (vnJumping) { stopVnJump('선택지 점프를 멈췄어요.'); return; }
+  if (currentView !== 'play') return;
+  if (vnJumpBlocked()) return;
+  const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
+  const p = ensureProg(c.id);
+  if (p.ended) { toast('엔딩 화면에서는 선택지 점프를 쓸 수 없어요.'); return; }
+  const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
+  const st = jumpStopState(c.id, sc, p.scene, p);
+  if (st.stop && st.reason !== 'clue') {
+    if (st.reason === 'memory') toast('이미 기억 체크 선택지 앞이에요.');
+    else if (st.reason === 'ending') toast('이미 엔딩 직전이에요 — 다음 ▾로 이어 가요.');
+    else toast('이미 선택지 앞이에요.');
+    return;
+  }
+  clearTimeout(vnAutoTimer);
+  vnJumping = true;
+  vnJumpSteps = 0;
+  syncVnControls();
+  if (st.stop && st.reason === 'clue') {
+    // 단서 줄 직전에서 한 번 더 누르면 그 단서 줄로 넘겨 확인(단서는 acquireClue로 정상 획득)한 뒤 계속 점프
+    if (!vnTypingDone) finishTyping();
+    advanceStory();
+    vnJumpSteps += 1;
+    vnJumpTimer = setTimeout(vnJumpTick, VN_JUMP_MS);
+  } else {
+    toast('⏭ 다음 선택지까지 빠르게 넘겨요 — 다시 누르면 멈춰요.');
+    vnJumpTimer = setTimeout(vnJumpTick, 0);
+  }
+}
+
 /* 조건부(크로스오버 게이트) 대사 — unlockIf 식이 참이면 linesUnlocked, 거짓이면 linesLocked */
 function gatedLines(sc, cid = activeCharId) {
   if (!sc) return [];
@@ -3665,7 +3771,7 @@ function startTyping(text, cb) {
   const el = $('dialogueText'); if (!el) return;
   el.textContent = '';
   const dbox = $('dialogueBox'); if (dbox) dbox.classList.add('typing');
-  if (vnSkip) { finishTyping(); return; }
+  if (vnSkip || vnJumping) { finishTyping(); return; }
   let i = 0;
   // 타이핑 속도 — 통합 설정(⚙)의 텍스트 속도 슬라이더로 조절 (기본 10 = 13ms)
   const TYPING_MS = typingIntervalMs();
@@ -3678,6 +3784,7 @@ function startTyping(text, cb) {
 
 function scheduleAuto() {
   clearTimeout(vnAutoTimer);
+  if (vnJumping) return; // 선택지 점프 중에는 점프 루프가 진행을 맡는다
   if ((!vnAuto && !vnSkip) || currentView !== 'play') return;
   if ($('modalBack').classList.contains('open')) return;
   if ($('vnLogBack')?.classList.contains('open')) return;
@@ -3747,6 +3854,9 @@ function syncVnControls() {
   const bg = $('btnBgm'), sf = $('btnSfx');
   if (bg) { const on = vnAudio.bgmOn; bg.classList.toggle('on', on); bg.textContent = on ? 'BGM ON' : 'BGM OFF'; bg.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   if (sf) { const on = vnAudio.sfxOn; sf.classList.toggle('on', on); sf.textContent = on ? 'SFX ON' : 'SFX OFF'; sf.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  const j = $('btnJumpChoice'), pj = $('playJumpBtn');
+  if (j) { j.classList.toggle('on', vnJumping); j.textContent = vnJumping ? '⏹ 멈추기' : '⏭ 선택지'; j.setAttribute('aria-pressed', vnJumping ? 'true' : 'false'); }
+  if (pj) pj.textContent = vnJumping ? '⏹ 점프 멈추기' : '⏭ 다음 선택지까지 점프';
 }
 
 function openVnLog() {
@@ -3770,6 +3880,8 @@ function resetVnTransient() {
   if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
   clearTimeout(vnAutoTimer);
   clearChoiceTimer();
+  vnJumping = false;
+  if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }
   vnSilence = null;
   vnAuto = false; vnSkip = false; vnTypingDone = true;
   vnUiHidden = false;
@@ -4351,16 +4463,21 @@ $('vnResetTopBtn')?.addEventListener('click', confirmResetStory);
 
 /* ---------- VN 컨트롤 바 (AUTO · SKIP · LOG · HIDE · BGM/SFX · 메뉴) ---------- */
 $('btnAuto').onclick = () => {
+  if (vnJumping) stopVnJump();
   vnAuto = !vnAuto; if (vnAuto) vnSkip = false;
   syncVnControls();
   // 타이핑 중 AUTO를 누르면 즉시 완성하지 않고, 현재 줄이 자연 완료되면 자동 진행 시작
   if (vnAuto) scheduleAuto();
 };
 $('btnSkip').onclick = () => {
+  if (vnJumping) stopVnJump();
   vnSkip = !vnSkip; if (vnSkip) vnAuto = false;
   syncVnControls();
   if (vnSkip) { if (!vnTypingDone) finishTyping(); else advanceStory(); }
 };
+/* ⏭ 선택지 — 다음 선택지(또는 기억 체크·엔딩·관찰 단서 직전)까지 빠르게 넘김 (v2.3) */
+$('btnJumpChoice')?.addEventListener('click', jumpToNextChoice);
+$('playJumpBtn')?.addEventListener('click', () => { closeVnDrawer(); jumpToNextChoice(); });
 $('btnLog').onclick = openVnLog;
 $('vnLogClose').onclick = closeVnLog;
 $('vnLogBack').addEventListener('click', (e) => { if (e.target === $('vnLogBack')) closeVnLog(); });
