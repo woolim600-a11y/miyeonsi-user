@@ -816,6 +816,19 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .note-body::-webkit-scrollbar, .ep-body::-webkit-scrollbar { width: 6px; }
 .note-body::-webkit-scrollbar-thumb, .ep-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.26); border-radius: 999px; }
 .note-overall { margin: 2px 0 10px; }
+/* 관찰 노트 완독(4/4) 금빛 배지 · 0~3/4 진행률 바 */
+.note-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.note-title-row strong { display: inline; }
+.note-complete-badge { display: inline-flex; align-items: center; gap: 3px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.4; letter-spacing: -0.01em; white-space: nowrap; color: #5a3b00; background: linear-gradient(135deg, #ffe9a8 0%, #f6c453 48%, #e79a28 100%); border: 1px solid rgba(255,240,196,.95); box-shadow: 0 0 14px rgba(244,185,66,.42), inset 0 1px 0 rgba(255,255,255,.65); }
+.note-complete-badge[hidden] { display: none; }
+.note-prog { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.note-prog b { font-family: "Jua", "Pretendard", sans-serif; font-size: 22px; line-height: 1; color: #ffc0dc; letter-spacing: .01em; }
+.note-prog em { font-style: normal; font-size: 12px; font-weight: 800; color: #cfe0fa; }
+.note-overall.is-complete .mo-fill { background: linear-gradient(90deg, #ffe08a, #f6c453 52%, #e79a28); box-shadow: 0 0 14px rgba(244,185,66,.55); }
+.note-overall.is-complete .note-prog b, .note-overall.is-complete .note-prog em { color: #ffd76e; }
+.stat-card.stat-note-complete { border-color: rgba(244,185,66,.5); background: linear-gradient(160deg, rgba(244,185,66,.17), rgba(255,255,255,.05)); }
+.stat-card .sc-fill.gold { background: linear-gradient(90deg, #ffe08a, #f6c453 52%, #e79a28); }
+.stat-card .note-complete-badge.sm { margin-top: 5px; align-self: flex-start; font-size: 10px; padding: 3px 8px; white-space: normal; word-break: keep-all; line-height: 1.32; }
 .note-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .note-card { border-radius: 16px; padding: 12px 13px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); display: flex; flex-direction: column; gap: 7px; }
 .note-card.note-done { background: linear-gradient(135deg, rgba(92,184,245,.18), rgba(244,134,176,.16)); border-color: rgba(255,170,210,.45); }

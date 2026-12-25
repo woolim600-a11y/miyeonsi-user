@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_1";
-import { HARU_STORY } from "./story-haru.js?v=v2_1";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_1";
-import { vnAudio } from "./audio.js?v=v2_1";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_1";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_1";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_1";
+} from "./defaults.js?v=v2_2";
+import { HARU_STORY } from "./story-haru.js?v=v2_2";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_2";
+import { vnAudio } from "./audio.js?v=v2_2";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_2";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_2";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_2";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -480,6 +480,26 @@ function deducedAll(cid) {
   const list = DEDUCTION_TARGETS[cid] || [];
   return list.length > 0 && list.every(t => deduced(cid, t));
 }
+/* 관찰 노트 완독(4/4) — 히든 대사 1종 자동 해금(설계서 7.5).
+   세이브 복원 등으로 해금 기록이 비어 있으면 1회 보정해 「관찰 완독 · 히든 대사 해금」 배지와 실제 상태를 일치시킨다. */
+function hiddenLineIdOf(cid) { return cid === 'kyodol' ? 'k_hl_glasses' : 'hl_mic'; }
+function ensureNoteCompleteUnlock(cid) {
+  if (!cid || !deducedAll(cid)) return false;
+  const hid = hiddenLineIdOf(cid);
+  const clues = (state.unlocks && state.unlocks.clues) || {};
+  if (clues[hid]) return false;
+  state.unlocks = { ...(state.unlocks || {}), clues: { ...clues, [hid]: true } };
+  saveProgress();
+  return true;
+}
+/* 현재 캐릭터 관찰 노트 진행률 — 0~3/4는 진행률 바, 4/4는 완독 배지에 쓴다 */
+function noteProgressOf(cid) {
+  const list = DEDUCTION_TARGETS[cid] || [];
+  const done = deducedCountOf(cid);
+  const total = list.length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return { done, total, pct, complete: total > 0 && done >= total };
+}
 
 /* ---------- 관점 전환 카드(pov_x1~x3) · 히든 에필로그 해금 ---------- */
 function povXRead(id) { const xo = metaRaw().xover || {}; return !!xo[`read:${id}`]; }
@@ -847,6 +867,9 @@ function renderStatusDash() {
   const pov = povStateOf(cid);
   const end = endingCountOf(cid);
   const p = ensureProg(cid);
+  ensureNoteCompleteUnlock(cid);
+  const note = noteProgressOf(cid);
+  const noteClueGot = clueIdsOf(p).filter(id => clueCatalogOf(cid)[id] && !['M', 'X'].includes(clueTargetOf(id))).length;
   const aff = Math.max(0, Math.min(100, Number(p.aff) || 0));
   const m = getMeta();
   const compat = compatOf(m.mbti, cid);
@@ -877,10 +900,12 @@ function renderStatusDash() {
         <span class="sc-pct">${end.pct}%</span>
         <div class="sc-track"><div class="sc-fill" style="width:${end.pct}%"></div></div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card stat-note${note.complete ? ' stat-note-complete' : ''}">
         <div class="sc-top"><span class="sc-ic">📓</span><span class="sc-l">관찰 노트 확정</span></div>
-        <span class="sc-v">${deducedCountOf(cid)} / ${(DEDUCTION_TARGETS[cid] || []).length}</span>
-        <span class="sc-pct">단서 ${clueIdsOf(p).filter(id => clueCatalogOf(cid)[id] && !['M', 'X'].includes(clueTargetOf(id))).length}개 수집</span>
+        <span class="sc-v">${note.done} / ${note.total}</span>
+        <span class="sc-pct">${note.pct}% · 단서 ${noteClueGot}개 수집</span>
+        <div class="sc-track"><div class="sc-fill${note.complete ? ' gold' : ''}" style="width:${note.pct}%"></div></div>
+        ${note.complete ? '<span class="note-complete-badge sm">🏅 관찰 완독 · 히든 대사 해금</span>' : ''}
       </div>
       <div class="stat-card">
         <div class="sc-top"><span class="sc-ic">⭐</span><span class="sc-l">현재 진행</span></div>
@@ -951,15 +976,19 @@ function renderNoteBook() {
   const targets = DEDUCTION_TARGETS[cid] || [];
   const totalClues = Object.keys(cat).filter(k => !['M', 'X'].includes(clueTargetOf(k))).length;
   const gotClues = clueIdsOf(p).filter(k => cat[k] && !['M', 'X'].includes(clueTargetOf(k))).length;
-  const done = deducedCountOf(cid);
+  ensureNoteCompleteUnlock(cid);
+  const note = noteProgressOf(cid);
+  const done = note.done;
+  const badge = $('vnNoteCompleteBadge');
+  if (badge) badge.hidden = !note.complete;
   const sub = $('vnNoteSub');
-  if (sub) sub.textContent = `${c.name} · 수집 ${gotClues}/${totalClues} · 확정 ${done}/${targets.length} · 추리는 무료(슬레이트 0)`;
+  if (sub) sub.textContent = `${c.name} · 수집 ${gotClues}/${totalClues} · 확정 ${done}/${note.total} · 추리는 무료(슬레이트 0)`;
   const body = $('vnNoteBody');
   if (!body) return;
   const head = `
-    <div class="map-overall note-overall">
-      <div class="map-overall-top"><span>관찰 노트 확정</span><b>${done} / ${targets.length}</b></div>
-      <div class="mo-track"><div class="mo-fill" style="width:${targets.length ? Math.round((done / targets.length) * 100) : 0}%"></div></div>
+    <div class="map-overall note-overall${note.complete ? ' is-complete' : ''}">
+      <div class="map-overall-top"><span>관찰 노트 확정</span><span class="note-prog"><b>${done} / ${note.total}</b><em>· ${note.pct}%</em></span></div>
+      <div class="mo-track"><div class="mo-fill" style="width:${note.pct}%"></div></div>
       <div class="mo-meta"><span>관찰 단서 ${gotClues} / ${totalClues}</span><span>기억 체크 ${Math.min(3, Math.floor(Number(p.flags.memAll) || 0))} / 3</span></div>
     </div>`;
   const cards = targets.map(t => {
@@ -1028,8 +1057,7 @@ function answerDeduction(target, idx) {
     if (d.card) { const got = grantCards([cardPrefix(cid) + d.card]); if (got.length) toast(`노말 카드 「${got[0].name}」 해금`); }
     // 관찰 노트 완독 — 히든 대사 1종 자동 해금 (설계서 7.5)
     if (deducedAll(cid)) {
-      const hid = cid === 'kyodol' ? 'k_hl_glasses' : 'hl_mic';
-      state.unlocks = { ...state.unlocks, clues: { ...(state.unlocks.clues || {}), [hid]: true } };
+      ensureNoteCompleteUnlock(cid);
       toast('📓 관찰 노트 완독 — 히든 대사 1종이 자동 해금됐어요!');
     }
     noteReact = a.react; noteReactTarget = target;
@@ -1596,16 +1624,20 @@ function confirmLoadFromSlot(slot) {
 const ENDCARD_W = 1080, ENDCARD_H = 1350;
 let endCardUrl = null;
 let endCardFontLoaded = false;
-/* 엔딩 카드 캔버스용 웹폰트(Jua·Noto Sans KR) 로드 대기 — 준비되면 제목이 웹폰트로 그려진다 */
-async function ensureEndingCardFonts() {
+/* 엔딩 카드 캔버스용 웹폰트(Jua·Noto Sans KR) 로드 대기 — 카드에 실제로 그릴 글자를 넘겨
+   한글 유니코드 서브셋 조각까지 미리 불러온다(샘플 글자가 없으면 캔버스가 대체 폰트로 그릴 수 있다). */
+async function ensureEndingCardFonts(sampleText) {
   try {
     if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return false;
+    const sample = String(sampleText || '가나다라마바사 0123456789');
     const waits = [
-      document.fonts.load('700 58px "Jua"', '가나다'),
-      document.fonts.load('700 28px "Noto Sans KR"', '가나다')
+      document.fonts.load('700 58px "Jua"', sample),
+      document.fonts.load('600 22px "Noto Sans KR"', sample),
+      document.fonts.load('700 28px "Noto Sans KR"', sample),
+      document.fonts.load('800 28px "Noto Sans KR"', sample)
     ];
-    await Promise.race([Promise.all(waits), new Promise(r => setTimeout(r, 1500))]);
-    return !!(document.fonts.check && document.fonts.check('700 58px "Jua"'));
+    await Promise.race([Promise.all(waits), new Promise(r => setTimeout(r, 2500))]);
+    return !!(document.fonts.check && document.fonts.check('700 58px "Jua"', sample));
   } catch { return false; }
 }
 function endingCardExpr(cid, e) {
@@ -1641,7 +1673,8 @@ async function buildEndingCard(cid, e, p) {
   cv.width = ENDCARD_W; cv.height = ENDCARD_H;
   const ctx = cv.getContext('2d');
   if (!ctx) return null;
-  endCardFontLoaded = await ensureEndingCardFonts();
+  const fontSample = [String(e.name || ''), String(e.type || ''), e.icon || '', c.name || '', '◆ 팔레트 : 미연시', '최종 호감도', '♥ 100%', '장면 달성률', '해금 속마음', '해금 엔딩', '속마음', '엔딩', 'miyeonsi-user.vercel.app', '0123456789./%'].join(' ');
+  endCardFontLoaded = await ensureEndingCardFonts(fontSample);
   const W = ENDCARD_W, H = ENDCARD_H;
   const ky = cid === 'kyodol';
   const th = ky
