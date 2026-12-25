@@ -21,11 +21,11 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol10";
-import { HARU_STORY } from "./story-haru.js?v=kyodol10";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol10";
-import { vnAudio } from "./audio.js?v=kyodol10";
-import { POV_CARDS } from "./pov.js?v=kyodol10";
+} from "./defaults.js?v=kyodol11";
+import { HARU_STORY } from "./story-haru.js?v=kyodol11";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol11";
+import { vnAudio } from "./audio.js?v=kyodol11";
+import { POV_CARDS } from "./pov.js?v=kyodol11";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -285,9 +285,8 @@ function loadChapterSeen(cid) {
   try {
     const raw = localStorage.getItem(chapterSeenKey(cid));
     const obj = raw ? JSON.parse(raw) : null;
-    const scenes = storyOf(cid).scenes;
     if (obj && obj.seen && typeof obj.seen === 'object') {
-      Object.keys(obj.seen).forEach(k => { if (obj.seen[k] && scenes[k]) seen[k] = true; });
+      Object.keys(obj.seen).forEach(k => { if (obj.seen[k] && isStorySceneId(cid, k)) seen[k] = true; });
     }
   } catch (e) { console.warn('[miyeonsi] chapter seen load', e); }
   chapterSeenCache[cid] = seen;
@@ -300,7 +299,7 @@ function persistChapterSeen(cid) {
 }
 function markSceneSeen(cid, scId) {
   if (!cid || !scId || !hasStory(cid)) return;
-  if (!storyOf(cid).scenes[scId]) return;
+  if (!isStorySceneId(cid, scId)) return;
   const seen = loadChapterSeen(cid);
   if (seen[scId]) return;
   seen[scId] = true;
@@ -408,7 +407,7 @@ function closeChapterMap() {
 }
 function jumpToChapter(cid, sceneId, chKey) {
   if (cid !== activeCharId || !hasStory(cid)) return;
-  if (!storyOf(cid).scenes[sceneId]) return;
+  if (!isStorySceneId(cid, sceneId)) return;
   closeChapterMap();
   closeVnDrawer();
   const c = getChar(cid);
@@ -757,21 +756,34 @@ function saveSlotRowHtml(cid, slot, s) {
 const SAVE_EXPORT_APP = 'miyeonsi-save';
 const SAVE_EXPORT_VERSION = 1;
 function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+/* 프로토타입 체인 키 방어 — 세이브 JSON·localStorage에서 들어온 장면/엔딩/플래그 키는 소유 속성만 허용 */
+const UNSAFE_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf']);
+function hasOwnKey(obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); }
+function isStorySceneId(cid, id) {
+  if (typeof id !== 'string' || !id || UNSAFE_PROTO_KEYS.has(id)) return false;
+  return hasOwnKey(storyOf(cid).scenes, id);
+}
+function isEndingIdFor(cid, id) {
+  if (typeof id !== 'string' || !id || UNSAFE_PROTO_KEYS.has(id)) return false;
+  const list = endingsOf(cid);
+  if (!Array.isArray(list) || !list.some(e => e.id === id)) return false;
+  return cid === 'kyodol' ? id.startsWith('k_') : !id.startsWith('k_');
+}
 function sanitizeFlagMap(o) {
   const out = {};
   if (!isPlainObj(o)) return out;
   Object.keys(o).slice(0, 60).forEach(k => {
-    const v = o[k];
     const key = String(k).slice(0, 40);
+    if (UNSAFE_PROTO_KEYS.has(key)) return;
+    const v = o[k];
     if (typeof v === 'boolean' || typeof v === 'number') out[key] = v;
     else if (typeof v === 'string') out[key] = v.slice(0, 80);
   });
   return out;
 }
 function sanitizeProgress(cid, raw) {
-  const story = storyOf(cid);
-  if (!isPlainObj(raw) || !story.scenes[raw.scene]) return null;
-  const endId = (typeof raw.endingId === 'string' && endingById(raw.endingId)) ? raw.endingId : null;
+  if (!isPlainObj(raw) || !isStorySceneId(cid, raw.scene)) return null;
+  const endId = isEndingIdFor(cid, raw.endingId) ? raw.endingId : null;
   return {
     scene: raw.scene,
     line: Math.max(0, Math.floor(Number(raw.line) || 0)),
@@ -786,13 +798,12 @@ function buildSaveExport() {
   const chars = {};
   ['haru', 'kyodol'].forEach(cid => {
     if (!hasStory(cid)) return;
-    const story = storyOf(cid);
     const p = ensureProg(cid);
     const seen = loadChapterSeen(cid);
     const saves = {};
     for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
       const s = getSaveSlot(cid, i);
-      if (!s || !story.scenes[s.scene]) continue;
+      if (!s || !isStorySceneId(cid, s.scene)) continue;
       saves[String(i)] = {
         charId: cid, scene: s.scene, line: Math.max(0, Math.floor(Number(s.line) || 0)),
         aff: Math.max(0, Math.min(100, Math.round(Number(s.aff) || 0))),
@@ -809,7 +820,7 @@ function buildSaveExport() {
         flags: sanitizeFlagMap(p.flags), hiddenRoll: sanitizeFlagMap(p.hiddenRoll),
         ended: !!p.ended, endingId: p.endingId || null
       },
-      chapterSeen: Object.keys(seen).filter(id => story.scenes[id]),
+      chapterSeen: Object.keys(seen).filter(id => isStorySceneId(cid, id)),
       saves
     };
   });
@@ -855,11 +866,10 @@ function validateSaveImport(data) {
     if (cid !== 'haru' && cid !== 'kyodol') return { ok: false, error: '알 수 없는 캐릭터 ID예요. (charId 검증 실패)' };
     if (key !== cid) return { ok: false, error: 'charId와 캐릭터 키가 일치하지 않아요.' };
     if (!hasStory(cid)) continue;
-    const story = storyOf(cid);
     const prog = sanitizeProgress(cid, block.progress);
     if (!prog) return { ok: false, error: `「${cid}」 진행 데이터의 장면이 올바르지 않아요.` };
     const seen = Array.isArray(block.chapterSeen)
-      ? [...new Set(block.chapterSeen.filter(x => typeof x === 'string' && story.scenes[x]))]
+      ? [...new Set(block.chapterSeen.filter(x => isStorySceneId(cid, x)))]
       : [];
     const saves = {};
     if (isPlainObj(block.saves)) {
@@ -867,7 +877,7 @@ function validateSaveImport(data) {
         const slot = Number(slotKey);
         const s2 = block.saves[slotKey];
         if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SAVE_SLOTS || !isPlainObj(s2)) return;
-        if (s2.charId !== cid || !story.scenes[s2.scene]) return;
+        if (s2.charId !== cid || !isStorySceneId(cid, s2.scene)) return;
         saves[String(slot)] = {
           charId: cid, scene: s2.scene,
           line: Math.max(0, Math.floor(Number(s2.line) || 0)),
@@ -885,7 +895,7 @@ function validateSaveImport(data) {
     const dm = data.meta;
     const endings = {};
     if (isPlainObj(dm.endings)) {
-      Object.keys(dm.endings).slice(0, 40).forEach(id => { if (endingById(id)) endings[id] = Number(dm.endings[id]) || Date.now(); });
+      Object.keys(dm.endings).slice(0, 40).forEach(id => { if (isEndingIdFor('haru', id) || isEndingIdFor('kyodol', id)) endings[id] = Number(dm.endings[id]) || Date.now(); });
     }
     out.meta = {
       coins: Math.max(0, Math.floor(Number(dm.coins) || 0)),
@@ -1888,7 +1898,7 @@ function ensureProg(cid) {
   if (!state.progress || typeof state.progress !== 'object') state.progress = {};
   const story = storyOf(cid);
   let p = state.progress[cid];
-  if (!p || typeof p !== 'object' || typeof p.scene !== 'string' || !story.scenes[p.scene]) {
+  if (!p || typeof p !== 'object' || !isStorySceneId(cid, p.scene)) {
     p = { scene: story.start, line: 0, aff: 20, flags: {}, hiddenRoll: {}, ended: false, endingId: null };
     state.progress = { ...state.progress, [cid]: p };
   }
@@ -2302,7 +2312,7 @@ function doLoadFromSlot(slot) {
   const s = getSaveSlot(c.id, slot);
   if (!s || (s.charId && s.charId !== c.id)) return;
   const story = storyOf(c.id);
-  const p = { scene: story.scenes[s.scene] ? s.scene : story.start, line: 0, aff: Number(s.aff || 20), flags: { ...(s.flags || {}) }, hiddenRoll: { ...(s.hiddenRoll || {}) }, ended: false, endingId: null };
+  const p = { scene: isStorySceneId(c.id, s.scene) ? s.scene : story.start, line: 0, aff: Number(s.aff || 20), flags: sanitizeFlagMap(s.flags), hiddenRoll: sanitizeFlagMap(s.hiddenRoll), ended: false, endingId: null };
   // 불러오기 직전의 침묵(무응답) 반응·선택지 타이머가 새 세이브 장면에 남지 않도록 정리
   vnSilence = null;
   clearChoiceTimer();
@@ -2658,7 +2668,7 @@ function renderStory(c) {
   const atLastLine = li >= lines.length - 1;
   const hasChoices = !sil && Array.isArray(sc.choices) && sc.choices.length > 0;
   const nextEl = $('dialogueNext');
-  nextEl.style.display = p.ended ? 'none' : ((!atLastLine || (!hasChoices && !sc.ending)) ? 'inline' : 'none');
+  nextEl.style.display = p.ended ? 'none' : ((!atLastLine || !hasChoices) ? 'inline' : 'none');
   nextEl.textContent = atLastLine && !hasChoices && !p.ended ? ((sc.ending && !sil) ? '엔딩 보기 ▶' : '계속 ▾') : '다음 ▾';
 
   // 선택지
