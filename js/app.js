@@ -1269,6 +1269,26 @@ function isUntouchedChar(cid) {
   for (let i = 1; i <= MAX_SAVE_SLOTS; i++) { if (getSaveSlot(cid, i)) return false; }
   return true;
 }
+/* 추리(확정)·크로스오버 상태의 안전 사본 — 세이브 JSON으로 기기를 옮겨도 유지한다 */
+function safeDeducedMap() {
+  const src = deducedMap(); const out = {};
+  Object.keys(src).slice(0, 20).forEach(k => {
+    const m = /^(haru|kyodol):([A-Z]{2}-[A-Z]{2})$/.exec(String(k));
+    if (!m) return;
+    if (!DEDUCTIONS[m[2]]) return;
+    if (DEDUCTIONS[m[2]].character !== m[1]) return;
+    out[k] = 1;
+  });
+  return out;
+}
+function safeXoverMap() {
+  const src = metaRaw().xover || {}; const out = {};
+  Object.keys(src).slice(0, 40).forEach(k => {
+    if (/^(haru|kyodol):[a-z0-9_]{3,10}$/.test(k)) out[k] = safeTimestamp(src[k], Date.now());
+    else if (/^read:pov_x[123]$/.test(k)) out[k] = 1;
+  });
+  return out;
+}
 function buildSaveExport() {
   const chars = {};
   ['haru', 'kyodol'].forEach(cid => {
@@ -1314,7 +1334,8 @@ function buildSaveExport() {
     chars,
     meta: {
       coins: clampSafeInt(m.coins, 0, SAVE_COINS_MAX, 0), mbti: m.mbti || '', mbtiChanges: clampSafeInt(m.mbtiChanges, 0, MBTI_CHANGE_MAX, 0),
-      endings: safeEndings, inv: { save: clampSafeInt(m.inv.save, 0, SAVE_INV_MAX, 0), question: clampSafeInt(m.inv.question, 0, SAVE_INV_MAX, 0) }
+      endings: safeEndings, inv: { save: clampSafeInt(m.inv.save, 0, SAVE_INV_MAX, 0), question: clampSafeInt(m.inv.question, 0, SAVE_INV_MAX, 0) },
+      deduced: safeDeducedMap(), xover: safeXoverMap()
     }
   };
 }
@@ -1385,6 +1406,21 @@ function validateSaveImport(data) {
       });
     }
     const invRaw = isPlainObj(dm.inv) ? dm.inv : {};
+    const deduced = {};
+    if (isPlainObj(dm.deduced)) {
+      Object.keys(dm.deduced).slice(0, 20).forEach(k => {
+        const m = /^(haru|kyodol):([A-Z]{2}-[A-Z]{2})$/.exec(String(k));
+        if (!m || !DEDUCTIONS[m[2]] || DEDUCTIONS[m[2]].character !== m[1]) return;
+        deduced[k] = 1;
+      });
+    }
+    const xover = {};
+    if (isPlainObj(dm.xover)) {
+      Object.keys(dm.xover).slice(0, 40).forEach(k => {
+        if (/^(haru|kyodol):[a-z0-9_]{3,10}$/.test(k)) xover[k] = safeTimestamp(dm.xover[k], Date.now());
+        else if (/^read:pov_x[123]$/.test(k)) xover[k] = 1;
+      });
+    }
     out.meta = {
       coins: clampSafeInt(dm.coins, 0, SAVE_COINS_MAX, 0),
       mbti: MBTI_LIST.includes(dm.mbti) ? dm.mbti : '',
@@ -1393,7 +1429,8 @@ function validateSaveImport(data) {
       inv: {
         save: clampSafeInt(invRaw.save, 0, SAVE_INV_MAX, 0),
         question: clampSafeInt(invRaw.question, 0, SAVE_INV_MAX, 0)
-      }
+      },
+      deduced, xover
     };
   }
   return { ok: true, data: out };
@@ -1422,6 +1459,8 @@ function applySaveImport(parsed) {
     patch.mbtiChanges = parsed.meta.mbtiChanges;
     patch.endings = parsed.meta.endings;
     patch.inv = parsed.meta.inv;
+    if (parsed.meta.deduced) patch.deduced = parsed.meta.deduced;
+    if (parsed.meta.xover) patch.xover = { ...(m.xover || {}), ...parsed.meta.xover };
   }
   state.progress = { ...(state.progress || {}), meta: { ...m, ...patch } };
   // 파일의 activeCharId가 유효하면 활성 캐릭터도 함께 복원(그 캐릭터 데이터가 파일에 있을 때만)
