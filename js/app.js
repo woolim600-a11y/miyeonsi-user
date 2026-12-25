@@ -891,6 +891,7 @@ function clueCatalogOf(cid) {
 }
 let noteDeduct = null;
 let noteReact = null;
+let noteReactTarget = null;
 function noteStateOf(p, target) {
   const n = clueCountOf(p, target);
   if (deduced(activeCharId, target)) return { key: 'done', label: '확정', n };
@@ -931,6 +932,7 @@ function renderNoteBook() {
     const confirmed = deduced(cid, t)
       ? `<div class="note-confirmed">📌 ${esc(TARGET_CONFIRMED[t] || '')}</div>`
       : '';
+    const reactLine = (noteReact && noteReactTarget === t) ? `<div class="nq-react">${esc(noteReact)}</div>` : '';
     const question = (noteDeduct === t) ? `
       <div class="note-quiz">
         <div class="nq-q">${esc(d.q)}</div>
@@ -949,6 +951,7 @@ function renderNoteBook() {
       <div class="note-sub">${esc(TARGET_NOTE[t] || '')} · 단서 ${st.n}/3</div>
       <ul class="note-clues">${rows}</ul>
       ${confirmed}
+      ${reactLine}
       ${action}
       ${question}
     </div>`;
@@ -961,9 +964,9 @@ function renderNoteBook() {
     </div>`;
   body.innerHTML = head + `<div class="note-cards">${cards}</div>` + memoBlock;
   body.querySelectorAll('[data-deduce]').forEach(btn => {
-    btn.onclick = () => { noteDeduct = btn.dataset.deduce; noteReact = null; renderNoteBook(); };
+    btn.onclick = () => { noteDeduct = btn.dataset.deduce; noteReact = null; noteReactTarget = null; renderNoteBook(); };
   });
-  body.querySelectorAll('.note-cancel').forEach(btn => { btn.onclick = () => { noteDeduct = null; noteReact = null; renderNoteBook(); }; });
+  body.querySelectorAll('.note-cancel').forEach(btn => { btn.onclick = () => { noteDeduct = null; noteReact = null; noteReactTarget = null; renderNoteBook(); }; });
   body.querySelectorAll('[data-opt]').forEach(btn => {
     btn.onclick = () => answerDeduction(noteDeduct, Number(btn.dataset.opt));
   });
@@ -986,7 +989,7 @@ function answerDeduction(target, idx) {
       state.unlocks = { ...state.unlocks, clues: { ...(state.unlocks.clues || {}), [hid]: true } };
       toast('📓 관찰 노트 완독 — 히든 대사 1종이 자동 해금됐어요!');
     }
-    noteReact = a.react;
+    noteReact = a.react; noteReactTarget = target;
     noteDeduct = null;
     saveProgress({ immediate: true });
     persistXoverCache();
@@ -1000,7 +1003,7 @@ function answerDeduction(target, idx) {
       setMeta({ dedWrong: wrongs }, { silent: true });
       applyAff(p, d.firstWrongAff || -2);
     }
-    noteReact = a.react;
+    noteReact = a.react; noteReactTarget = target;
     saveProgress();
     renderNoteBook();
   }
@@ -1012,7 +1015,7 @@ function openNoteBook() {
   closePovAlbum();
   closeStatusDash();
   closeVnSettings();
-  noteDeduct = null; noteReact = null;
+  noteDeduct = null; noteReact = null; noteReactTarget = null;
   renderNoteBook();
   $('vnNoteBack')?.classList.add('open');
   pauseChoiceTimer();
@@ -1021,7 +1024,7 @@ function closeNoteBook() {
   const el = $('vnNoteBack');
   if (!el || !el.classList.contains('open')) return;
   el.classList.remove('open');
-  noteDeduct = null; noteReact = null;
+  noteDeduct = null; noteReact = null; noteReactTarget = null;
   if (currentView === 'play' && (vnAuto || vnSkip)) scheduleAuto();
   resumeChoiceTimer();
 }
@@ -2105,6 +2108,18 @@ function saveProgress(opts) {
 }
 
 function getChar(id) { return state.chars.find(c => c.id === id) || state.chars[0]; }
+/* 서사 v2 캐릭터(극야·쿄돌)는 로컬 v2 카피를 우선한다 — DB의 캐릭터 문서(v1 문구)가 있어도 화면은 v2 */
+const V2_CHAR_COPY = {};
+DEFAULT_CHARS.forEach(c => { V2_CHAR_COPY[c.id] = { role: c.role, description: c.description, quote: c.quote, tag: c.tag }; });
+function charCopyOf(c) {
+  const v = V2_CHAR_COPY[c.id];
+  return {
+    role: (v && v.role) || c.role || '',
+    description: (v && v.description) || c.description || '',
+    quote: (v && v.quote) || c.quote || '',
+    tag: (v && v.tag) || c.tag || '가상 샘플 DJ'
+  };
+}
 
 /* ---------- 슬레이트 소모 트랜잭션 (규칙상 category 4종 유지) ---------- */
 function estimateCost(payload) {
@@ -3031,6 +3046,7 @@ function renderCharGrid() {
   grid.innerHTML = '';
   state.chars.forEach(c => {
     const unlocked = !!state.unlocks?.routes?.[c.id];
+    const cc = charCopyOf(c);
     const card = document.createElement('article');
     card.className = 'char-card';
     card.innerHTML = `
@@ -3040,9 +3056,9 @@ function renderCharGrid() {
         <span class="char-status ${unlocked ? 'unlocked' : ''}">${unlocked ? '입장 완료' : `슬레이트 ${c.entryCost ?? 1}개`}</span>
       </div>
       <div class="char-body">
-        <div class="char-name-row"><h3 class="char-name">${esc(c.name)}</h3><span class="char-role">${esc(c.role || routeMetaOf(c.id).sub)}</span></div>
-        <p class="char-desc">${esc(c.description || '')}</p>
-        <div class="char-quote">"${esc(c.quote || '')}"</div>
+        <div class="char-name-row"><h3 class="char-name">${esc(c.name)}</h3><span class="char-role">${esc(cc.role || routeMetaOf(c.id).sub)}</span></div>
+        <p class="char-desc">${esc(cc.description)}</p>
+        <div class="char-quote">"${esc(cc.quote)}"</div>
         <button class="char-cta">${unlocked ? '이야기 이어가기 ▶' : `슬레이트 ${c.entryCost ?? 1}개로 입장하기`}</button>
       </div>`;
     card.addEventListener('click', () => { activeCharId = c.id; startStoryFromHome(); });
