@@ -503,12 +503,21 @@ function chapterMapOf(cid) {
   const openedChapters = groups.filter(g => g.opened).length;
   return { groups, totalScenes, totalSeen, openedChapters, pct: totalScenes ? Math.round((totalSeen / totalScenes) * 100) : 0 };
 }
+function xoverChaptersOf(cid) {
+  const set = new Set();
+  const story = storyOf(cid);
+  Object.keys(story.scenes || {}).forEach(sid => {
+    if (XOVER_SCENES.has(`${cid}:${sid}`)) set.add(story.scenes[sid].ch);
+  });
+  return set;
+}
 function renderChapterMap() {
   const cid = activeCharId;
   const c = getChar(cid);
   if (!c || !hasStory(cid)) return;
   const map = chapterMapOf(cid);
   const seen = loadChapterSeen(cid);
+  const xoCh = xoverChaptersOf(cid);
   const sub = $('vnMapSub'), overall = $('vnMapOverall'), list = $('vnMapChapters'), foot = $('vnMapFoot');
   if (sub) sub.textContent = `${c.name} · ${map.groups[0]?.key || ''}~${map.groups[map.groups.length - 1]?.key || ''} 타임라인 · 「이동」을 누르면 그 챕터 첫 장면으로 바로 가요`;
   if (overall) {
@@ -523,7 +532,7 @@ function renderChapterMap() {
         return `<div class="map-chapter locked" data-ch="${esc(g.key)}">
           <div class="mc-rail" aria-hidden="true"><span class="mc-node"></span></div>
           <div class="mc-body">
-            <div class="mc-top"><span class="mc-ch">${esc(g.key)}</span><span class="mc-lock">🔒 미열람</span><span class="mc-count">0 / ${g.total}</span></div>
+            <div class="mc-top"><span class="mc-ch">${esc(g.key)}${xoCh.has(g.key) ? ' <span class="mc-xo" title="크로스오버 접점이 있는 챕터">◆</span>' : ''}</span><span class="mc-lock">🔒 미열람</span><span class="mc-count">0 / ${g.total}</span></div>
             <div class="mc-track"><div class="mc-fill" style="width:0%"></div></div>
             <div class="mc-bottom">
               <div class="mc-nodes" aria-hidden="true">${g.scenes.map(() => '<span class="mc-dot"></span>').join('')}</div>
@@ -535,7 +544,7 @@ function renderChapterMap() {
       return `<div class="map-chapter opened" data-ch="${esc(g.key)}">
         <div class="mc-rail" aria-hidden="true"><span class="mc-node"></span></div>
         <div class="mc-body">
-          <div class="mc-top"><span class="mc-ch">${esc(g.key)}</span><span class="mc-title">${esc(g.title)}</span><span class="mc-count">${g.seenScenes} / ${g.total}</span></div>
+          <div class="mc-top"><span class="mc-ch">${esc(g.key)}${xoCh.has(g.key) ? ' <span class="mc-xo" title="크로스오버 접점이 있는 챕터">◆</span>' : ''}</span><span class="mc-title">${esc(g.title)}</span><span class="mc-count">${g.seenScenes} / ${g.total}</span></div>
           <div class="mc-track"><div class="mc-fill" style="width:${g.pct}%"></div></div>
           <div class="mc-bottom">
             <div class="mc-nodes" aria-hidden="true">${g.scenes.map(id => `<span class="mc-dot${seen[id] ? ' seen' : ''}"></span>`).join('')}</div>
@@ -549,7 +558,7 @@ function renderChapterMap() {
       btn.onclick = () => jumpToChapter(cid, btn.dataset.go, btn.dataset.ch);
     });
   }
-  if (foot) foot.textContent = `열람 기록은 「${c.name}」 전용으로 따로 저장돼요. 다른 캐릭터의 챕터 맵과 섞이지 않아요. · 미열람 챕터는 제목이 가려진 채 표시돼요.`;
+  if (foot) foot.textContent = `◆ 크로스오버 접점이 있는 챕터예요(다른 루트의 열람 기록에 따라 대사·선택지가 달라져요). · 열람 기록은 「${c.name}」 전용으로 따로 저장돼요. 다른 캐릭터의 챕터 맵과 섞이지 않아요. · 미열람 챕터는 제목이 가려진 채 표시돼요.`;
 }
 function openChapterMap() {
   if (!hasStory(activeCharId)) return;

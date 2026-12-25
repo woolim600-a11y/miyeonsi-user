@@ -867,3 +867,4 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
   .note-body, .ep-body { padding: 4px 10px 8px 12px; }
   .epi-title { font-size: 16px; }
 }
+.mc-xo { color: #ffc78a; font-size: 10px; vertical-align: 1px; }
