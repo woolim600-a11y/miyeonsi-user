@@ -21,11 +21,11 @@ import {
   LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST
-} from "./defaults.js?v=kyodol11";
-import { HARU_STORY } from "./story-haru.js?v=kyodol11";
-import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol11";
-import { vnAudio } from "./audio.js?v=kyodol11";
-import { POV_CARDS } from "./pov.js?v=kyodol11";
+} from "./defaults.js?v=kyodol12";
+import { HARU_STORY } from "./story-haru.js?v=kyodol12";
+import { KYODOL_STORY } from "./story-kyodol.js?v=kyodol12";
+import { vnAudio } from "./audio.js?v=kyodol12";
+import { POV_CARDS } from "./pov.js?v=kyodol12";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -71,6 +71,8 @@ const $ = id => document.getElementById(id);
 const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', dlc: 'viewDlc', entry: 'viewEntry', feedback: 'viewFeedback', shop: 'viewShop' };
 const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend' };
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
+/* 냉담한 선택(호감도 하락 선택지) 누적 한도 — 이 이상 쌓이면 배드엔딩 직전 장면(d6_4)을 호감도만으로 자동 통과하지 못한다 */
+const COLD_EDGE_LIMIT = 2;
 
 /* ---------- 스토리·캐릭터 데이터 레지스트리 (극야 = haru · 쿄돌 = kyodol) ---------- */
 const STORIES = { haru: HARU_STORY, kyodol: KYODOL_STORY };
@@ -717,7 +719,7 @@ function skipPrologue() {
   closeVnDrawer();
   showModal({
     title: '⏭ 프롤로그 스킵',
-    msg: `Ch.1 프롤로그를 건너뛰고 「${info?.label || 'Ch.2-1'} · ${tsc?.title || ''}」으로 바로 이동할까요?\n현재 호감도(${p.aff}%)와 기록은 그대로 유지돼요.`,
+    msg: `Ch.1 프롤로그를 건너뛰고 「${info?.label || 'Ch.2-1'} · ${tsc?.title || ''}」으로 바로 이동할까요?\nCh.1 선택지·호감도 보상을 건너뛰고 호감도 ${p.aff}%로 Ch.2부터 시작합니다.\n(현재 기록·열람 현황은 그대로 유지돼요.)`,
     buttons: [
       { label: '취소', cls: 'ghost' },
       { label: '⏭ 프롤로그 스킵', onClick: () => {
@@ -781,23 +783,63 @@ function sanitizeFlagMap(o) {
   });
   return out;
 }
+/* 세이브 JSON 수치·시각 안전 범위 (1e21·음수·1970년·미래 과다값 차단) */
+const SAVE_INV_MAX = 99;
+const SAVE_COINS_MAX = 999999;
+const SAVE_LINE_MAX = 999;
+const SAVE_TS_MIN = Date.UTC(2026, 0, 1);
+function clampSafeInt(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(n)));
+}
+function safeTimestamp(v, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < SAVE_TS_MIN || n > Date.now() + 86400000) return fallback;
+  return Math.floor(n);
+}
+/* 호감도 복원: 0도 유효한 값(배드엔딩 직전 분기) — falsy 기본값 20으로 바꾸지 않는다 */
+function restoreAffValue(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 20;
+}
 function sanitizeProgress(cid, raw) {
   if (!isPlainObj(raw) || !isStorySceneId(cid, raw.scene)) return null;
   const endId = isEndingIdFor(cid, raw.endingId) ? raw.endingId : null;
   return {
     scene: raw.scene,
-    line: Math.max(0, Math.floor(Number(raw.line) || 0)),
-    aff: Math.max(0, Math.min(100, Math.round(Number(raw.aff) || 0))),
+    line: clampSafeInt(raw.line, 0, SAVE_LINE_MAX, 0),
+    aff: clampSafeInt(raw.aff, 0, 100, 0),
     flags: sanitizeFlagMap(raw.flags),
     hiddenRoll: sanitizeFlagMap(raw.hiddenRoll),
     ended: !!raw.ended,
     endingId: endId
   };
 }
+/* 한 번도 플레이하지 않은 캐릭터(초기 d1_1·호감도 20·열람 0·엔딩 0) 판별 */
+function isUntouchedChar(cid) {
+  if (!hasStory(cid)) return true;
+  const story = storyOf(cid);
+  const p = state.progress && state.progress[cid];
+  if (isPlainObj(p)) {
+    if (p.scene !== story.start) return false;
+    if (Math.max(0, Math.floor(Number(p.line) || 0)) > 0) return false;
+    if (Number(p.aff) !== 20) return false;
+    if (p.ended || p.endingId) return false;
+    if (p.flags && Object.keys(p.flags).length) return false;
+    if (p.hiddenRoll && Object.keys(p.hiddenRoll).length) return false;
+  }
+  if (Object.keys(loadChapterSeen(cid)).length) return false;
+  for (let i = 1; i <= MAX_SAVE_SLOTS; i++) { if (getSaveSlot(cid, i)) return false; }
+  return true;
+}
 function buildSaveExport() {
   const chars = {};
   ['haru', 'kyodol'].forEach(cid => {
     if (!hasStory(cid)) return;
+    // 미플레이 캐릭터의 기본값(d1_1·호감도 20)은 내보내지 않는다 — 불러오기 시 상대 캐릭터의 진행을
+    // 기본값으로 덮어쓰지 않도록. 현재 활성 캐릭터는 항상 포함한다.
+    if (cid !== activeCharId && isUntouchedChar(cid)) return;
     const p = ensureProg(cid);
     const seen = loadChapterSeen(cid);
     const saves = {};
@@ -805,33 +847,37 @@ function buildSaveExport() {
       const s = getSaveSlot(cid, i);
       if (!s || !isStorySceneId(cid, s.scene)) continue;
       saves[String(i)] = {
-        charId: cid, scene: s.scene, line: Math.max(0, Math.floor(Number(s.line) || 0)),
-        aff: Math.max(0, Math.min(100, Math.round(Number(s.aff) || 0))),
+        charId: cid, scene: s.scene, line: clampSafeInt(s.line, 0, SAVE_LINE_MAX, 0),
+        aff: clampSafeInt(s.aff, 0, 100, 0),
         flags: sanitizeFlagMap(s.flags), hiddenRoll: sanitizeFlagMap(s.hiddenRoll),
-        coins: Math.max(0, Math.floor(Number(s.coins) || 0)),
-        place: String(s.place || '').slice(0, 80), at: Number(s.at) || Date.now()
+        coins: clampSafeInt(s.coins, 0, SAVE_COINS_MAX, 0),
+        place: String(s.place || '').slice(0, 80), at: safeTimestamp(s.at, Date.now())
       };
     }
     chars[cid] = {
       charId: cid,
       progress: {
-        scene: p.scene, line: Math.max(0, Math.floor(Number(p.line) || 0)),
-        aff: Math.max(0, Math.min(100, Math.round(Number(p.aff) || 0))),
+        scene: p.scene, line: clampSafeInt(p.line, 0, SAVE_LINE_MAX, 0),
+        aff: clampSafeInt(p.aff, 0, 100, 0),
         flags: sanitizeFlagMap(p.flags), hiddenRoll: sanitizeFlagMap(p.hiddenRoll),
-        ended: !!p.ended, endingId: p.endingId || null
+        ended: !!p.ended, endingId: isEndingIdFor(cid, p.endingId) ? p.endingId : null
       },
       chapterSeen: Object.keys(seen).filter(id => isStorySceneId(cid, id)),
       saves
     };
   });
   const m = getMeta();
+  const safeEndings = {};
+  Object.keys(m.endings || {}).forEach(id => {
+    if (isEndingIdFor('haru', id) || isEndingIdFor('kyodol', id)) safeEndings[id] = safeTimestamp(m.endings[id], Date.now());
+  });
   return {
     app: SAVE_EXPORT_APP, version: SAVE_EXPORT_VERSION, exportedAt: Date.now(),
     activeCharId: activeCharId === 'kyodol' ? 'kyodol' : 'haru',
     chars,
     meta: {
-      coins: m.coins, mbti: m.mbti || '', mbtiChanges: m.mbtiChanges,
-      endings: { ...(m.endings || {}) }, inv: { save: m.inv.save, question: m.inv.question }
+      coins: clampSafeInt(m.coins, 0, SAVE_COINS_MAX, 0), mbti: m.mbti || '', mbtiChanges: clampSafeInt(m.mbtiChanges, 0, MBTI_CHANGE_MAX, 0),
+      endings: safeEndings, inv: { save: clampSafeInt(m.inv.save, 0, SAVE_INV_MAX, 0), question: clampSafeInt(m.inv.question, 0, SAVE_INV_MAX, 0) }
     }
   };
 }
@@ -859,7 +905,7 @@ function validateSaveImport(data) {
     return { ok: false, error: '팔레트 : 미연시 세이브 JSON 파일이 아니에요.' };
   }
   if (!isPlainObj(data.chars)) return { ok: false, error: '저장된 캐릭터 데이터가 없어요.' };
-  const out = { chars: {}, meta: null };
+  const out = { chars: {}, meta: null, activeCharId: null };
   for (const key of Object.keys(data.chars)) {
     const block = data.chars[key];
     const cid = block && block.charId;
@@ -880,31 +926,36 @@ function validateSaveImport(data) {
         if (s2.charId !== cid || !isStorySceneId(cid, s2.scene)) return;
         saves[String(slot)] = {
           charId: cid, scene: s2.scene,
-          line: Math.max(0, Math.floor(Number(s2.line) || 0)),
-          aff: Math.max(0, Math.min(100, Math.round(Number(s2.aff) || 0))),
+          line: clampSafeInt(s2.line, 0, SAVE_LINE_MAX, 0),
+          aff: clampSafeInt(s2.aff, 0, 100, 0),
           flags: sanitizeFlagMap(s2.flags), hiddenRoll: sanitizeFlagMap(s2.hiddenRoll),
-          coins: Math.max(0, Math.floor(Number(s2.coins) || 0)),
-          place: String(s2.place || '').slice(0, 80), at: Number(s2.at) || Date.now()
+          coins: clampSafeInt(s2.coins, 0, SAVE_COINS_MAX, 0),
+          place: String(s2.place || '').slice(0, 80), at: safeTimestamp(s2.at, Date.now())
         };
       });
     }
     out.chars[cid] = { progress: prog, chapterSeen: seen, saves };
   }
   if (!Object.keys(out.chars).length) return { ok: false, error: '불러올 수 있는 캐릭터 데이터가 없어요.' };
+  // activeCharId는 존재하는 캐릭터이면서 이 파일에 데이터가 들어 있을 때만 복원 대상으로 인정
+  out.activeCharId = (typeof data.activeCharId === 'string' && hasStory(data.activeCharId) && hasOwnKey(out.chars, data.activeCharId)) ? data.activeCharId : null;
   if (isPlainObj(data.meta)) {
     const dm = data.meta;
     const endings = {};
     if (isPlainObj(dm.endings)) {
-      Object.keys(dm.endings).slice(0, 40).forEach(id => { if (isEndingIdFor('haru', id) || isEndingIdFor('kyodol', id)) endings[id] = Number(dm.endings[id]) || Date.now(); });
+      Object.keys(dm.endings).slice(0, 40).forEach(id => {
+        if (isEndingIdFor('haru', id) || isEndingIdFor('kyodol', id)) endings[id] = safeTimestamp(dm.endings[id], Date.now());
+      });
     }
+    const invRaw = isPlainObj(dm.inv) ? dm.inv : {};
     out.meta = {
-      coins: Math.max(0, Math.floor(Number(dm.coins) || 0)),
+      coins: clampSafeInt(dm.coins, 0, SAVE_COINS_MAX, 0),
       mbti: MBTI_LIST.includes(dm.mbti) ? dm.mbti : '',
-      mbtiChanges: Math.max(0, Math.floor(Number(dm.mbtiChanges) || 0)),
+      mbtiChanges: clampSafeInt(dm.mbtiChanges, 0, MBTI_CHANGE_MAX, 0),
       endings,
       inv: {
-        save: Math.max(0, Math.floor(Number(dm.inv?.save) || 0)),
-        question: Math.max(0, Math.floor(Number(dm.inv?.question) || 0))
+        save: clampSafeInt(invRaw.save, 0, SAVE_INV_MAX, 0),
+        question: clampSafeInt(invRaw.question, 0, SAVE_INV_MAX, 0)
       }
     };
   }
@@ -936,6 +987,10 @@ function applySaveImport(parsed) {
     patch.inv = parsed.meta.inv;
   }
   state.progress = { ...(state.progress || {}), meta: { ...m, ...patch } };
+  // 파일의 activeCharId가 유효하면 활성 캐릭터도 함께 복원(그 캐릭터 데이터가 파일에 있을 때만)
+  if (parsed.activeCharId && hasStory(parsed.activeCharId) && parsed.chars[parsed.activeCharId] && parsed.activeCharId !== activeCharId) {
+    activeCharId = parsed.activeCharId;
+  }
   saveProgress({ immediate: true });
   resetVnTransient();
   renderAll();
@@ -1963,10 +2018,15 @@ function goScene(cid, sceneId) {
   const story = storyOf(cid);
   let sid = sceneId;
   let sc = story.scenes[sid];
-  // 배드엔딩 직전 장면: 호감도가 충분하면 위기를 자동으로 넘김
-  if (sc && sc.badEdge && p.aff >= 25 && sc.badEdgePass) {
+  // 배드엔딩 직전 장면: 호감도가 충분하고 냉담한 선택이 연속되지 않았으면 위기를 자동으로 넘김.
+  // 호감도 하락(냉담) 선택이 COLD_EDGE_LIMIT회 쌓이면 호감도가 높아도 위기를 자동 통과하지 못한다.
+  const coldCount = Math.max(0, Math.floor(Number(p.flags && p.flags.coldCount) || 0));
+  const coldBlock = !!(sc && sc.badEdge && coldCount >= COLD_EDGE_LIMIT);
+  if (sc && sc.badEdge && p.aff >= 25 && sc.badEdgePass && !coldBlock) {
     sid = sc.badEdgePass; sc = story.scenes[sid];
     toast('호감도가 충분해서 위기를 넘겼어요!');
+  } else if (coldBlock) {
+    toast('차가운 말이 쌓여 위기를 넘기지 못했어요. 질문권으로 진심을 전해 보세요.');
   }
   p.scene = sid; p.line = 0; p.ended = false; p.endingId = null;
   if (sc && sc.hiddenLine && p.hiddenRoll[sid] === undefined) {
@@ -1991,7 +2051,7 @@ function goScene(cid, sceneId) {
 function startStoryFromHome() {
   const c = getChar(activeCharId);
   if (!c) return;
-  const unlocked = !!state.unlocks?.routes?.[c.id];
+  const unlocked = routeUnlocked(c.id);
   if (unlocked) {
     switchView('play');
     return;
@@ -2135,6 +2195,10 @@ function handleChoice(c, sc, scId, ch) {
   // 기본 선택지 (호감도 변화 + 다음 장면)
   {
     const p = ensureProg(cid);
+    if (typeof ch.aff === 'number' && ch.aff < 0) {
+      // 냉담·무례한 선택(호감도 하락 선택지) 누적 — d6_4 위기 자동 통과 판정에 사용
+      p.flags.coldCount = Math.min(9, Math.max(0, Math.floor(Number(p.flags.coldCount) || 0)) + 1);
+    }
     if (sc.memoryCheck) {
       p.flags.memory = ch.memory || null;
       if (ch.memory === 'correct') {
@@ -2312,7 +2376,7 @@ function doLoadFromSlot(slot) {
   const s = getSaveSlot(c.id, slot);
   if (!s || (s.charId && s.charId !== c.id)) return;
   const story = storyOf(c.id);
-  const p = { scene: isStorySceneId(c.id, s.scene) ? s.scene : story.start, line: 0, aff: Number(s.aff || 20), flags: sanitizeFlagMap(s.flags), hiddenRoll: sanitizeFlagMap(s.hiddenRoll), ended: false, endingId: null };
+  const p = { scene: isStorySceneId(c.id, s.scene) ? s.scene : story.start, line: 0, aff: restoreAffValue(s.aff), flags: sanitizeFlagMap(s.flags), hiddenRoll: sanitizeFlagMap(s.hiddenRoll), ended: false, endingId: null };
   // 불러오기 직전의 침묵(무응답) 반응·선택지 타이머가 새 세이브 장면에 남지 않도록 정리
   vnSilence = null;
   clearChoiceTimer();
@@ -2392,15 +2456,22 @@ function renderTop() {
 function renderTabs() {
   document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('active', b.dataset.view === currentView));
 }
+function routeUnlocked(cid) { return !!(state.unlocks && state.unlocks.routes && state.unlocks.routes[cid]); }
 function switchView(name) {
   if (!VIEW_IDS[name]) name = 'home';
+  // 루트 입장 가드 — 미해금 캐릭터의 Ch.1-1 진입을 막고 홈으로 안전 복귀시킨 뒤 입장 확인 모달을 띄운다
+  let blockedRouteChar = null;
+  if (name === 'play') {
+    const cc = getChar(activeCharId);
+    if (cc && hasStory(cc.id) && !routeUnlocked(cc.id)) { blockedRouteChar = cc; name = 'home'; }
+  }
   if (name !== 'shop') lastView = name;
   if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); }
   currentView = name;
   // 첫 스토리 입장 시 노말 카드 「첫 만남」 자동 해금 (첫 만남 장면 도달 연동)
   if (name === 'play') {
     const cc = getChar(activeCharId);
-    if (cc && hasStory(cc.id) && state.unlocks?.routes?.[cc.id] && !hasCard(cardPrefix(cc.id) + 'n1')) {
+    if (cc && hasStory(cc.id) && routeUnlocked(cc.id) && !hasCard(cardPrefix(cc.id) + 'n1')) {
       const got = grantCards([cardPrefix(cc.id) + 'n1']);
       if (got.length) { toast(`노말 카드 「${got[0].name}」 해금`); saveProgress(); }
     }
@@ -2408,6 +2479,10 @@ function switchView(name) {
   Object.keys(VIEW_IDS).forEach(k => $('view' + k.charAt(0).toUpperCase() + k.slice(1))?.classList.toggle('active', k === name));
   renderTabs();
   renderAll();
+  if (blockedRouteChar) {
+    if (uid) startStoryFromHome();
+    else toast('연결 중이에요. 잠시 후 다시 시도해 주세요.');
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function renderAll() {
@@ -2513,6 +2588,8 @@ function renderCharGrid() {
 function renderPlay() {
   const c = getChar(activeCharId);
   if (!c) return;
+  // 방어 가드: 루트 미해금 상태로 플레이 화면에 들어오지 않는다 (홈으로 안전 복귀)
+  if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
   $('playCharHeader').textContent = c.name;
   renderStory(c);
   setWorkUI(!!jobTimer, 0);
@@ -2521,6 +2598,8 @@ function renderPlay() {
 }
 
 function renderStory(c) {
+  // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
+  if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
   const endEl = $('endingContainer');
   $('vnSprite').alt = c.name || '';
   if (!hasStory(c.id)) {
@@ -3691,7 +3770,7 @@ $('heroStartBtn')?.addEventListener('click', () => { startStoryFromHome(); });
 $('heroContinueBtn')?.addEventListener('click', () => {
   const hc = getChar(activeCharId) || getChar('haru');
   if (!hc) return;
-  if (state.unlocks?.routes?.[hc.id]) switchView('play');
+  if (routeUnlocked(hc.id)) switchView('play');
   else toast('아직 시작 전이에요. 「이야기 시작」을 눌러 주세요.');
 });
 
