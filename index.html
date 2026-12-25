@@ -5,10 +5,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>팔레트 : 미연시</title>
-<meta name="description" content="팔레트 : 미연시 — 방과 후 스튜디오와 가을 도서관에서 펼쳐지는 청춘 로맨스 비주얼 노벨. 극야·쿄돌 두 캐릭터의 이야기를 열고, MBTI 상성·히든 대사·엔딩 8종·일러스트 카드 컬렉션을 즐겨 보세요.">
+<meta name="description" content="팔레트 : 미연시 — 사월의 밤 방송부 「심야 주파수 10PM」과 시월의 도서관 「열두 번째 서가」, 두 개의 다른 장르로 펼쳐지는 청춘 비주얼 노벨. 관찰 노트 추리·크로스오버 관점 전환·엔딩 17종·일러스트 카드 컬렉션.">
 <meta name="theme-color" content="#5cb8f5">
 <meta property="og:title" content="팔레트 : 미연시">
-<meta property="og:description" content="방과 후 스튜디오와 가을 도서관에서 시작되는 청춘 로맨스 미연시 — 캐릭터를 골라 이야기를 열어 보세요.">
+<meta property="og:description" content="극야 「심야 주파수 10PM」 · 쿄돌 「열두 번째 서가」 — 두 루트가 다른 장르로 이어지는 청춘 비주얼 노벨. 취향은 대사가 아니라 관찰로 알게 됩니다.">
 <meta property="og:type" content="website">
 <style>
   :root {
@@ -406,7 +406,7 @@
     .main-tab { padding: 0 7px; font-size: 11px; }
   }
 </style>
-<link rel="stylesheet" href="css/vn.css?v=kyodol12">
+<link rel="stylesheet" href="css/vn.css?v=v2_0">
 </head>
 <body>
 <div class="app">
@@ -453,9 +453,9 @@
       <img class="hero-bg" id="heroBg" src="assets/bg-campus.png" alt="하늘색과 연분홍 스튜디오 배경">
       <img class="hero-char" id="heroChar" src="assets/dj-haru-secret.png?v=geukya5" alt="극야">
       <div class="hero-in">
-        <span class="hero-eyebrow">7일 · 풀스토리 청춘 로맨스 비주얼 노벨</span>
+        <span class="hero-eyebrow">서사 v2 · 두 개의 루트 · 관점 전환 비주얼 노벨</span>
         <h1 id="heroTitle">팔레트 : 미연시</h1>
-        <p id="heroDesc">방과 후 스튜디오, 밤 10시 주파수에서 시작되는 7일간의 이야기.</p>
+        <p id="heroDesc">「심야 주파수 10PM」 — 사월의 밤, 22시 12분. 청취자 1의 정체를 쫓는 오디오 미스터리.</p>
         <div class="hero-actions">
           <button class="hero-btn primary" id="heroStartBtn">이야기 시작 ▶</button>
           <button class="hero-btn ghost" id="heroContinueBtn">이어하기</button>
@@ -549,7 +549,7 @@
         <div class="choices" id="vnChoices"></div>
         <div class="dialogue" id="dialogueBox">
           <div class="scene-progress" aria-hidden="true"><span class="sp-fill" id="sceneProgressFill"></span></div>
-          <span class="scene-progress-label" id="sceneProgressLabel" aria-hidden="true">1 / 39</span>
+          <span class="scene-progress-label" id="sceneProgressLabel" aria-hidden="true">1 / 38</span>
           <span class="speaker" id="speakerName">극야</span>
           <p class="line-text" id="dialogueText"></p>
           <span class="next-hint" id="dialogueNext">다음 ▾</span>
@@ -578,6 +578,7 @@
           <button class="btn sm ghost" id="playToCollectionBtn">🖼 도감</button>
           <button class="btn sm ghost" id="playMapBtn">🗺 챕터 맵</button>
           <button class="btn sm ghost" id="playPovBtn">💭 속마음</button>
+          <button class="btn sm ghost" id="playNoteBtn">📓 관찰 노트</button>
           <button class="btn sm ghost" id="playStatusBtn">📊 관계·상태</button>
           <button class="btn sm ghost" id="playSettingsBtn">⚙ 설정</button>
           <button class="btn sm ghost" id="playSkipPrologueBtn" hidden>⏭ 프롤로그 스킵</button>
@@ -654,6 +655,40 @@
           <button class="btn sm ghost" id="vnPovPrev" type="button">‹ 이전 속마음</button>
           <button class="btn sm ghost" id="vnPovNext" type="button">다음 속마음 ›</button>
         </div>
+      </div>
+    </div>
+
+    <!-- 📓 관찰 노트 (수첩) — 수집한 관찰 단서 · 추리 8문항 · 「확정」 등재 -->
+    <div class="vn-map-back vn-note-back" id="vnNoteBack" role="dialog" aria-modal="true" aria-labelledby="vnNoteTitle">
+      <div class="vn-map-modal vn-note-modal">
+        <div class="map-head">
+          <div class="map-head-txt">
+            <strong id="vnNoteTitle">📓 관찰 노트</strong>
+            <span class="map-sub" id="vnNoteSub"></span>
+          </div>
+          <button class="vn-icon-btn" id="vnNoteClose" type="button" aria-label="닫기">✕</button>
+        </div>
+        <div class="note-body" id="vnNoteBody"></div>
+        <p class="map-foot">인물은 자기 취향·약점을 말해 주지 않아요. 씬에서 포착한 단서 3개를 모아 추리하면 「확정」으로 등재되고, 제5회·제5장 기억 체크에서 근거와 함께 쓸 수 있어요. 추리는 무료예요.</p>
+      </div>
+    </div>
+
+    <!-- 🕙 히든 에필로그 「10시 12분의 교실」 (EP-X) -->
+    <div class="vn-map-back vn-ep-back" id="vnEpBack" role="dialog" aria-modal="true" aria-labelledby="vnEpTitle">
+      <div class="vn-map-modal vn-ep-modal">
+        <div class="map-head">
+          <div class="map-head-txt">
+            <strong id="vnEpTitle">🕙 에필로그</strong>
+            <span class="map-sub" id="vnEpSub"></span>
+          </div>
+          <button class="vn-icon-btn" id="vnEpClose" type="button" aria-label="닫기">✕</button>
+        </div>
+        <div class="ep-body" id="vnEpBody"></div>
+        <div class="ep-nav">
+          <button class="btn sm ghost" id="vnEpPrev" type="button">‹ 이전 장면</button>
+          <button class="btn sm" id="vnEpNext" type="button">다음 장면 ›</button>
+        </div>
+        <p class="map-foot">극야·쿄돌 두 루트의 GOOD 이상 엔딩 + 관점 전환(속마음 XO 카드 3장)을 모두 열람하면 열려요. 기존 배경·표정만 사용한 보너스 에피소드입니다.</p>
       </div>
     </div>
 
@@ -753,11 +788,12 @@
     <div class="seg-tabs">
       <button class="seg-tab active" data-ctab="endings">엔딩 도감</button>
       <button class="seg-tab" data-ctab="cards">카드 컬렉션</button>
+      <button class="seg-tab" data-ctab="epilogue">에필로그</button>
     </div>
     <section id="ctabEndings">
       <div class="panel">
-        <h3>엔딩 도감 <span class="sample-tag">8종 · 배드 4 / 히든 1 / 노말 2 / 맥스 1</span></h3>
-        <p class="muted"><strong>호감도 100 ≠ 결혼.</strong> 호감도 MAX 엔딩은 결혼이 아니라 캐릭터마다의 약속 엔딩이에요(극야 《스무 살의 약속》 · 쿄돌 《가을 끝의 약속》). 재화 조건(코인) 분기와 "돈으로 굴복" 엔딩도 포함되어 있어요.</p>
+        <h3>엔딩 도감 <span class="sample-tag">8종 · TRUE 1 / GOOD 1 / NORMAL 1 / BAD 4 / HIDDEN 1</span></h3>
+        <p class="muted"><strong>TRUE 엔딩은 「호감도 100 + 기억 체크 3/3 + 관찰 노트 4/4 + 마지막 선택」</strong>을 모두 맞혔을 때만 열려요. 재화 조건(코인) 분기와 "돈으로 굴복" 엔딩도 포함되어 있어요. 두 루트를 모두 GOOD 이상으로 마치면 공용 히든 에필로그 「10시 12분의 교실」이 열립니다(총 17종).</p>
         <p class="muted" id="endingSummary" style="margin-top:6px;font-weight:800;color:var(--pink-deep);"></p>
         <div class="ending-grid" id="endingGrid" style="margin-top:12px;"></div>
       </div>
@@ -768,6 +804,13 @@
         <p class="muted">플레이 선택·엔딩·MBTI 상성과 연동해 해금돼요. 잠긴 카드는 슬레이트로 직접 소장할 수 있어요.</p>
         <p class="muted" id="cardSummary" style="margin-top:6px;font-weight:800;color:var(--sky-deep);"></p>
         <div class="card-grid" id="cardGrid" style="margin-top:12px;"></div>
+      </div>
+    </section>
+    <section id="ctabEpilogue" style="display:none;">
+      <div class="panel">
+        <h3>히든 에필로그 <span class="sample-tag">EP-X · 양 루트 완료 보상</span></h3>
+        <p class="muted">극야 「심야 주파수 10PM」과 쿄돌 「열두 번째 서가」를 모두 GOOD 이상으로 마치고, 관점 전환 카드 3장을 모두 열람하면 공용 에필로그 「10시 12분의 교실」이 열려요. (기존 배경·표정만 사용한 6장면 · 신규 이미지 0건)</p>
+        <div class="epi-wrap" id="epiloguePanel" style="margin-top:12px;"></div>
       </div>
     </section>
   </main>
@@ -852,7 +895,7 @@
         </div>
         <div>
           <label class="fb-label" for="fbScene">관련 장면 (선택)</label>
-          <input class="fb-input" id="fbScene" type="text" maxlength="120" placeholder="예: Ch.1-1 · 첫 만남 · 1/39">
+          <input class="fb-input" id="fbScene" type="text" maxlength="120" placeholder="예: G1-1 · 제1회 · 1/38">
         </div>
       </div>
       <div class="fb-field">
@@ -963,7 +1006,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=kyodol12"></script>
-<script type="module" src="js/app.js?v=kyodol12"></script>
+<script type="module" src="js/audio.js?v=v2_0"></script>
+<script type="module" src="js/app.js?v=v2_0"></script>
 </body>
 </html>
