@@ -889,3 +889,127 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
   .epi-title { font-size: 16px; }
 }
 .mc-xo { color: #ffc78a; font-size: 10px; vertical-align: 1px; }
+
+/* ============================================================
+   v2.4 — ① 동일 구도 명도·그레인 톤 전환(tone-tense/cold/warm)
+            ② 캐릭터 정체성 화자 네임플레이트(극야 ON-AIR 태그 · 쿄돌 고서 도장)
+   ============================================================ */
+
+/* ---------- ① 톤 레이어 — 장면 tone에 따라 명도·채도·온도·필름 그레인을 전환 (신규 이미지 0 · pointer-events:none) ---------- */
+.vn-tone-layer {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: none;
+  transition: opacity .7s ease, background .7s ease, -webkit-backdrop-filter .7s ease, backdrop-filter .7s ease;
+}
+.vn-tone-layer::after {
+  content: ""; position: absolute; inset: 0; opacity: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  transition: opacity .7s ease;
+}
+/* 긴장 — 명도↓ · 채도↓ · 대비↑ · 차가운 자줏빛 그림자 + 굵은 그레인 */
+.vn-stage.tone-tense .vn-tone-layer {
+  opacity: 1;
+  -webkit-backdrop-filter: brightness(.8) saturate(.62) contrast(1.16) hue-rotate(-10deg);
+  backdrop-filter: brightness(.8) saturate(.62) contrast(1.16) hue-rotate(-10deg);
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 36%, rgba(74,10,38,.34) 78%, rgba(16,4,16,.68) 100%),
+    linear-gradient(180deg, rgba(92,20,54,.16) 0%, rgba(12,10,34,.10) 58%, rgba(46,8,24,.30) 100%);
+}
+.vn-stage.tone-tense .vn-tone-layer::after { opacity: .20; }
+/* 냉담·배드 — 명도↓↓ · 채도↓↓ · 푸른 회색 온도 + 짙은 그레인 */
+.vn-stage.tone-cold .vn-tone-layer {
+  opacity: 1;
+  -webkit-backdrop-filter: brightness(.74) saturate(.36) contrast(1.1) hue-rotate(8deg);
+  backdrop-filter: brightness(.74) saturate(.36) contrast(1.1) hue-rotate(8deg);
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 30%, rgba(18,32,60,.4) 76%, rgba(4,8,20,.78) 100%),
+    linear-gradient(180deg, rgba(32,54,94,.2) 0%, rgba(8,12,24,.34) 100%);
+}
+.vn-stage.tone-cold .vn-tone-layer::after { opacity: .27; }
+/* 고백·화해 — 명도↑ · 따뜻한 골드/로즈 온도 · 옅은 그레인 */
+.vn-stage.tone-warm .vn-tone-layer {
+  opacity: 1;
+  -webkit-backdrop-filter: brightness(1.08) saturate(1.14) sepia(.1);
+  backdrop-filter: brightness(1.08) saturate(1.14) sepia(.1);
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(255,214,166,.16) 0%, rgba(255,150,190,.07) 42%, rgba(0,0,0,0) 74%),
+    linear-gradient(180deg, rgba(255,190,140,.08) 0%, rgba(255,130,172,.07) 100%);
+}
+.vn-stage.tone-warm .vn-tone-layer::after { opacity: .07; }
+
+/* 톤과 대사창 테두리·진행바 미세 연동 */
+.vn-stage.tone-tense .dialogue { border-color: rgba(255,136,138,.44); }
+.vn-stage.tone-tense .dialogue::before { background: linear-gradient(135deg, rgba(255,132,102,.86), rgba(255,255,255,.05) 42%, rgba(198,44,94,.82)); opacity: .85; }
+.vn-stage.tone-tense .dialogue .scene-progress .sp-fill { background: linear-gradient(90deg, #ffb07a, #ff6a86); box-shadow: 0 0 10px rgba(255,106,134,.6); }
+.vn-stage.tone-cold .dialogue { border-color: rgba(156,186,232,.32); }
+.vn-stage.tone-cold .dialogue::before { background: linear-gradient(135deg, rgba(150,178,224,.7), rgba(255,255,255,.05) 44%, rgba(92,116,168,.72)); opacity: .8; }
+.vn-stage.tone-cold .dialogue .scene-progress .sp-fill { background: linear-gradient(90deg, #9fb6d8, #7d92ba); box-shadow: none; }
+.vn-stage.tone-warm .dialogue { border-color: rgba(255,206,148,.46); }
+.vn-stage.tone-warm .dialogue::before { background: linear-gradient(135deg, rgba(255,206,140,.84), rgba(255,255,255,.05) 42%, rgba(255,150,190,.8)); opacity: .85; }
+.vn-stage.tone-warm .dialogue .scene-progress .sp-fill { background: linear-gradient(90deg, #ffd58a, #ff9ec4); box-shadow: 0 0 10px rgba(255,190,150,.6); }
+
+/* 라이트 대사창에서도 톤 테두리·가독성 유지 */
+html[data-vn-dlg="light"] .vn-stage.tone-tense .dialogue { border-color: rgba(196,74,82,.55); }
+html[data-vn-dlg="light"] .vn-stage.tone-tense .dialogue::before { opacity: .6; }
+html[data-vn-dlg="light"] .vn-stage.tone-cold .dialogue { border-color: rgba(88,110,148,.5); }
+html[data-vn-dlg="light"] .vn-stage.tone-cold .dialogue::before { opacity: .55; }
+html[data-vn-dlg="light"] .vn-stage.tone-warm .dialogue { border-color: rgba(206,140,60,.55); }
+html[data-vn-dlg="light"] .vn-stage.tone-warm .dialogue::before { opacity: .6; }
+
+/* ---------- ② 캐릭터 정체성 화자 네임플레이트 (CSS만 · #speakerName) ---------- */
+/* 극야 — 「심야 주파수 10PM」: 심야 방송 ON-AIR / 테이프 태그풍 (어두운 네이비 태그 + 적색 ON AIR 램프 + 테이프 홀) */
+.vn-stage .dialogue[data-who="극야"] .speaker {
+  left: 16px; top: -14px; height: 29px; padding: 0 13px 0 8px; gap: 7px; border-radius: 7px 7px 7px 2px;
+  background: linear-gradient(135deg, #141f38 0%, #22315a 58%, #3a2144 100%);
+  border: 1px solid rgba(255,122,138,.72);
+  box-shadow: 0 6px 16px rgba(8,10,26,.55), inset 0 0 0 1px rgba(255,255,255,.08), 0 0 14px rgba(255,90,110,.18);
+  color: #fff3f4; font-family: "Jua", "Pretendard", sans-serif; letter-spacing: .05em;
+  text-shadow: 0 1px 4px rgba(0,0,0,.5);
+}
+.vn-stage .dialogue[data-who="극야"] .speaker::before {
+  content: "● ON AIR"; display: inline-flex; align-items: center; height: 17px; padding: 0 5px 0 4px; border-radius: 3px;
+  background: rgba(240,62,86,.96); color: #fff; font-family: "Pretendard", sans-serif; font-size: 8.5px; font-weight: 800; letter-spacing: .06em; line-height: 1;
+  box-shadow: 0 0 10px rgba(255,74,96,.55), inset 0 1px 0 rgba(255,255,255,.28); text-shadow: none;
+}
+.vn-stage .dialogue[data-who="극야"] .speaker::after {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: #0b1224; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.32);
+}
+/* 쿄돌 — 「열두 번째 서가」: 고서·도장 스탬프풍 (양피지 태그 + 이중 테두리 + 붉은 낙관 '서가') */
+.vn-stage .dialogue[data-who="쿄돌"] .speaker {
+  left: 16px; top: -14px; height: 29px; padding: 0 13px 0 7px; gap: 7px; border-radius: 5px;
+  background: linear-gradient(160deg, #f8eed6 0%, #ecd8ae 100%);
+  color: #4a2f14; border: 1.5px solid #7a5127;
+  box-shadow: 0 5px 14px rgba(40,24,8,.45), inset 0 0 0 1.5px rgba(255,251,238,.9), inset 0 0 0 3px rgba(122,81,39,.26);
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", Georgia, serif; font-weight: 800; letter-spacing: .04em;
+  transform: rotate(-1.4deg); transform-origin: left bottom;
+}
+.vn-stage .dialogue[data-who="쿄돌"] .speaker::before {
+  content: "서가"; display: inline-grid; place-items: center; width: 23px; height: 18px; border-radius: 2px;
+  border: 1.5px solid #96351f; color: #96351f; background: rgba(255,250,236,.7);
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif; font-size: 8px; font-weight: 800; letter-spacing: -.04em; line-height: 1; transform: rotate(-3deg);
+}
+
+/* 톤별 네임플레이트 미세 연동 */
+.vn-stage.tone-tense .dialogue[data-who="극야"] .speaker { border-color: rgba(255,96,96,.92); box-shadow: 0 6px 18px rgba(140,20,40,.55), inset 0 0 0 1px rgba(255,255,255,.1), 0 0 16px rgba(255,80,90,.3); }
+.vn-stage.tone-tense .dialogue[data-who="극야"] .speaker::before { background: rgba(255,70,70,.98); }
+.vn-stage.tone-cold .dialogue[data-who="극야"] .speaker { border-color: rgba(150,176,214,.55); filter: saturate(.55) brightness(.9); }
+.vn-stage.tone-cold .dialogue[data-who="극야"] .speaker::before { background: rgba(120,140,176,.95); box-shadow: none; }
+.vn-stage.tone-warm .dialogue[data-who="극야"] .speaker { border-color: rgba(255,190,140,.85); box-shadow: 0 6px 16px rgba(120,40,40,.42), inset 0 0 0 1px rgba(255,255,255,.12), 0 0 16px rgba(255,170,120,.3); }
+.vn-stage.tone-tense .dialogue[data-who="쿄돌"] .speaker { border-color: #8a3a24; box-shadow: 0 5px 14px rgba(60,20,10,.52), inset 0 0 0 1.5px rgba(255,244,228,.92), inset 0 0 0 3px rgba(138,58,36,.44); }
+.vn-stage.tone-cold .dialogue[data-who="쿄돌"] .speaker { filter: saturate(.5) brightness(.9); }
+.vn-stage.tone-warm .dialogue[data-who="쿄돌"] .speaker { background: linear-gradient(160deg, #fff3d8 0%, #f2dfb4 100%); box-shadow: 0 5px 14px rgba(40,24,8,.4), inset 0 0 0 1.5px rgba(255,252,242,.92), inset 0 0 0 3px rgba(122,81,39,.28), 0 0 14px rgba(255,200,120,.32); }
+
+/* 모바일 390px — 네임플레이트 터치·겹침 보정 */
+@media (max-width: 480px) {
+  .vn-stage .dialogue[data-who="극야"] .speaker,
+  .vn-stage .dialogue[data-who="쿄돌"] .speaker { left: 12px; top: -13px; height: 27px; padding: 0 10px 0 6px; gap: 5px; }
+  .vn-stage .dialogue[data-who="극야"] .speaker::before { height: 15px; font-size: 7.5px; padding: 0 4px; }
+  .vn-stage .dialogue[data-who="극야"] .speaker::after { width: 6px; height: 6px; }
+  .vn-stage .dialogue[data-who="쿄돌"] .speaker::before { width: 20px; height: 16px; font-size: 7.5px; }
+}
+
+/* 움직임 최소화 설정 — 톤·네임플레이트 전환 애니메이션 제거 */
+@media (prefers-reduced-motion: reduce) {
+  .vn-tone-layer, .vn-tone-layer::after { transition: none; }
+  .entry-guide-summary .egs-arrow { transition: none; }
+}

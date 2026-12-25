@@ -227,7 +227,7 @@ export const HARU_STORY = {
     },
     g2_4: {
       day: 2, ch: 'G2', title: '제2회 · 0호 테이프', place: '스튜디오 · 끝까지 듣지 못한 테이프',
-      bg: 'campus', mood: 'night', img: 'serious',
+      bg: 'campus', mood: 'night', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '테이프를 끝까지 듣지는 않았다. 극야가 3분쯤에서 멈췄고, 나는 그 손을 붙잡지 않았다.' },
         { who: '극야', text: '…여기까지 하자. 이건 옛날 방송이야. 지금 우리 방송이랑 상관없어.' },
@@ -293,7 +293,7 @@ export const HARU_STORY = {
     /* ================= G3 · Day 3 — 제3회 · 12초의 잡음 (2갈래) ================= */
     g3_1: {
       day: 3, ch: 'G3', title: '제3회 · 12초의 잡음', place: '비 오는 스튜디오 · 22:03',
-      bg: 'campus', mood: 'rain', img: 'serious',
+      bg: 'campus', mood: 'rain', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '수요일. 비가 왔다. 스튜디오 창을 두드리는 소리가 마이크에 잡힐까 봐, 극야는 창문에 수건을 걸었다.' },
         { who: '극야', text: '오늘은 빗소리도 방송이다. 12분 안에 비가 그치면 그건 그거대로 좋고.' },
@@ -376,7 +376,7 @@ export const HARU_STORY = {
     },
     g3_4: {
       day: 3, ch: 'G3', title: '제3회 · 12초의 잡음', place: '스튜디오 · 다시 ON AIR',
-      bg: 'campus', mood: 'night', img: 'secret',
+      bg: 'campus', mood: 'night', img: 'secret', tone: 'warm',
       lines: [
         { who: '나레이터', text: '돌아온 스튜디오. 극야가 젖은 머리를 한 번 털고 콘솔 앞에 앉았다.' },
         { who: '극야', text: '자, 다시 켠다. 이번엔 안 끊길 거야.' },
@@ -417,7 +417,7 @@ export const HARU_STORY = {
     /* ================= G4 · Day 4 — 제4회 · 창가의 목격자 ================= */
     g4_1: {
       day: 4, ch: 'G4', title: '제4회 · 창가의 목격자', place: '방송부실 앞 · 혼잣말 연습',
-      bg: 'campus', mood: 'night', img: 'normal',
+      bg: 'campus', mood: 'night', img: 'normal', tone: 'tense',
       lines: [
         { who: '나레이터', text: '목요일. 방송부실 문 앞, 안쪽에서 목소리가 새어 나왔다.' },
         { who: '극야', text: '(문 너머) …오늘 하루는 어땠어요. 아니. 오늘, 하루는… 어땠어요.' },
@@ -515,7 +515,7 @@ export const HARU_STORY = {
     },
     g4_5: {
       day: 4, ch: 'G4', title: '제4회 · 창가의 목격자', place: '옥상 · 그만둘래요?',
-      bg: 'rooftop', mood: 'night', img: 'serious',
+      bg: 'rooftop', mood: 'night', img: 'serious', tone: 'tense',
       badEdge: true, badEdgePass: 'g5_1',
       lines: [
         { who: '나레이터', text: '옥상. 극야가 난간에 기대어 서 있었다. 비가 그친 뒤라 바람이 차가웠다.' },
@@ -536,7 +536,7 @@ export const HARU_STORY = {
     /* ================= G5 · Day 5 — 제5회 · 뭘 아는데? (10노드) ================= */
     g5_1: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 · 금요일',
-      bg: 'campus', mood: 'night', img: 'serious',
+      bg: 'campus', mood: 'night', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '금요일 밤. 극야가 콘솔 앞에 앉아, 대본도 켜지 않은 채 나를 봤다.' },
         { who: '극야', text: '방송 전에 하나 묻자. 너, 나에 대해 아는 거. 말해 봐.' },
@@ -555,7 +555,7 @@ export const HARU_STORY = {
     },
     g5_2: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 · 첫 번째 질문',
-      bg: 'campus', mood: 'night', img: 'serious',
+      bg: 'campus', mood: 'night', img: 'serious', tone: 'tense',
       memoryCheck: true, deduce: 'GY-AL',
       evidence: '📓 확정 — 관찰: 라벨을 볼 때마다 손이 먼저 움직였다 (복숭아 알레르기)',
       failText: '복숭아를 피하는 이유를 기억하지 못했어요.',
@@ -573,7 +573,7 @@ export const HARU_STORY = {
     },
     g5_w1: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 · 정적 1',
-      bg: 'campus', mood: 'night', img: 'sad', failFlash: true,
+      bg: 'campus', mood: 'night', img: 'sad', failFlash: true, tone: 'cold',
       lines: [
         { who: '나레이터', text: '극야가 잠깐 놀란 얼굴로 봉투를 내려다봤다.' },
         { who: '극야', text: '…아. 미안. 내가 그렇게 말했었나.' },
@@ -589,7 +589,7 @@ export const HARU_STORY = {
     },
     g5_3: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 · 두 번째 질문',
-      bg: 'campus', mood: 'night', img: 'normal',
+      bg: 'campus', mood: 'night', img: 'normal', tone: 'tense',
       memoryCheck: true, deduce: 'GY-LE',
       evidence: '📓 확정 — 관찰: 작고 노란 사탕, 긴장한 날엔 두 개째를 쥐고 있었다 (레몬 사탕)',
       failText: '방송 전에 챙겨 먹는 레몬 사탕을 기억하지 못했어요.',
@@ -607,7 +607,7 @@ export const HARU_STORY = {
     },
     g5_w2: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 · 정적 2',
-      bg: 'campus', mood: 'night', img: 'sad', failFlash: true,
+      bg: 'campus', mood: 'night', img: 'sad', failFlash: true, tone: 'cold',
       lines: [
         { who: '나레이터', text: '극야의 눈썹이 살짝 내려갔다. 그는 콘솔 옆 봉투를 슬그머니 자기 쪽으로 당겼다.' },
         { who: '극야', text: '…아니야. 괜찮아. 그냥 내가 말을 좀 돌려서 했지. 신맛, 노란 거까지 말했는데.' },
@@ -623,7 +623,7 @@ export const HARU_STORY = {
     },
     g5_4: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 · 세 번째 질문',
-      bg: 'campus', mood: 'night', img: 'blush',
+      bg: 'campus', mood: 'night', img: 'blush', tone: 'tense',
       memoryCheck: true, deduce: 'GY-JX',
       evidence: '📓 확정 — 관찰: 오른쪽 헤드폰이 먼저, 마이크는 톡톡톡 세 번 (방송 전 의식)',
       failText: '방송 전 의식의 순서(오른쪽 헤드폰 → 마이크 세 번)를 기억하지 못했어요.',
@@ -641,7 +641,7 @@ export const HARU_STORY = {
     },
     g5_w3: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 · 정적 3',
-      bg: 'campus', mood: 'night', img: 'sad', failFlash: true,
+      bg: 'campus', mood: 'night', img: 'sad', failFlash: true, tone: 'cold',
       lines: [
         { who: '나레이터', text: '극야가 헤드폰을 내려놓았다. 그의 입술이 살짝 떨렸다.' },
         { who: '극야', text: '…아니야. 내가 너무 신경질적이었나. 누가 남의 습관까지 그렇게 자세히 외우고 있겠어.' },
@@ -657,7 +657,7 @@ export const HARU_STORY = {
     },
     g5_bad: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 문 앞',
-      bg: 'campus', mood: 'rain', img: 'sad',
+      bg: 'campus', mood: 'rain', img: 'sad', tone: 'cold',
       lines: [
         { who: '극야', text: '…오늘은 여기서 정리하고 들어가는 게 좋겠다. 나 좀 시간이 필요해.' },
         { who: '나레이터', text: '극야가 콘솔 전원을 내리고 가방을 챙겼다. 문이 닫히는 소리가 유독 크게 들렸다.' },
@@ -668,7 +668,7 @@ export const HARU_STORY = {
     },
     g5_5: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '스튜디오 · 콘솔 로그',
-      bg: 'campus', mood: 'night', img: 'serious',
+      bg: 'campus', mood: 'night', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '세 개 다 맞혔다. 극야는 한참 나를 보다가, 콘솔 쪽으로 고개를 돌렸다.' },
         { who: '극야', text: '…무섭네. 진짜로.' },
@@ -687,7 +687,7 @@ export const HARU_STORY = {
     },
     g5_6: {
       day: 5, ch: 'G5', title: '제5회 · 뭘 아는데?', place: '옥상 · 열람실 쪽으로',
-      bg: 'rooftop', mood: 'night', img: 'normal',
+      bg: 'rooftop', mood: 'night', img: 'normal', tone: 'warm',
       lines: [
         { who: '나레이터', text: '방송이 끝난 뒤의 옥상. 극야가 난간에 기대어 도서관 쪽을 보고 있었다.' },
         { who: '극야', text: '내가 이 방송을 왜 계속하는지 알아? …1학년 때, 전학 온 지 한 달째 되던 날이었어.' },
@@ -708,7 +708,7 @@ export const HARU_STORY = {
     /* ================= G6 · Day 6 — 제6회 · 열두 번째 서가 ================= */
     g6_1: {
       day: 6, ch: 'G6', title: '제6회 · 열두 번째 서가', place: '방송부실 · 토요일 밤',
-      bg: 'campus', mood: 'night', img: 'serious',
+      bg: 'campus', mood: 'night', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '토요일. 방송은 쉬는 날인데도 극야는 스튜디오에 나와 있었다. 들고 온 것은 대본이 아니라 노트였다.' },
         { who: '극야', text: '로그를 다 뽑았어. 한 달치. 시간이 전부 같아. 22:00부터 22:12. 우리 방송 시간이랑 정확히 겹쳐.' },
@@ -795,7 +795,7 @@ export const HARU_STORY = {
     },
     g6_4: {
       day: 6, ch: 'G6', title: '제6회 · 열두 번째 서가', place: '서가 앞 · 끌까, 둘까',
-      bg: 'library', mood: 'night', img: 'serious',
+      bg: 'library', mood: 'night', img: 'serious', tone: 'tense',
       // 수신기(해금판)를 본 뒤에만 이어지는 장면 — XO-3 미해금 경로(g6_3 잠금판)는 g6_5로 직행한다
       unlockIf: 'xo1_open && kyodol_k4_5_seen && deduced:haru:GY-WK',
       linesLocked: [
@@ -838,7 +838,7 @@ export const HARU_STORY = {
     },
     g6_5: {
       day: 6, ch: 'G6', title: '제6회 · 열두 번째 서가', place: '옥상 · 마지막 멘트',
-      bg: 'rooftop', mood: 'night', img: 'secret',
+      bg: 'rooftop', mood: 'night', img: 'secret', tone: 'warm',
       hiddenLine: { id: 'hl_secret', label: '옥상에서 남긴 한 줄', text: '마지막 12분의 초대장은, 사실 청취자 한 명만 부르는 거야. 내가 제일 아끼는 사람 한 명.' },
       lines: [
         { who: '나레이터', text: '밤 10시가 넘어, 둘은 옥상으로 올라갔다. 교정에는 불이 몇 개만 남아 있었다.' },
@@ -896,7 +896,7 @@ export const HARU_STORY = {
     },
     g7_2: {
       day: 7, ch: 'G7', title: '제7회 · 청취자 0의 밤', place: '생방송 부스 · 청취자 0',
-      bg: 'campus', mood: 'night', img: 'secret',
+      bg: 'campus', mood: 'night', img: 'secret', tone: 'tense',
       grantCard: 'e1',
       hiddenLine: { id: 'hl_final', label: '마지막 멘트의 밑줄', text: '오늘 밤 마지막 멘트는… 네 이름 말고는 안 남기고 싶어.' },
       lines: [
@@ -928,7 +928,7 @@ export const HARU_STORY = {
     },
     g7_3: {
       day: 7, ch: 'G7', title: '제7회 · 청취자 0의 밤', place: '옥상 · 22:30',
-      bg: 'rooftop', mood: 'night', img: 'night',
+      bg: 'rooftop', mood: 'night', img: 'night', tone: 'warm',
       unlockIf: 'deduced:haru:GY-WK',
       linesLocked: [
         { who: '나레이터', text: '녹음은 12분이었다. 극야는 세 번째 문단에서 볼륨을 내렸다. 그리고 다시 올리지 않았다.' },
@@ -956,7 +956,7 @@ export const HARU_STORY = {
     },
     g7_4: {
       day: 7, ch: 'G7', title: '제7회 · 청취자 0의 밤', place: '옥상 · 최종 선택',
-      bg: 'rooftop', mood: 'night', img: 'blush',
+      bg: 'rooftop', mood: 'night', img: 'blush', tone: 'warm',
       final: true,
       lines: [
         { who: '나', text: '(오늘만큼은 선배라고 부르지 않을게. 대신, 있는 그대로의 내 마음을 말할게.)' },

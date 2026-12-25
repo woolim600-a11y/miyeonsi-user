@@ -70,6 +70,10 @@
 
   .view { display: none; padding: 12px 16px 0; flex: 1; animation: rise 0.24s cubic-bezier(.22,.8,.36,1); }
   .view.active { display: block; }
+  @media (max-width: 480px) {
+    .entry-guide > summary { padding: 12px 14px; }
+    .entry-guide-body { padding: 0 14px 14px; }
+  }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
   .notice-banner { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 18px; margin-bottom: 12px; background: linear-gradient(135deg, #fff6df, #ffeef5 60%, #e9f6ff); border: 1.5px solid #f2d48a; box-shadow: 0 8px 20px rgba(201,138,20,0.12); font-size: 12.5px; line-height: 1.5; }
@@ -92,6 +96,21 @@
   .panel h3 { font-family: "Jua", "Pretendard", sans-serif; font-size: 17.5px; margin: 0 0 4px; }
   .muted { font-size: 12.5px; color: var(--ink-soft); margin: 0; line-height: 1.55; }
   .sample-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fff6df; color: #8c6400; font-size: 10.5px; font-weight: 800; border: 1px solid #f2d48a; vertical-align: middle; }
+
+  /* v2.4 — DJ 입점 플랫폼 안내 접이식 아코디언 (<details> 기본 접힘) */
+  .entry-guide-panel { padding: 0; overflow: hidden; }
+  .entry-guide > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 13px 18px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .entry-guide > summary::-webkit-details-marker { display: none; }
+  .entry-guide > summary::marker { content: ""; }
+  .entry-guide > summary:hover { background: rgba(92,184,245,0.07); }
+  .entry-guide > summary:focus-visible { outline: 2px solid var(--sky-deep); outline-offset: -2px; border-radius: 24px; }
+  .entry-guide-summary .egs-title { margin: 0; font-family: "Jua", "Pretendard", sans-serif; font-size: 17.5px; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .entry-guide-summary .egs-hint { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+  .egs-hint::before { content: "펼쳐 보기"; }
+  .entry-guide[open] .egs-hint::before { content: "접기"; }
+  .entry-guide-summary .egs-arrow { flex: 0 0 auto; width: 20px; text-align: center; font-size: 13px; color: var(--sky-deep); transition: transform 0.2s ease; }
+  .entry-guide[open] .egs-arrow { transform: rotate(180deg); }
+  .entry-guide-body { padding: 0 18px 16px; }
 
   /* MBTI */
   .mbti-current { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 11px 13px; border-radius: 16px; background: linear-gradient(135deg, var(--sky-soft), var(--pink-soft)); }
@@ -409,7 +428,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_3">
+<link rel="stylesheet" href="css/vn.css?v=v2_4">
 </head>
 <body>
 <div class="app">
@@ -512,6 +531,8 @@
         <span class="bokeh b1"></span><span class="bokeh b2"></span><span class="bokeh b3"></span><span class="bokeh b4"></span><span class="bokeh b5"></span>
         <span class="rain-layer"></span><span class="vignette"></span>
       </div>
+      <!-- v2.4 톤 레이어 — 장면 tone(tense·cold·warm)에 따라 명도·채도·온도·필름 그레인 전환 (pointer-events:none) -->
+      <div class="vn-tone-layer" id="vnToneLayer" aria-hidden="true"></div>
 
       <div class="vn-hud">
         <div class="hud-left">
@@ -818,15 +839,24 @@
 
   <!-- ENTRY (DJ 입점 플랫폼) -->
   <main class="view" id="viewEntry">
-    <div class="panel">
-      <h3>DJ 입점 플랫폼 안내 <span class="sample-tag">프로토타입 프리뷰</span></h3>
-      <p class="muted">소속이 없어도 누구나 가입 신청해 본인만의 미연시를 열 수 있는 플랫폼형 구조예요. 실제 결제는 없으며, 신청 내용은 접수 프리뷰로만 저장돼요.</p>
-      <p class="muted" style="margin-top:6px;"><span class="sample-tag">프로토타입 예시값</span> 가입비 · 정산 비율은 아직 미확정이에요 (예시: 가입비 0원 · 정산 비율 70%).</p>
-      <div class="dlc-list" style="margin-top:12px;">
-        <div class="dlc-item"><span class="di-icon">🎙</span><div><div class="di-name">1. 가입 신청</div><div class="di-sub">활동명 · 연락처 · 분야 · 한 줄 소개를 접수해요.</div></div></div>
-        <div class="dlc-item"><span class="di-icon">📝</span><div><div class="di-name">2. 시나리오 준비</div><div class="di-sub">대본·일러스트·보이스를 채우면 전용 스튜디오가 열려요.</div></div></div>
-        <div class="dlc-item"><span class="di-icon">📊</span><div><div class="di-name">3. 실시간 실적 · 정산</div><div class="di-sub">관리자 센터에서 슬레이트 실적과 정산을 확인해요.</div></div></div>
-      </div>
+    <!-- v2.4 — 시선 분산을 줄이는 접이식 아코디언(기본 접힘 · 클릭 시 펼침) -->
+    <div class="panel entry-guide-panel">
+      <details class="entry-guide" id="entryGuide">
+        <summary class="entry-guide-summary">
+          <h3 class="egs-title">DJ 입점 플랫폼 안내 <span class="sample-tag">프로토타입 프리뷰</span></h3>
+          <span class="egs-hint">펼쳐 보기</span>
+          <span class="egs-arrow" aria-hidden="true">▾</span>
+        </summary>
+        <div class="entry-guide-body">
+          <p class="muted">소속이 없어도 누구나 가입 신청해 본인만의 미연시를 열 수 있는 플랫폼형 구조예요. 실제 결제는 없으며, 신청 내용은 접수 프리뷰로만 저장돼요.</p>
+          <p class="muted" style="margin-top:6px;"><span class="sample-tag">프로토타입 예시값</span> 가입비 · 정산 비율은 아직 미확정이에요 (예시: 가입비 0원 · 정산 비율 70%).</p>
+          <div class="dlc-list" style="margin-top:12px;">
+            <div class="dlc-item"><span class="di-icon">🎙</span><div><div class="di-name">1. 가입 신청</div><div class="di-sub">활동명 · 연락처 · 분야 · 한 줄 소개를 접수해요.</div></div></div>
+            <div class="dlc-item"><span class="di-icon">📝</span><div><div class="di-name">2. 시나리오 준비</div><div class="di-sub">대본·일러스트·보이스를 채우면 전용 스튜디오가 열려요.</div></div></div>
+            <div class="dlc-item"><span class="di-icon">📊</span><div><div class="di-name">3. 실시간 실적 · 정산</div><div class="di-sub">관리자 센터에서 슬레이트 실적과 정산을 확인해요.</div></div></div>
+          </div>
+        </div>
+      </details>
     </div>
     <div class="panel">
       <h3>입점 신청 폼</h3>
@@ -1016,7 +1046,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_3"></script>
-<script type="module" src="js/app.js?v=v2_3"></script>
+<script type="module" src="js/audio.js?v=v2_4"></script>
+<script type="module" src="js/app.js?v=v2_4"></script>
 </body>
 </html>

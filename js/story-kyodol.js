@@ -351,7 +351,7 @@ export const KYODOL_STORY = {
     },
     k3_4: {
       day: 3, ch: 'K3', title: '제3장 · 비 오는 날의 낭독 연습', place: '교문 · 우산 한 자루',
-      bg: 'gate', mood: 'rain', img: 'blush',
+      bg: 'gate', mood: 'rain', img: 'blush', tone: 'warm',
       lines: [
         { who: '나레이터', text: '도서관을 나서자 비가 아직 내리고 있었다. 교문 앞 가로등이 물 위에 흔들렸다.' },
         { who: '쿄돌', text: '우산… 제가 하나밖에 안 챙겼네요. 아침에 안 올 줄 알았는데.' },
@@ -401,7 +401,7 @@ export const KYODOL_STORY = {
     /* ================= K4 · Day 4 — 제4장 · 폐쇄 통보문 ================= */
     k4_1: {
       day: 4, ch: 'K4', title: '제4장 · 폐쇄 통보문', place: '도서관 게시판 · 목요일',
-      bg: 'library', mood: 'noon', img: 'serious',
+      bg: 'library', mood: 'noon', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '목요일 점심. 도서관 입구 게시판에 흰 종이가 붙어 있었다. 사람들이 그 앞에서 잠깐씩 멈췄다.' },
         { who: '나레이터', text: '「구 서고 폐쇄 안내 — 10월 31일 18:00 봉인. 이관되지 않은 장서는 폐기 예정.」' },
@@ -476,7 +476,7 @@ export const KYODOL_STORY = {
     },
     k4_4: {
       day: 4, ch: 'K4', title: '제4장 · 폐쇄 통보문', place: '구 서고 · 열두 번째 서가',
-      bg: 'library', mood: 'night', img: 'serious',
+      bg: 'library', mood: 'night', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '구석 서고 앞에 멈춰 섰다. 구 서고는 열쇠가 없어도 열렸다. 봉인 전이라 그런지, 문이 반쯤 열린 채였다.' },
         { who: '쿄돌', text: '열두 번째 서가. 여기가 마지막이에요. 여기 책부터 이관 대상이라.' },
@@ -496,7 +496,7 @@ export const KYODOL_STORY = {
     },
     k4_5: {
       day: 4, ch: 'K4', title: '제4장 · 폐쇄 통보문', place: '도서관 문 앞 · 그만둘래요?',
-      bg: 'library', mood: 'night', img: 'pout',
+      bg: 'library', mood: 'night', img: 'pout', tone: 'tense',
       badEdge: true, badEdgePass: 'k5_1',
       lines: [
         { who: '나레이터', text: '도서관 문을 잠그고 나왔다. 현관 불이 하나 꺼지고, 유리에 우리 그림자가 겹쳤다.' },
@@ -520,7 +520,7 @@ export const KYODOL_STORY = {
     /* ================= K5 · Day 5 — 제5장 · 기록 확인 (10노드) ================= */
     k5_1: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '대출대 · 금요일',
-      bg: 'library', mood: 'noon', img: 'serious',
+      bg: 'library', mood: 'noon', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '금요일 점심. 쿄돌이 대출대 위에 장부를 펼치고, 그 옆에 내 수첩 자리를 비워 두었다.' },
         { who: '쿄돌', text: '오늘은 기록 대조를 해 볼까요.' },
@@ -538,7 +538,7 @@ export const KYODOL_STORY = {
     },
     k5_2: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '열람실 · 첫 번째 질문',
-      bg: 'library', mood: 'noon', img: 'serious',
+      bg: 'library', mood: 'noon', img: 'serious', tone: 'tense',
       memoryCheck: true, deduce: 'KD-AL',
       evidence: '📓 확정 — 관찰: 귤을 볼 때마다 손이 먼저 움직였다 (귤 알레르기)',
       failText: '귤을 피하는 이유를 기억하지 못했어요.',
@@ -556,7 +556,7 @@ export const KYODOL_STORY = {
     },
     k5_w1: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '대출대 · 빈 페이지 1',
-      bg: 'library', mood: 'noon', img: 'pout', failFlash: true,
+      bg: 'library', mood: 'noon', img: 'pout', failFlash: true, tone: 'cold',
       lines: [
         { who: '나레이터', text: '쿄돌이 잠깐 놀란 얼굴로 봉투를 내려다봤다.' },
         { who: '쿄돌', text: '…아. 미안해요. 제가 그렇게 말했었나요.' },
@@ -572,7 +572,7 @@ export const KYODOL_STORY = {
     },
     k5_3: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '열람실 · 두 번째 질문',
-      bg: 'library', mood: 'noon', img: 'normal',
+      bg: 'library', mood: 'noon', img: 'normal', tone: 'tense',
       memoryCheck: true, deduce: 'KD-CO',
       evidence: '📓 확정 — 관찰: 설탕 두 숟갈, 물을 더 부어 「연하게」 (커피 취향)',
       failText: '쿄돌이 타는 커피(연하게, 설탕 두 숟갈)를 기억하지 못했어요.',
@@ -590,7 +590,7 @@ export const KYODOL_STORY = {
     },
     k5_w2: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '대출대 · 빈 페이지 2',
-      bg: 'library', mood: 'noon', img: 'pout', failFlash: true,
+      bg: 'library', mood: 'noon', img: 'pout', failFlash: true, tone: 'cold',
       lines: [
         { who: '나레이터', text: '쿄돌의 눈썹이 살짝 내려갔다. 그는 컵을 슬그머니 자기 쪽으로 당겼다.' },
         { who: '쿄돌', text: '…아니에요. 괜찮아요. 제가 말을 좀 돌려서 했죠.' },
@@ -606,7 +606,7 @@ export const KYODOL_STORY = {
     },
     k5_4: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '열람실 · 세 번째 질문',
-      bg: 'library', mood: 'noon', img: 'blush',
+      bg: 'library', mood: 'noon', img: 'blush', tone: 'tense',
       memoryCheck: true, deduce: 'KD-JX',
       evidence: '📓 확정 — 관찰: 안경 두 번 → 책등 세 번 톡톡 → 단풍잎 책갈피 (독서 전 의식)',
       failText: '독서 전 의식의 순서(안경 두 번 → 책등 세 번 → 단풍잎 책갈피)를 기억하지 못했어요.',
@@ -624,7 +624,7 @@ export const KYODOL_STORY = {
     },
     k5_w3: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '대출대 · 빈 페이지 3',
-      bg: 'library', mood: 'noon', img: 'pout', failFlash: true,
+      bg: 'library', mood: 'noon', img: 'pout', failFlash: true, tone: 'cold',
       lines: [
         { who: '나레이터', text: '쿄돌이 책을 내려놓았다. 그의 입술이 살짝 떨렸다.' },
         { who: '쿄돌', text: '…아니에요. 제가 너무 신경질적이었나. 누가 남의 습관까지 그렇게 자세히 외우고 있겠어요.' },
@@ -640,7 +640,7 @@ export const KYODOL_STORY = {
     },
     k5_bad: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '도서관 문 앞',
-      bg: 'library', mood: 'rain', img: 'pout',
+      bg: 'library', mood: 'rain', img: 'pout', tone: 'cold',
       lines: [
         { who: '쿄돌', text: '…오늘은 여기서 정리하고 들어갈게요. 저 좀 시간이 필요해요.' },
         { who: '나레이터', text: '쿄돌이 장부를 덮고 가방을 챙겼다. 문이 닫히는 소리가 유독 크게 들렸다.' },
@@ -651,7 +651,7 @@ export const KYODOL_STORY = {
     },
     k5_5: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '대출대 · 장서록의 빈 페이지',
-      bg: 'library', mood: 'dusk', img: 'blush',
+      bg: 'library', mood: 'dusk', img: 'blush', tone: 'tense',
       lines: [
         { who: '나레이터', text: '세 개 다 맞혔다. 쿄돌은 한참 나를 보다가, 장부를 펼쳤다.' },
         { who: '쿄돌', text: '…무섭네요. 진짜로.' },
@@ -671,7 +671,7 @@ export const KYODOL_STORY = {
     },
     k5_6: {
       day: 5, ch: 'K5', title: '제5장 · 기록 확인', place: '열람실 창가 · 내일의 낭독회',
-      bg: 'library', mood: 'dusk', img: 'normal',
+      bg: 'library', mood: 'dusk', img: 'normal', tone: 'warm',
       lines: [
         { who: '나레이터', text: '해 질 녘. 창가 셋째 자리에 앉아, 이관 목록 열 권을 함께 확인했다. 마지막 열 번째가 그 시집이었다.' },
         { who: '쿄돌', text: '열 권이면… 이 서가에서 우리가 지킬 수 있는 전부예요.' },
@@ -693,7 +693,7 @@ export const KYODOL_STORY = {
     /* ================= K6 · Day 6 — 제6장 · 반송 메모 ================= */
     k6_1: {
       day: 6, ch: 'K6', title: '제6장 · 반송 메모', place: '구 서고 · 봉인 전날',
-      bg: 'library', mood: 'night', img: 'serious',
+      bg: 'library', mood: 'night', img: 'serious', tone: 'tense',
       lines: [
         { who: '나레이터', text: '토요일. 봉인 전날. 구 서고에는 상자가 쌓여 있었고, 공기에는 종이와 먼지 냄새가 가득했다.' },
         { who: '쿄돌', text: '내일 18시에 봉인이에요. 오늘 밤이 마지막으로 여기 있을 수 있는 밤이에요.' },
@@ -720,7 +720,7 @@ export const KYODOL_STORY = {
     },
     k6_2: {
       day: 6, ch: 'K6', title: '제6장 · 반송 메모', place: '열두 번째 서가 · 라디오 수신기',
-      bg: 'library', mood: 'night', img: 'serious',
+      bg: 'library', mood: 'night', img: 'serious', tone: 'tense',
       unlockIf: 'xo1_open && haru_g4_5_seen',
       linesLocked: [
         { who: '나레이터', text: '서가 맨 아래 칸. 책과 책 사이에 낡은 라디오 수신기가 끼워져 있었다. 주파수 다이얼은 88.7에 고정.' },
@@ -754,7 +754,7 @@ export const KYODOL_STORY = {
     },
     k6_3: {
       day: 6, ch: 'K6', title: '제6장 · 반송 메모', place: '구 서고 · 반송 메모',
-      bg: 'library', mood: 'night', img: 'secret',
+      bg: 'library', mood: 'night', img: 'secret', tone: 'tense',
       unlockIf: 'xo1_open && haru_g4_5_seen',
       hiddenLine: { id: 'k_hl_margin', label: '책 여백의 한 줄', text: '책 귀퉁이에 네 이름을 쓰고 지운 자국이 남아 있어. 못 지우겠더라.' },
       linesLocked: [
@@ -789,7 +789,7 @@ export const KYODOL_STORY = {
     },
     k6_4: {
       day: 6, ch: 'K6', title: '제6장 · 반송 메모', place: '도서관 창가 · 내일을 위해',
-      bg: 'library', mood: 'night', img: 'blush',
+      bg: 'library', mood: 'night', img: 'blush', tone: 'warm',
       lines: [
         { who: '나레이터', text: '자정이 가까웠다. 서고 문을 잠그고 나오는데, 쿄돌이 문 앞에서 멈췄다.' },
         { who: '쿄돌', text: '내일, 이 문이 잠기면 다시는 안 열려요.' },
@@ -821,7 +821,7 @@ export const KYODOL_STORY = {
     /* ================= K7 · Day 7 — 제7장 · 10월 31일의 장서록 ================= */
     k7_1: {
       day: 7, ch: 'K7', title: '제7장 · 10월 31일의 장서록', place: '도서관 창가 무대 · 낭독회',
-      bg: 'library', mood: 'dusk', img: 'serious',
+      bg: 'library', mood: 'dusk', img: 'serious', tone: 'warm',
       grantCard: 'k_e2',
       hiddenLine: { id: 'k_hl_invite', label: '낭독회 초대장', text: '오늘 낭독회, 사실 너 한 사람만 부른 거야. 내가 제일 아끼는 사람 한 명.' },
       // 약점(KD-WK)을 추리로 확정했을 때만 손이 떤다는 속내가 직접 드러난다
@@ -855,7 +855,7 @@ export const KYODOL_STORY = {
     },
     k7_2: {
       day: 7, ch: 'K7', title: '제7장 · 10월 31일의 장서록', place: '창가 무대 · 마지막 장',
-      bg: 'library', mood: 'night', img: 'blush',
+      bg: 'library', mood: 'night', img: 'blush', tone: 'tense',
       grantCard: 'k_e1',
       hiddenLine: { id: 'k_hl_lastpage', label: '마지막 페이지의 밑줄', text: '오늘 밤 이야기의 마지막 문장은… 네가 있어 줘서 고맙다는 말로 끝내고 싶어.' },
       unlockIf: 'deduced:kyodol:KD-WK',
@@ -894,7 +894,7 @@ export const KYODOL_STORY = {
     },
     k7_3: {
       day: 7, ch: 'K7', title: '제7장 · 10월 31일의 장서록', place: '옥상 · 10월 31일 밤',
-      bg: 'rooftop', mood: 'night', img: 'night',
+      bg: 'rooftop', mood: 'night', img: 'night', tone: 'warm',
       lines: [
         { who: '나레이터', text: '낭독회가 끝나고, 사람들이 하나둘 나갔다. 18시. 구 서고 문에 봉인 테이프가 붙었다.' },
         { who: '쿄돌', text: '끝났네요.' },
@@ -910,7 +910,7 @@ export const KYODOL_STORY = {
     },
     k7_4: {
       day: 7, ch: 'K7', title: '제7장 · 10월 31일의 장서록', place: '옥상 · 최종 선택',
-      bg: 'rooftop', mood: 'night', img: 'blush',
+      bg: 'rooftop', mood: 'night', img: 'blush', tone: 'warm',
       final: true,
       lines: [
         { who: '나', text: '(오늘만큼은 「선배」라고 부르지 않을게. 대신, 있는 그대로의 내 마음을 말할게.)' },

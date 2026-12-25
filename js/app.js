@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_3";
-import { HARU_STORY } from "./story-haru.js?v=v2_3";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_3";
-import { vnAudio } from "./audio.js?v=v2_3";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_3";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_3";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_3";
+} from "./defaults.js?v=v2_4";
+import { HARU_STORY } from "./story-haru.js?v=v2_4";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_4";
+import { vnAudio } from "./audio.js?v=v2_4";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_4";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_4";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_4";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -76,6 +76,9 @@ const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
 /* 냉담한 선택(호감도 하락 선택지) 누적 한도 — 이 이상 쌓이면 배드엔딩 직전 장면(d6_4)을 호감도만으로 자동 통과하지 못한다 */
 const COLD_EDGE_LIMIT = 2;
+/* 장면 감정 톤(v2.4) — 동일 구도에서 명도·채도·온도·그레인을 전환하는 tone 키. 장면 데이터에 tone이 없으면 무보정 */
+const TONE_KEYS = ['tense', 'cold', 'warm'];
+function toneClassOf(sc) { return sc && TONE_KEYS.includes(sc.tone) ? ` tone-${sc.tone}` : ''; }
 
 /* ---------- 스토리·캐릭터 데이터 레지스트리 (극야 = haru · 쿄돌 = kyodol) ---------- */
 const STORIES = { haru: HARU_STORY, kyodol: KYODOL_STORY };
@@ -3257,6 +3260,7 @@ function renderStory(c) {
     $('sceneLabel').textContent = '준비 중';
     applySceneTimeChip(null);
     $('speakerName').textContent = c.name;
+    $('dialogueBox').dataset.who = '';
     $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
     $('vnChoices').innerHTML = '';
     $('hiddenNotice').style.display = 'none';
@@ -3284,7 +3288,11 @@ function renderStory(c) {
   const sceneBg = sceneBgFor(c, sc);
   if ($('vnBg').dataset.src !== sceneBg) { $('vnBg').src = sceneBg; $('vnBg').dataset.src = sceneBg; }
   const stageEl = $('stageBox');
-  if (stageEl) stageEl.className = `vn-stage mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
+  const toneCls = toneClassOf(sc);
+  if (stageEl) {
+    stageEl.className = `vn-stage char-${c.id} mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${toneCls}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
+    stageEl.dataset.tone = toneCls ? sc.tone : '';
+  }
   vnAudio.setScene(sc.mood || 'noon');
   const sm = sInfo.meta[scId] || { index: 1, total: sInfo.seq.length, label: sc.ch || '' };
   const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sm.label || sc.ch} · ${sc.title || ''}` : '';
@@ -3394,6 +3402,8 @@ function renderStory(c) {
   if (!sil && line.clue) acquireClue(c.id, line.clue, p);
   $('speakerName').textContent = (sil ? (sil.kind === 'silence' ? '⏱ 침묵 · ' : '') : '') + (line.who || c.name);
   const dbox = $('dialogueBox');
+  // 화자 정체성별 네임플레이트 분기(v2.4) — 침묵·반응 줄은 전용 스타일을 쓰므로 비운다
+  dbox.dataset.who = sil ? '' : (line.who || c.name);
   dbox.classList.toggle('is-narrator', line.who === '나레이터');
   dbox.classList.toggle('is-mine', line.who === '나');
   dbox.classList.toggle('is-silence', !!sil && sil.kind !== 'react');
