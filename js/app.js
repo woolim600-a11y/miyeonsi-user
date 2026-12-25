@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_5";
-import { HARU_STORY } from "./story-haru.js?v=v2_5";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_5";
-import { vnAudio } from "./audio.js?v=v2_5";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_5";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_5";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_5";
+} from "./defaults.js?v=v2_6";
+import { HARU_STORY } from "./story-haru.js?v=v2_6";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_6";
+import { vnAudio } from "./audio.js?v=v2_6";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_6";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_6";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_6";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -804,7 +804,7 @@ const VN_SETTINGS_KEY = 'miyeonsi_settings_v1';
 const VN_FONT_SIZES = [100, 125, 150];
 const VN_SETTINGS_DEFAULT = {
   fontSize: 100, font: 'sans', dlgTheme: 'dark',
-  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false
+  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false, choiceTimer: true
 };
 let vnSettings = { ...VN_SETTINGS_DEFAULT };
 function vnClamp(v, lo, hi, dflt) { const n = Number(v); if (!Number.isFinite(n)) return dflt; return Math.max(lo, Math.min(hi, n)); }
@@ -822,6 +822,7 @@ function loadVnSettings() {
       out.bgmVol = Math.round(vnClamp(o.bgmVol, 0, 100, out.bgmVol));
       out.sfxVol = Math.round(vnClamp(o.sfxVol, 0, 100, out.sfxVol));
       if (typeof o.muted === 'boolean') out.muted = o.muted;
+      if (typeof o.choiceTimer === 'boolean') out.choiceTimer = o.choiceTimer;
     }
   } catch (e) { console.warn('[miyeonsi] settings load', e); }
   vnSettings = out;
@@ -858,8 +859,36 @@ function renderSettingsValues() {
   const svv = $('setSfxVolVal'); if (svv) svv.textContent = `${s.sfxVol}%`;
   const mute = $('setMute');
   if (mute) { mute.classList.toggle('on', s.muted); mute.textContent = s.muted ? 'MUTE ON' : 'OFF'; mute.setAttribute('aria-pressed', s.muted ? 'true' : 'false'); }
+  const ct = $('setChoiceTimer');
+  if (ct) { const on = s.choiceTimer !== false; ct.classList.toggle('on', on); ct.textContent = on ? 'ON' : 'OFF'; ct.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 }
-function onVnSettingsChanged() { persistVnSettings(); applyVnSettings(); }
+function onVnSettingsChanged() { persistVnSettings(); applyVnSettings(); applyChoiceTimerSetting(); }
+/* ⚙ 설정의 ⏱ 선택지 타이머 ON/OFF를 지금 화면에 즉시 반영한다 (v2.6 · 백로그 #51)
+   - OFF: 진행 중이거나 대기 중인 타이머를 즉시 해제하고 #choiceTimer를 숨긴다 (자동 만료·침묵 반응 없음)
+   - ON: 지금 하이라이트 장면의 선택지 앞이라면 7초 타이머를 새로 무장한다 (설정 모달이 열려 있으면 닫힐 때 재개) */
+function applyChoiceTimerSetting() {
+  if (!choiceTimerEnabled()) { clearChoiceTimer(); return; }
+  if (currentView !== 'play') return;
+  const cid = activeCharId;
+  const c = getChar(cid);
+  if (!c || !hasStory(cid)) return;
+  const p = state.progress?.[cid];
+  if (!p || p.ended) return;
+  const sc = storyOf(cid).scenes[p.scene];
+  if (!sc) return;
+  const lines = effectiveLines(sc, cid);
+  const last = Math.max(0, lines.length - 1);
+  const li = Math.min(Math.max(0, Number(p.line) || 0), last);
+  const hasChoices = sceneChoices(sc, cid).length > 0;
+  if (vnSilence || li < last || !hasChoices) return;
+  const tMs = choiceTimerMs(sc);
+  if (!(tMs > 0)) return;
+  const tKey = choiceTimerKey(cid, p.scene, li);
+  if (vnCT.key === tKey && vnCT.remainMs > 0) { paintChoiceTimer(); return; }
+  initChoiceTimer(tKey, tMs);
+  resumeChoiceTimer();
+  paintChoiceTimer();
+}
 function openVnSettings() {
   if (!hasStory(activeCharId)) { toast('이 캐릭터는 아직 준비 중이에요.'); return; }
   closeVnDrawer();
@@ -986,6 +1015,48 @@ function clueCatalogOf(cid) {
 let noteDeduct = null;
 let noteReact = null;
 let noteReactTarget = null;
+let noteTab = 'deduce'; // v2.6 — 관찰 노트 미니 탭: 'deduce'(🔎 추리) | 'glossary'(📖 용어집)
+function noteGlossaryOf(cid) {
+  const g = GLOSSARY && GLOSSARY[cid];
+  return (g && Array.isArray(g.terms)) ? g : { title: '', sub: '', terms: [] };
+}
+function renderNoteGlossaryHtml(cid) {
+  const g = noteGlossaryOf(cid);
+  const cards = g.terms.map((t, i) => {
+    const tagHtml = t.tag ? '<span class="gloss-tag">' + esc(t.tag) + '</span>' : '';
+    return `
+    <div class="gloss-card">
+      <div class="gloss-head">
+        <span class="gloss-idx">${String(i + 1).padStart(2, '0')}</span>
+        <span class="gloss-term">${esc(t.term)}</span>
+        ${tagHtml}
+      </div>
+      <p class="gloss-desc">${esc(t.desc)}</p>
+    </div>`;
+  }).join('');
+  return `
+    <div class="gloss-intro">
+      <span class="gloss-world">${esc(g.title)}</span>
+      <span class="gloss-world-sub">${esc(g.sub)}</span>
+    </div>
+    <div class="gloss-cards">${cards}</div>
+    <p class="gloss-spoil">스포일러 없는 입문 설명이에요. 추리 단서(취향·약점)와 후반부 반전은 적지 않았어요.</p>`;
+}
+function syncNoteTabs() {
+  document.querySelectorAll('#vnNoteBack [data-note-tab]').forEach(b => {
+    const on = b.dataset.noteTab === noteTab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const fd = $('vnNoteFootDeduce'); if (fd) fd.hidden = noteTab === 'glossary';
+  const fg = $('vnNoteFootGlossary'); if (fg) fg.hidden = noteTab !== 'glossary';
+}
+function setNoteTab(tab) {
+  noteTab = tab === 'glossary' ? 'glossary' : 'deduce';
+  noteDeduct = null; noteReact = null; noteReactTarget = null;
+  renderNoteBook();
+  const body = $('vnNoteBody'); if (body && typeof body.scrollTo === 'function') body.scrollTo({ top: 0 });
+}
 function noteStateOf(p, target) {
   const n = clueCountOf(p, target);
   if (deduced(activeCharId, target)) return { key: 'done', label: '확정', n };
@@ -1007,10 +1078,15 @@ function renderNoteBook() {
   const done = note.done;
   const badge = $('vnNoteCompleteBadge');
   if (badge) badge.hidden = !note.complete;
+  syncNoteTabs();
+  const isGloss = noteTab === 'glossary';
   const sub = $('vnNoteSub');
-  if (sub) sub.textContent = `${c.name} · 수집 ${gotClues}/${totalClues} · 확정 ${done}/${note.total} · 추리는 무료(슬레이트 0)`;
+  if (sub) sub.textContent = isGloss
+    ? `${c.name} · 용어 ${noteGlossaryOf(cid).terms.length}개 · 스포일러 없는 입문 설명`
+    : `${c.name} · 수집 ${gotClues}/${totalClues} · 확정 ${done}/${note.total} · 추리는 무료(슬레이트 0)`;
   const body = $('vnNoteBody');
   if (!body) return;
+  if (isGloss) { body.innerHTML = renderNoteGlossaryHtml(cid); return; }
   const head = `
     <div class="map-overall note-overall${note.complete ? ' is-complete' : ''}">
       <div class="map-overall-top"><span>관찰 노트 확정</span><span class="note-prog"><b>${done} / ${note.total}</b><em>· ${note.pct}%</em></span></div>
@@ -1113,6 +1189,7 @@ function openNoteBook() {
   closeStatusDash();
   closeVnSettings();
   noteDeduct = null; noteReact = null; noteReactTarget = null;
+  noteTab = 'deduce';
   renderNoteBook();
   $('vnNoteBack')?.classList.add('open');
   pauseChoiceTimer();
@@ -3478,9 +3555,9 @@ function renderStory(c) {
     });
   }
 
-  // 하이라이트 장면 선택지 타이머 — 장면 데이터에 timer(초)가 있는 장면만 · 일반 선택지는 타이머 없음
+  // 하이라이트 장면 선택지 타이머 — 장면 데이터에 timer(초)가 있는 장면만 · 일반 선택지는 타이머 없음 · ⚙ 설정 OFF면 해제
   if (!p.ended && !sil && atLastLine && hasChoices) {
-    const tMs = choiceTimerMs(sc);
+    const tMs = choiceTimerEnabled() ? choiceTimerMs(sc) : 0;
     if (tMs > 0) {
       const tKey = choiceTimerKey(c.id, scId, li);
       if (vnCT.key !== tKey) initChoiceTimer(tKey, tMs);
@@ -3530,6 +3607,8 @@ const VN_JUMP_MS = 70;
 let vnCT = { key: '', totalMs: 0, remainMs: 0, running: false, handle: null, lastTs: 0 };
 let vnSilence = null;
 
+/* ⚙ 설정(⏱ 선택지 타이머) — 기본 ON(기존 7초 동작 유지), OFF면 #choiceTimer 숨김·자동 만료 없음 (v2.6 · 백로그 #51) */
+function choiceTimerEnabled() { return vnSettings.choiceTimer !== false; }
 function choiceTimerMs(sc) {
   const t = Number(sc && sc.timer);
   if (!Number.isFinite(t) || t <= 0) return 0;
@@ -3566,7 +3645,7 @@ function stopChoiceTimerTicker() {
 }
 function paintChoiceTimer() {
   const box = $('choiceTimer'); if (!box) return;
-  const active = !!vnCT.key && vnCT.remainMs > 0;
+  const active = choiceTimerEnabled() && !!vnCT.key && vnCT.remainMs > 0;
   const pending = $('vnChoices')?.classList.contains('pending');
   if (!active || pending) { box.hidden = true; box.classList.remove('warn', 'paused'); return; }
   box.hidden = false;
@@ -3596,6 +3675,7 @@ function pauseChoiceTimer() {
 }
 function resumeChoiceTimer() {
   if (!vnCT.key || vnCT.running || vnCT.remainMs <= 0 || vnSilence) return;
+  if (!choiceTimerEnabled()) { paintChoiceTimer(); return; }
   if (choiceTimerBlocked()) { paintChoiceTimer(); return; }
   const box = $('choiceTimer'); if (!box) return;
   if (vnCT.key !== activeChoiceTimerKey()) return;
@@ -3608,6 +3688,7 @@ function resumeChoiceTimer() {
 }
 function tickChoiceTimer() {
   if (!vnCT.running) return;
+  if (!choiceTimerEnabled()) { clearChoiceTimer(); return; }
   if (choiceTimerBlocked()) { pauseChoiceTimer(); return; }
   const now = performance.now();
   vnCT.remainMs = Math.max(0, vnCT.remainMs - (now - vnCT.lastTs));
@@ -4529,6 +4610,7 @@ $('vnPovClose')?.addEventListener('click', closePovAlbum);
 $('playNoteBtn')?.addEventListener('click', openNoteBook);
 $('vnNoteClose')?.addEventListener('click', closeNoteBook);
 $('vnNoteBack')?.addEventListener('click', (e) => { if (e.target === $('vnNoteBack')) closeNoteBook(); });
+document.querySelectorAll('#vnNoteBack [data-note-tab]').forEach(b => b.addEventListener('click', () => { if (noteTab !== b.dataset.noteTab) setNoteTab(b.dataset.noteTab); }));
 $('vnEpClose')?.addEventListener('click', closeEpilogue);
 $('vnEpBack')?.addEventListener('click', (e) => { if (e.target === $('vnEpBack')) closeEpilogue(); });
 $('vnPovBack')?.addEventListener('click', (e) => { if (e.target === $('vnPovBack')) closePovAlbum(); });
@@ -4556,6 +4638,7 @@ $('setAutoWait')?.addEventListener('input', (e) => { vnSettings.autoWait = Math.
 $('setBgmVol')?.addEventListener('input', (e) => { vnSettings.bgmVol = Math.round(vnClamp(e.target.value, 0, 100, 80)); onVnSettingsChanged(); });
 $('setSfxVol')?.addEventListener('input', (e) => { vnSettings.sfxVol = Math.round(vnClamp(e.target.value, 0, 100, 80)); onVnSettingsChanged(); });
 $('setMute')?.addEventListener('click', () => { vnSettings.muted = !vnSettings.muted; onVnSettingsChanged(); toast(vnSettings.muted ? '🔇 전체 음소거 ON' : '🔊 전체 음소거 OFF'); });
+$('setChoiceTimer')?.addEventListener('click', () => { vnSettings.choiceTimer = !(vnSettings.choiceTimer !== false); onVnSettingsChanged(); toast(vnSettings.choiceTimer ? '⏱ 선택지 타이머 ON — 하이라이트 장면 선택지에 7초 제한이 걸려요.' : '⏱ 선택지 타이머 OFF — 시간 제한 없이 편하게 고를 수 있어요.'); });
 $('setResetBtn')?.addEventListener('click', () => { vnSettings = { ...VN_SETTINGS_DEFAULT }; onVnSettingsChanged(); toast('설정을 기본값으로 되돌렸어요.'); });
 $('saveImportFile')?.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; try { e.target.value = ''; } catch {} handleSaveImportFile(f); });
 $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); };
