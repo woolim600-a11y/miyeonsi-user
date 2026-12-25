@@ -1008,8 +1008,59 @@ html[data-vn-dlg="light"] .vn-stage.tone-warm .dialogue::before { opacity: .6; }
   .vn-stage .dialogue[data-who="쿄돌"] .speaker::before { width: 20px; height: 16px; font-size: 7.5px; }
 }
 
+/* ---------- ③ v2.5 극야 전용 아날로그 라디오 주파수 배지·조율 연출 (#46 · 신규 이미지 0, CSS만) ---------- */
+.radio-freq-chip {
+  position: relative; gap: 7px; padding: 0 10px 0 8px;
+  background: linear-gradient(180deg, rgba(20,26,44,.78), rgba(8,12,24,.74));
+  border-color: rgba(255,214,150,.34);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 12px rgba(0,0,0,.25);
+  color: #ffe6bd;
+}
+.radio-freq-chip .rf-scale {
+  position: relative; width: 44px; height: 16px; flex: 0 0 auto; border-radius: 4px; overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,224,170,.62) 0 1px, transparent 1px 6px) 0 100% / 100% 6px no-repeat,
+    linear-gradient(180deg, rgba(255,214,150,.16), rgba(255,214,150,.04));
+}
+.radio-freq-chip .rf-scale::before { content: ""; position: absolute; left: 6px; right: 6px; bottom: 2px; height: 1px; background: rgba(255,224,170,.28); }
+.radio-freq-chip .rf-needle {
+  position: absolute; bottom: 0; left: 58%; width: 2px; height: 16px; border-radius: 2px;
+  background: #ffd58a; box-shadow: 0 0 6px rgba(255,196,102,.9); transform: translateX(-50%);
+  transition: left .5s cubic-bezier(.2,.8,.2,1), background .3s ease, box-shadow .3s ease;
+}
+.radio-freq-chip .rf-text { display: inline-flex; align-items: baseline; gap: 3px; line-height: 1; }
+.radio-freq-chip .rf-mhz { font-size: 12.5px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.radio-freq-chip .rf-unit { font-size: 9px; opacity: .72; font-weight: 700; }
+.radio-freq-chip .rf-status { font-size: 9.5px; margin-left: 3px; padding-left: 5px; border-left: 1px solid rgba(255,224,170,.22); opacity: .9; font-weight: 700; }
+.radio-freq-chip[data-tune="clear"] .rf-needle { left: 58%; }
+.radio-freq-chip[data-tune="clear"] .rf-status { color: #9fe8ff; }
+.radio-freq-chip[data-tune="tense"] .rf-needle { left: 44%; background: #ff8b93; box-shadow: 0 0 7px rgba(255,110,124,.95); animation: rf-jitter-needle .22s steps(2) infinite; }
+.radio-freq-chip[data-tune="tense"] .rf-status { color: #ff9aa2; }
+.radio-freq-chip[data-tune="tense"] .rf-scale { animation: rf-jitter .16s steps(2) infinite; }
+.radio-freq-chip[data-tune="cold"] .rf-needle { left: 24%; background: #a9c3f0; box-shadow: 0 0 6px rgba(140,170,230,.8); }
+.radio-freq-chip[data-tune="cold"] .rf-status { color: #a9c3f0; }
+.radio-freq-chip[data-tune="warm"] { border-color: rgba(255,196,128,.55); }
+.radio-freq-chip[data-tune="warm"] .rf-needle { left: 76%; background: #ffc98a; box-shadow: 0 0 10px rgba(255,190,120,1); }
+.radio-freq-chip[data-tune="warm"] .rf-status { color: #ffd7a3; }
+/* 장면 전환 시 조율 스윕 — 바늘이 눈금을 훑고 제자리로 (fill 없음: 끝나면 data-tune 위치로 복귀) */
+.radio-freq-chip.is-tuning .rf-needle { animation: rf-sweep .58s cubic-bezier(.3,.1,.2,1); }
+@keyframes rf-sweep {
+  0% { transform: translateX(-50%) translateX(-16px); opacity: .4; }
+  45% { transform: translateX(-50%) translateX(18px); opacity: 1; }
+  70% { transform: translateX(-50%) translateX(-8px); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes rf-jitter { 0% { transform: translateY(0); } 50% { transform: translateY(-.5px); } 100% { transform: translateY(0); } }
+@keyframes rf-jitter-needle { 0% { transform: translateX(-50%); } 50% { transform: translateX(calc(-50% + 1px)); } 100% { transform: translateX(calc(-50% - 1px)); } }
+@media (max-width: 480px) {
+  .radio-freq-chip { padding: 0 8px 0 7px; gap: 5px; }
+  .radio-freq-chip .rf-scale { width: 34px; }
+  .radio-freq-chip .rf-status { font-size: 8.5px; margin-left: 2px; padding-left: 4px; }
+}
+
 /* 움직임 최소화 설정 — 톤·네임플레이트 전환 애니메이션 제거 */
 @media (prefers-reduced-motion: reduce) {
   .vn-tone-layer, .vn-tone-layer::after { transition: none; }
+  .radio-freq-chip .rf-needle, .radio-freq-chip .rf-scale { animation: none !important; transition: none; }
   .entry-guide-summary .egs-arrow { transition: none; }
 }

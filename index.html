@@ -428,7 +428,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_4">
+<link rel="stylesheet" href="css/vn.css?v=v2_5">
 </head>
 <body>
 <div class="app">
@@ -540,6 +540,11 @@
           <span class="hud-chip day-chip" id="chapterChip">Ch.1 · 첫 만남</span>
           <span class="hud-chip time-chip" id="sceneTimeChip" title="가상 시간대">🌅 아침</span>
           <span class="hud-chip place-chip" id="sceneLabel">스튜디오 앞 복도</span>
+          <!-- v2.5 극야 전용 아날로그 라디오 주파수 배지 — 장면 tone을 조율 상태(clear·tense·cold·warm)로 매핑, 쿄돌 루트에서는 hidden -->
+          <span class="hud-chip radio-freq-chip" id="radioFreqChip" data-tune="clear" title="심야 주파수 10PM · 아날로그 다이얼 조율 상태" hidden>
+            <span class="rf-scale" aria-hidden="true"><span class="rf-needle"></span></span>
+            <span class="rf-text"><b class="rf-mhz" id="rfMhz">10.0</b><span class="rf-unit">MHz</span><span class="rf-status" id="rfStatus">수신 양호</span></span>
+          </span>
           <button class="hud-chip hud-map-btn" id="vnMapTopBtn" type="button" title="챕터 타임라인 · 열람한 챕터로 바로 이동">🗺 챕터 맵</button>
           <button class="hud-chip hud-pov-btn" id="vnPovTopBtn" type="button" title="캐릭터 속마음 보너스 씬 · 챕터 진행으로 해금">💭 속마음</button>
           <button class="hud-chip hud-status-btn" id="vnStatusTopBtn" type="button" title="현재 캐릭터와의 관계·달성 현황">📊 관계·상태</button>
@@ -1046,7 +1051,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_4"></script>
-<script type="module" src="js/app.js?v=v2_4"></script>
+<script type="module" src="js/audio.js?v=v2_5"></script>
+<script type="module" src="js/app.js?v=v2_5"></script>
 </body>
 </html>

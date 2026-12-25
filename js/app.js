@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_4";
-import { HARU_STORY } from "./story-haru.js?v=v2_4";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_4";
-import { vnAudio } from "./audio.js?v=v2_4";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_4";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_4";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_4";
+} from "./defaults.js?v=v2_5";
+import { HARU_STORY } from "./story-haru.js?v=v2_5";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_5";
+import { vnAudio } from "./audio.js?v=v2_5";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_5";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_5";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf } from "./deductions.js?v=v2_5";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -79,6 +79,29 @@ const COLD_EDGE_LIMIT = 2;
 /* 장면 감정 톤(v2.4) — 동일 구도에서 명도·채도·온도·그레인을 전환하는 tone 키. 장면 데이터에 tone이 없으면 무보정 */
 const TONE_KEYS = ['tense', 'cold', 'warm'];
 function toneClassOf(sc) { return sc && TONE_KEYS.includes(sc.tone) ? ` tone-${sc.tone}` : ''; }
+
+/* 아날로그 라디오 주파수 배지(v2.5 · #46) — 극야 전용. 장면 tone을 다이얼 조율 상태로 매핑하고, 장면이 바뀔 때 조율 스윕을 재생 */
+const RF_TUNE_LABEL = { clear: '수신 양호', tense: '노이즈', cold: '이탈', warm: '포근' };
+const RF_TUNE_MHZ = { clear: '10.0', tense: '10.0', cold: '9.7', warm: '10.2' };
+let rfTuneTimer = 0;
+function updateRadioFreqChip(c, sc, tone, scId) {
+  const rf = $('radioFreqChip');
+  if (!rf) return;
+  const isGeukya = !!c && c.id === 'haru';
+  rf.hidden = !isGeukya;
+  if (!isGeukya) return;
+  const tune = TONE_KEYS.includes(tone) ? tone : 'clear';
+  rf.dataset.tune = tune;
+  const st = $('rfStatus'); if (st) st.textContent = RF_TUNE_LABEL[tune];
+  const mh = $('rfMhz'); if (mh) mh.textContent = RF_TUNE_MHZ[tune];
+  if (rf.dataset.scene === String(scId)) return;
+  rf.dataset.scene = String(scId);
+  rf.classList.remove('is-tuning');
+  void rf.offsetWidth; // 리플로우 유도 — 조율 스윕 애니메이션 재시작
+  rf.classList.add('is-tuning');
+  clearTimeout(rfTuneTimer);
+  rfTuneTimer = setTimeout(() => rf.classList.remove('is-tuning'), 620);
+}
 
 /* ---------- 스토리·캐릭터 데이터 레지스트리 (극야 = haru · 쿄돌 = kyodol) ---------- */
 const STORIES = { haru: HARU_STORY, kyodol: KYODOL_STORY };
@@ -3293,6 +3316,8 @@ function renderStory(c) {
     stageEl.className = `vn-stage char-${c.id} mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${toneCls}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
     stageEl.dataset.tone = toneCls ? sc.tone : '';
   }
+  // v2.5 극야 전용 아날로그 라디오 주파수 배지 — tone을 조율 상태로 매핑 (쿄돌 루트에서는 hidden)
+  updateRadioFreqChip(c, sc, toneCls ? sc.tone : '', scId);
   vnAudio.setScene(sc.mood || 'noon');
   const sm = sInfo.meta[scId] || { index: 1, total: sInfo.seq.length, label: sc.ch || '' };
   const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sm.label || sc.ch} · ${sc.title || ''}` : '';
