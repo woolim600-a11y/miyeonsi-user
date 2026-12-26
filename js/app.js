@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_8";
-import { HARU_STORY } from "./story-haru.js?v=v2_8";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_8";
-import { vnAudio } from "./audio.js?v=v2_8";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_8";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_8";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_8";
+} from "./defaults.js?v=v2_9";
+import { HARU_STORY } from "./story-haru.js?v=v2_9";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_9";
+import { vnAudio } from "./audio.js?v=v2_9";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_9";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_9";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_9";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -364,6 +364,54 @@ function markSceneSeen(cid, scId) {
 function clearChapterSeen(cid) {
   chapterSeenCache[cid] = {};
   try { localStorage.removeItem(chapterSeenKey(cid)); } catch (e) { console.warn('[miyeonsi] chapter seen clear', e); }
+}
+/* ---------- 스마트 기독 스킵(읽은 줄 기록) — v2.9 · 백로그 #75 · Katawa Shoujo 참고 ----------
+   - "지나간 줄"을 캐릭터별로 localStorage(`miyeonsi_readlines_v1_${charId}`)에 장면별 읽은 줄 수({ 장면ID: n })로 저장한다.
+   - 줄을 실제로 넘겨 다음 줄·다음 장면으로 갔을 때(또는 선택·침묵으로 장면을 마쳤을 때) 그 줄이 '읽음'으로 기록된다.
+   - SKIP은 이 기록에 있는 줄만 빠르게 넘기고, 처음 보는 줄(또는 새 장면 첫 줄)이 나오면 자동으로 멈춘다.
+   - ⏭ 선택지 점프로 지나친 줄은 읽음으로 기록하지 않는다(나중에 직접 읽을 새 대사로 남는다). */
+const READLINE_PREFIX = 'miyeonsi_readlines_v1_';
+const readLineCache = {};
+function readLineKey(cid) { return `${READLINE_PREFIX}${cid}`; }
+function loadReadLines(cid) {
+  if (readLineCache[cid]) return readLineCache[cid];
+  const out = {};
+  try {
+    const raw = localStorage.getItem(readLineKey(cid));
+    const obj = raw ? JSON.parse(raw) : null;
+    if (obj && obj.read && typeof obj.read === 'object') {
+      Object.keys(obj.read).slice(0, 120).forEach(k => {
+        if (!isStorySceneId(cid, k)) return;
+        const n = Math.floor(Number(obj.read[k]) || 0);
+        if (n > 0) out[k] = Math.min(80, n);
+      });
+    }
+  } catch (e) { console.warn('[miyeonsi] readlines load', e); }
+  readLineCache[cid] = out;
+  return out;
+}
+function persistReadLines(cid) {
+  try { localStorage.setItem(readLineKey(cid), JSON.stringify({ read: readLineCache[cid] || {}, updatedAt: Date.now() })); }
+  catch (e) { console.warn('[miyeonsi] readlines save', e); }
+}
+function isLineRead(cid, scId, li) {
+  if (!hasStory(cid) || !isStorySceneId(cid, scId)) return false;
+  const n = Math.floor(Number(li) || 0);
+  if (n < 0) return false;
+  return n < (loadReadLines(cid)[scId] || 0);
+}
+function markLineRead(cid, scId, li) {
+  if (!cid || !scId || !hasStory(cid) || !isStorySceneId(cid, scId)) return;
+  const n = Math.floor(Number(li) || 0);
+  if (n < 0 || n > 80) return;
+  const map = loadReadLines(cid);
+  if ((map[scId] || 0) > n) return;
+  map[scId] = n + 1;
+  persistReadLines(cid);
+}
+function clearReadLines(cid) {
+  readLineCache[cid] = {};
+  try { localStorage.removeItem(readLineKey(cid)); } catch (e) { console.warn('[miyeonsi] readlines clear', e); }
 }
 /* 게이트(unlockIf) 해금판을 실제로 열람했음을 기록 — 잠금판만 본 경우와 구분한다 (XO-3 해금 기준) */
 function markSceneUnlocked(cid, scId) {
@@ -805,7 +853,7 @@ const VN_SETTINGS_KEY = 'miyeonsi_settings_v1';
 const VN_FONT_SIZES = [100, 125, 150];
 const VN_SETTINGS_DEFAULT = {
   fontSize: 100, font: 'sans', dlgTheme: 'dark',
-  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false, choiceTimer: true
+  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false, choiceTimer: true, smartSkip: true
 };
 let vnSettings = { ...VN_SETTINGS_DEFAULT };
 function vnClamp(v, lo, hi, dflt) { const n = Number(v); if (!Number.isFinite(n)) return dflt; return Math.max(lo, Math.min(hi, n)); }
@@ -824,6 +872,7 @@ function loadVnSettings() {
       out.sfxVol = Math.round(vnClamp(o.sfxVol, 0, 100, out.sfxVol));
       if (typeof o.muted === 'boolean') out.muted = o.muted;
       if (typeof o.choiceTimer === 'boolean') out.choiceTimer = o.choiceTimer;
+      if (typeof o.smartSkip === 'boolean') out.smartSkip = o.smartSkip;
     }
   } catch (e) { console.warn('[miyeonsi] settings load', e); }
   vnSettings = out;
@@ -862,6 +911,8 @@ function renderSettingsValues() {
   if (mute) { mute.classList.toggle('on', s.muted); mute.textContent = s.muted ? 'MUTE ON' : 'OFF'; mute.setAttribute('aria-pressed', s.muted ? 'true' : 'false'); }
   const ct = $('setChoiceTimer');
   if (ct) { const on = s.choiceTimer !== false; ct.classList.toggle('on', on); ct.textContent = on ? 'ON' : 'OFF'; ct.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  const ss = $('setSmartSkip');
+  if (ss) { const on = s.smartSkip !== false; ss.classList.toggle('on', on); ss.textContent = on ? 'ON' : 'OFF'; ss.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 }
 function onVnSettingsChanged() { persistVnSettings(); applyVnSettings(); applyChoiceTimerSetting(); }
 /* ⚙ 설정의 ⏱ 선택지 타이머 ON/OFF를 지금 화면에 즉시 반영한다 (v2.6 · 백로그 #51)
@@ -991,6 +1042,11 @@ function endingCountOf(cid) {
   const list = endingsOf(cid); const got = getMeta().endings || {};
   const achieved = list.filter(e => got[e.id]).length;
   return { got: achieved, total: list.length, pct: list.length ? Math.round((achieved / list.length) * 100) : 0 };
+}
+/* v2.9 — 라우트별 누적 클리어 횟수 (엔딩 화면에 닿은 횟수 · meta.clears) — 기록 전 안전 폴백은 도감 달성 수 */
+function clearCountOf(cid) {
+  const stored = Math.max(0, Math.floor(Number((metaRaw().clears || {})[cid]) || 0));
+  return Math.max(stored, endingCountOf(cid).got);
 }
 function renderStatusDash() {
   const cid = activeCharId;
@@ -1610,6 +1666,8 @@ function buildSaveExport() {
   Object.keys(m.endings || {}).forEach(id => {
     if (isEndingIdFor('haru', id) || isEndingIdFor('kyodol', id)) safeEndings[id] = safeTimestamp(m.endings[id], Date.now());
   });
+  const safeClears = {};
+  ['haru', 'kyodol'].forEach(cid => { safeClears[cid] = clampSafeInt((m.clears || {})[cid], 0, 9999, 0); });
   return {
     app: SAVE_EXPORT_APP, version: SAVE_EXPORT_VERSION, exportedAt: Date.now(),
     activeCharId: activeCharId === 'kyodol' ? 'kyodol' : 'haru',
@@ -1617,7 +1675,7 @@ function buildSaveExport() {
     meta: {
       coins: clampSafeInt(m.coins, 0, SAVE_COINS_MAX, 0), mbti: m.mbti || '', mbtiChanges: clampSafeInt(m.mbtiChanges, 0, MBTI_CHANGE_MAX, 0),
       endings: safeEndings, inv: { save: clampSafeInt(m.inv.save, 0, SAVE_INV_MAX, 0), question: clampSafeInt(m.inv.question, 0, SAVE_INV_MAX, 0) },
-      deduced: safeDeducedMap(), xover: safeXoverMap()
+      deduced: safeDeducedMap(), xover: safeXoverMap(), clears: safeClears
     }
   };
 }
@@ -1712,6 +1770,10 @@ function validateSaveImport(data) {
       mbti: MBTI_LIST.includes(dm.mbti) ? dm.mbti : '',
       mbtiChanges: clampSafeInt(dm.mbtiChanges, 0, MBTI_CHANGE_MAX, 0),
       endings,
+      clears: {
+        haru: clampSafeInt((isPlainObj(dm.clears) ? dm.clears.haru : 0), 0, 9999, 0),
+        kyodol: clampSafeInt((isPlainObj(dm.clears) ? dm.clears.kyodol : 0), 0, 9999, 0)
+      },
       inv: {
         save: clampSafeInt(invRaw.save, 0, SAVE_INV_MAX, 0),
         question: clampSafeInt(invRaw.question, 0, SAVE_INV_MAX, 0)
@@ -1746,6 +1808,7 @@ function applySaveImport(parsed) {
     patch.endings = parsed.meta.endings;
     patch.inv = parsed.meta.inv;
     if (parsed.meta.deduced) patch.deduced = parsed.meta.deduced;
+    if (parsed.meta.clears) patch.clears = { ...parsed.meta.clears };
     // xover는 deduced·endings와 동일하게 병합하지 않고 파일 값으로 일관 교체 (이전 잔존 키 제거)
     if (parsed.meta.xover) patch.xover = { ...parsed.meta.xover };
   }
@@ -2425,6 +2488,7 @@ function getMeta() {
     mbti: m.mbti || '',
     mbtiChanges: Number(m.mbtiChanges || 0),
     endings: m.endings || {},
+    clears: m.clears || {},
     inv: { save: Number(inv.save || 0), question: Number(inv.question || 0) },
     saves: m.saves || {},
     dlcWish: m.dlcWish || {},
@@ -2808,6 +2872,7 @@ function resetStoryAndSlots() {
   vnDraftKey = '';
   for (const k of [...vnDraftDone]) { if (String(k).startsWith(cid + '|')) vnDraftDone.delete(k); }
   clearChapterSeen(cid);
+  clearReadLines(cid); // v2.9 — 읽은 대사 기록도 현재 캐릭터만 초기화 (스마트 기독 스킵)
   resetVnTransient();
   closeVnDrawer();
   closeChapterMap();
@@ -2822,7 +2887,7 @@ function confirmResetStory() {
   const nm = c ? c.name : '현재 캐릭터';
   showModal({
     title: '↺ 처음부터 다시하기',
-    msg: `「${nm}」의 스토리 진행과 세이브 슬롯, 챕터 맵 열람 기록(속마음 해금 포함)이 모두 초기화됩니다.\n(다른 캐릭터 기록·계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?`,
+    msg: `「${nm}」의 스토리 진행과 세이브 슬롯, 챕터 맵 열람 기록(속마음 해금 포함), 읽은 대사 기록이 모두 초기화됩니다.\n(다른 캐릭터 기록·계정·코인·슬레이트·도감은 유지됩니다.)\nCh.1-1부터 다시 시작할까요?`,
     buttons: [
       { label: '취소', cls: 'ghost' },
       { label: '초기화하고 Ch.1-1부터', onClick: () => resetStoryAndSlots() }
@@ -2983,6 +3048,7 @@ function restoreLastChoice(cid) {
 function handleChoice(c, sc, scId, ch) {
   clearChoiceTimer();
   vnSilence = null;
+  markCurrentLineRead(); // v2.9 — 선택지로 장면을 마치므로 마지막 줄을 읽음으로 기록
   const cid = c.id;
   const meta = getMeta();
   const kind = ch.kind;
@@ -3149,6 +3215,9 @@ function resolveEnding(cid, kind) {
   const prevEnds = meta.endings || {};
   const firstTime = !prevEnds[endingId];
   const newEnds = { ...prevEnds, [endingId]: prevEnds[endingId] || Date.now() };
+  // v2.9 — 클리어 누적 횟수 (홈 클리어 누적 보드 · 백로그 #65)
+  const prevClears = metaRaw().clears || {};
+  const newClears = { ...prevClears, [cid]: Math.min(9999, Math.max(0, Math.floor(Number(prevClears[cid]) || 0)) + 1) };
 
   // 엔딩 보상 카드 + 상성 확률 드롭
   const rewards = [];
@@ -3163,7 +3232,7 @@ function resolveEnding(cid, kind) {
   const inv = { ...(meta.inv || {}) };
   state.progress = {
     ...(state.progress || {}),
-    meta: { ...metaRaw(), endings: newEnds, inv: { save: Number(inv.save || 0), question: Number(inv.question || 0) } },
+    meta: { ...metaRaw(), endings: newEnds, clears: newClears, inv: { save: Number(inv.save || 0), question: Number(inv.question || 0) } },
     [cid]: { ...p, ended: true, endingId, endedAt: Date.now(), lastRewards: gotCards.map(x => x.id) }
   };
   saveProgress({ immediate: true });
@@ -3433,6 +3502,7 @@ function renderHero() {
 }
 function renderHome() {
   renderHero();
+  renderClearBoard();
   renderMbti();
   renderCharGrid();
   setWorkUI(!!jobTimer, 0);
@@ -3492,6 +3562,62 @@ function renderCharGrid() {
     card.addEventListener('click', () => { activeCharId = c.id; startStoryFromHome(); });
     grid.appendChild(card);
   });
+}
+
+/* ---------- v2.9 홈 클리어 누적 보드 (백로그 #65 · Cinderella Phenomenon / Butterfly Soup) ----------
+   라우트별 초상(기존 교복 표정 컷 재사용)·누적 클리어 횟수(meta.clears)·엔딩 랭크 배지(TRUE/GOOD/히든/노말/배드)를 홈에 모아 보여 준다.
+   GOOD 이상(히든 포함)을 한 번이라도 마치면 카드 테두리가 금빛으로 채워진다. 신규 이미지 0건. */
+const CLEAR_BADGES = [
+  { key: 'TRUE', label: 'TRUE', icon: '💗' },
+  { key: 'GOOD', label: 'GOOD', icon: '✨' },
+  { key: 'HIDDEN', label: '히든', icon: '🔍' },
+  { key: 'NORMAL', label: '노말', icon: '🌤️' },
+  { key: 'BAD', label: '배드', icon: '🌧️' }
+];
+function clearBoardOf(cid) {
+  const list = endingsOf(cid);
+  const got = getMeta().endings || {};
+  const cnt = endingCountOf(cid);
+  const clears = clearCountOf(cid);
+  const ranks = CLEAR_BADGES.map(b => {
+    const all = list.filter(e => e.rank === b.key);
+    const n = all.filter(e => got[e.id]).length;
+    return { key: b.key, label: b.label, icon: b.icon, total: all.length, got: n, on: n > 0 };
+  });
+  const best = ['TRUE', 'GOOD', 'HIDDEN', 'NORMAL', 'BAD'].find(r => ranks.some(x => x.key === r && x.on)) || '';
+  const goodCleared = ranks.some(x => (x.key === 'TRUE' || x.key === 'GOOD' || x.key === 'HIDDEN') && x.on);
+  const ch = getChar(cid) || {};
+  return { cid, name: ch.name || cid, avatar: geukyaV(ch.avatar) || DEFAULT_AVATAR, clears, count: cnt, ranks, best, goodCleared };
+}
+function renderClearBoard() {
+  const grid = $('clearGrid'); if (!grid) return;
+  const chars = state.chars.filter(c => hasStory(c.id));
+  let totalClears = 0, totalGot = 0, totalEnds = 0;
+  grid.innerHTML = '';
+  chars.forEach(c => {
+    const b = clearBoardOf(c.id);
+    totalClears += b.clears; totalGot += b.count.got; totalEnds += b.count.total;
+    const badges = b.ranks.map(r => `<span class="clear-badge${r.on ? ' on' : ''} ${r.key.toLowerCase()}" aria-label="${esc(r.label)} ${r.got}/${r.total}${r.on ? ' 달성' : ' 미달성'}">${r.on ? r.icon : '·'} ${esc(r.label)}${r.total > 1 ? ` ${r.got}/${r.total}` : ''}</span>`).join('');
+    const status = b.clears > 0 ? (b.best ? `최고 ${b.best}` : '') : '아직 클리어 전';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'clear-card' + (b.clears > 0 ? ' cleared' : '') + (b.goodCleared ? ' good' : '') + (activeCharId === c.id ? ' active' : '');
+    btn.dataset.clearChar = c.id;
+    btn.setAttribute('aria-label', `${b.name} 클리어 누적 — 누적 ${b.clears}회 · 엔딩 ${b.count.got}/${b.count.total} · ${status}`);
+    btn.innerHTML = `
+      <span class="clear-portrait"><img src="${esc(b.avatar)}" alt="${esc(b.name)}"></span>
+      <span class="clear-main">
+        <span class="clear-name-row"><b class="clear-name">${esc(b.name)}</b><span class="clear-route">${esc(routeMetaOf(c.id).label)}</span><span class="clear-count">누적 ${b.clears}회</span></span>
+        <span class="clear-seen">엔딩 ${b.count.got} / ${b.count.total} · ${b.count.pct}% · ${esc(status)}</span>
+        <span class="clear-badges">${badges}</span>
+      </span>`;
+    btn.addEventListener('click', () => {
+      if (activeCharId !== c.id) { activeCharId = c.id; renderAll(); toast(`${b.name} 루트를 홈 대표로 선택했어요.`); }
+    });
+    grid.appendChild(btn);
+  });
+  const note = $('clearTotalNote');
+  if (note) note.textContent = totalClears > 0 ? `누적 클리어 ${totalClears}회 · 엔딩 ${totalGot} / ${totalEnds}` : `엔딩 ${totalGot} / ${totalEnds} · 첫 클리어를 기다리는 중`;
 }
 
 /* ---------- 렌더: 스토리 플레이 ---------- */
@@ -3887,6 +4013,8 @@ function expireChoiceTimer() {
   triggerSilence(cid, p.scene, sc);
 }
 function triggerSilence(cid, scId, sc) {
+  // 침묵으로 장면을 마치기 때문에 마지막으로 보던 줄도 읽음으로 기록한다 (v2.9)
+  if (cid === activeCharId) markCurrentLineRead();
   vnSilence = {
     cid, scId,
     lines: sc.silence.lines.map(l => ({ who: l.who, text: l.text })),
@@ -4150,9 +4278,60 @@ function scheduleAuto() {
   const li = Math.min(Math.max(0, sil ? sil.idx : p.line), Math.max(0, lines.length - 1));
   const hasChoices = !sil && sceneChoices(sc, c.id).length > 0;
   if (li >= lines.length - 1 && hasChoices) return; // 선택지에서 정지
+  // v2.9 스마트 기독 스킵 — SKIP 중 다음 줄(또는 다음 장면 첫 줄)이 아직 읽지 않은 줄이면 자동으로 멈춘다
+  if (vnSkip && smartSkipEnabled() && skipNextIsUnread(c.id, p.scene, li, sil)) { stopSkipAtUnread(); return; }
   const baseWait = Math.max(1500, (vnFullText.length || 20) * 48 + 600);
   const wait = vnSkip ? 110 : Math.max(1200, Math.round(baseWait * autoWaitMult()));
   vnAutoTimer = setTimeout(() => { if (vnAuto || vnSkip) advanceStory(); }, wait);
+}
+
+/* ---------- v2.9 스마트 기독 스킵 헬퍼 (Katawa Shoujo · 백로그 #75) ---------- */
+function smartSkipEnabled() { return vnSettings.smartSkip !== false; }
+/* 지금 화면의 줄이 이미 읽은 줄인지 — 침묵·관찰 반응 줄은 기록 대상이 아니므로 통과(true) */
+function currentLineIsRead() {
+  const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return true;
+  const p = ensureProg(c.id); if (p.ended) return true;
+  if (vnSilence && vnSilence.cid === c.id && vnSilence.scId === p.scene) return true;
+  const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return true;
+  const lines = effectiveLines(sc, c.id);
+  const li = Math.min(Math.max(0, Number(p.line) || 0), Math.max(0, lines.length - 1));
+  return isLineRead(c.id, p.scene, li);
+}
+/* SKIP이 다음에 넘길 줄이 아직 안 읽은 줄인가 — 침묵 줄·관찰 반응 줄·선택지·엔딩 직전은 멈춤 대상이 아니다 */
+function skipNextIsUnread(cid, scId, li, sil) {
+  if (!cid || !hasStory(cid)) return false;
+  if (sil) {
+    const sl = sil.lines || [];
+    const idx = Math.min(Math.max(0, sil.idx), Math.max(0, sl.length - 1));
+    if (idx < sl.length - 1) return false;
+    if (sil.next) return !isLineRead(cid, sil.next, 0);
+    return false;
+  }
+  const sc = storyOf(cid).scenes[scId]; if (!sc) return false;
+  const lines = effectiveLines(sc, cid);
+  if (li < lines.length - 1) return !isLineRead(cid, scId, li + 1);
+  if (sceneChoices(sc, cid).length > 0) return false;
+  if (sc.ending) return false;
+  if (sc.next) return !isLineRead(cid, sc.next, 0);
+  return false;
+}
+function stopSkipAtUnread() {
+  clearTimeout(vnAutoTimer);
+  const was = vnSkip;
+  vnSkip = false;
+  syncVnControls();
+  if (was) toast('📖 처음 보는 대사 — 스마트 스킵을 멈췄어요.');
+}
+/* 줄을 실제로 넘겨 다음 줄·다음 장면으로 갈 때 그 줄을 '읽음'으로 기록한다 (⏭ 선택지 점프·침묵 줄은 제외) */
+function markCurrentLineRead() {
+  if (vnJumping) return;
+  const c = getChar(activeCharId); if (!c || !hasStory(c.id)) return;
+  const p = ensureProg(c.id); if (p.ended) return;
+  if (vnSilence && vnSilence.cid === c.id && vnSilence.scId === p.scene) return;
+  const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
+  const lines = effectiveLines(sc, c.id);
+  const li = Math.min(Math.max(0, Number(p.line) || 0), Math.max(0, lines.length - 1));
+  markLineRead(c.id, p.scene, li);
 }
 
 function advanceStory() {
@@ -4188,11 +4367,12 @@ function advanceStory() {
   const li = Math.min(Math.max(0, p.line), Math.max(0, lines.length - 1));
   const hasChoices = sceneChoices(sc, c.id).length > 0;
   if (li < lines.length - 1) {
+    markCurrentLineRead(); // v2.9 — 지나간 줄을 읽음으로 기록 (스마트 기독 스킵)
     p.line = li + 1; vnAudio.playSfx('advance'); saveProgress(); renderPlay(); return;
   }
   if (hasChoices) return; // 선택지 대기
-  if (sc.ending) { resolveEnding(c.id, sc.ending); return; }
-  if (sc.next) { vnAudio.playSfx('advance'); goScene(c.id, sc.next); }
+  if (sc.ending) { markCurrentLineRead(); resolveEnding(c.id, sc.ending); return; }
+  if (sc.next) { markCurrentLineRead(); vnAudio.playSfx('advance'); goScene(c.id, sc.next); }
 }
 
 function syncVnControls() {
@@ -4823,7 +5003,10 @@ $('btnSkip').onclick = () => {
   if (vnJumping) stopVnJump();
   vnSkip = !vnSkip; if (vnSkip) vnAuto = false;
   syncVnControls();
-  if (vnSkip) { if (!vnTypingDone) finishTyping(); else advanceStory(); }
+  if (!vnSkip) return;
+  // v2.9 스마트 기독 스킵 — 지금 줄이 처음 보는 줄이면 넘기지 않고 바로 멈춘다 (줄 타이핑만 완성)
+  if (smartSkipEnabled() && !currentLineIsRead()) { if (!vnTypingDone) finishTyping(); stopSkipAtUnread(); return; }
+  if (!vnTypingDone) finishTyping(); else advanceStory();
 };
 /* ⏭ 선택지 — 다음 선택지(또는 기억 체크·엔딩·관찰 단서 직전)까지 빠르게 넘김 (v2.3) */
 $('btnJumpChoice')?.addEventListener('click', jumpToNextChoice);
@@ -4873,6 +5056,7 @@ $('setBgmVol')?.addEventListener('input', (e) => { vnSettings.bgmVol = Math.roun
 $('setSfxVol')?.addEventListener('input', (e) => { vnSettings.sfxVol = Math.round(vnClamp(e.target.value, 0, 100, 80)); onVnSettingsChanged(); });
 $('setMute')?.addEventListener('click', () => { vnSettings.muted = !vnSettings.muted; onVnSettingsChanged(); toast(vnSettings.muted ? '🔇 전체 음소거 ON' : '🔊 전체 음소거 OFF'); });
 $('setChoiceTimer')?.addEventListener('click', () => { vnSettings.choiceTimer = !(vnSettings.choiceTimer !== false); onVnSettingsChanged(); toast(vnSettings.choiceTimer ? '⏱ 선택지 타이머 ON — 하이라이트 장면 선택지에 7초 제한이 걸려요.' : '⏱ 선택지 타이머 OFF — 시간 제한 없이 편하게 고를 수 있어요.'); });
+$('setSmartSkip')?.addEventListener('click', () => { vnSettings.smartSkip = !(vnSettings.smartSkip !== false); onVnSettingsChanged(); toast(vnSettings.smartSkip ? '⏭ 스마트 기독 스킵 ON — 이미 읽은 대사만 넘기고 새 대사에서 멈춰요.' : '⏭ 스마트 기독 스킵 OFF — SKIP이 모든 대사를 빠르게 넘겨요.'); });
 $('setResetBtn')?.addEventListener('click', () => { vnSettings = { ...VN_SETTINGS_DEFAULT }; onVnSettingsChanged(); toast('설정을 기본값으로 되돌렸어요.'); });
 $('saveImportFile')?.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; try { e.target.value = ''; } catch {} handleSaveImportFile(f); });
 $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); };

@@ -144,6 +144,29 @@
   .char-quote { margin: 2px 0 8px; font-size: 13px; line-height: 1.5; color: var(--ink); font-weight: 600; flex: 1; }
   .char-cta { width: 100%; min-height: 46px; border: 0; border-radius: 15px; background: linear-gradient(135deg, var(--sky), var(--pink)); color: #fff; font-weight: 800; font-size: 14.5px; cursor: pointer; box-shadow: 0 8px 18px rgba(92, 184, 245, 0.28); }
 
+  /* v2.9 — 홈 클리어 누적 보드 (라우트별 초상·누적 클리어 횟수·엔딩 랭크 배지 · 신규 이미지 0) */
+  .clear-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .clear-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--glass); border: 1.5px solid var(--line); border-radius: 22px; padding: 12px 14px; box-shadow: var(--shadow); cursor: pointer; font-family: inherit; color: var(--ink); transition: transform 0.16s ease, border-color 0.16s ease; }
+  .clear-card:hover { transform: translateY(-2px); }
+  .clear-card.active { border-color: rgba(244, 134, 176, 0.75); }
+  .clear-card.cleared { border-color: #f2d48a; background: linear-gradient(135deg, #fffdf5, #fff6e3 55%, #fff0f6); }
+  .clear-card.good .clear-portrait { box-shadow: 0 0 0 2px #f2d48a, 0 6px 14px rgba(201, 138, 20, 0.22); }
+  .clear-portrait { width: 64px; height: 64px; border-radius: 18px; overflow: hidden; flex-shrink: 0; background: linear-gradient(135deg, var(--sky-soft), var(--pink-soft)); border: 1.5px solid #fff; box-shadow: 0 6px 14px rgba(37, 125, 192, 0.16); }
+  .clear-portrait img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+  .clear-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .clear-name-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .clear-name { font-family: "Jua", "Pretendard", sans-serif; font-size: 17px; }
+  .clear-route { font-size: 10.5px; font-weight: 800; color: var(--pink-deep); }
+  .clear-count { margin-left: auto; font-size: 11.5px; font-weight: 800; color: var(--gold); white-space: nowrap; }
+  .clear-seen { font-size: 11.5px; color: var(--ink-soft); font-weight: 700; }
+  .clear-badges { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+  .clear-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; background: #eef1f6; color: #9aa7ba; border: 1px solid transparent; white-space: nowrap; }
+  .clear-badge.on { background: #fff6df; color: #8c6400; border-color: #f2d48a; }
+  .clear-badge.on.true { background: linear-gradient(135deg, #ffe9a8, #ffd76e); color: #5b3c00; border-color: #e7b84a; }
+  .clear-badge.on.hidden { background: #efeaff; color: #5b45b0; border-color: #c9bcff; }
+  .clear-badge.on.normal { background: #e3f3ff; color: var(--sky-deep); border-color: #b9dcf7; }
+  .clear-badge.on.bad { background: #f3f6fb; color: #63738c; border-color: #d5e2f0; }
+
   .wallet-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
   .wallet-box { padding: 12px 13px; border-radius: 16px; background: #fff; border: 1px solid rgba(92,184,245,0.22); }
   .wallet-box .wl { font-size: 11px; font-weight: 800; color: var(--ink-soft); }
@@ -411,6 +434,10 @@
     .fb-field-row { grid-template-columns: 1fr; }
     .fb-stats { gap: 6px; }
     .hero { height: 180px; } .hero h1 { font-size: 23px; }
+    .clear-grid { grid-template-columns: 1fr; gap: 10px; }
+    .clear-card { padding: 11px 12px; gap: 10px; }
+    .clear-portrait { width: 54px; height: 54px; border-radius: 15px; }
+    .clear-name { font-size: 16px; }
     .pack-grid { grid-template-columns: 1fr; }
     .stage { min-height: 500px; } .sprite { max-height: 300px; }
     .topbar { padding: 9px 10px; gap: 5px; }
@@ -432,7 +459,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_8">
+<link rel="stylesheet" href="css/vn.css?v=v2_9">
 </head>
 <body>
 <div class="app">
@@ -488,6 +515,9 @@
         </div>
       </div>
     </section>
+
+    <div class="sec-title"><h2>🏆 클리어 누적</h2><span id="clearTotalNote">엔딩 0 / 16 · 첫 클리어를 기다리는 중</span></div>
+    <div class="clear-grid" id="clearGrid"></div>
 
     <div class="sec-title"><h2>나의 MBTI · 상성</h2><span id="mbtiCharNote">극야의 MBTI는 ENFP</span></div>
     <div class="panel" id="mbtiPanel">
@@ -742,6 +772,13 @@
               <div class="set-hint">켜면 하이라이트 장면의 선택지에 7초 제한이 걸려요. 끄면 시간 제한 없이 편하게 고를 수 있어요.</div>
             </div>
             <button type="button" class="set-toggle" id="setChoiceTimer" aria-pressed="true">ON</button>
+          </section>
+          <section class="set-group set-mute-row">
+            <div>
+              <div class="set-label">⏭ 스마트 기독 스킵</div>
+              <div class="set-hint">켜면 SKIP이 이미 읽은 대사만 빠르게 넘기고, 처음 보는 대사가 나오면 자동으로 멈춰요. 끄면 모든 대사를 빠르게 넘겨요.</div>
+            </div>
+            <button type="button" class="set-toggle" id="setSmartSkip" aria-pressed="true">ON</button>
           </section>
           <section class="set-group">
             <div class="set-row"><span class="set-label">BGM 음량</span><span class="set-val" id="setBgmVolVal">80%</span></div>
@@ -1073,7 +1110,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_8"></script>
-<script type="module" src="js/app.js?v=v2_8"></script>
+<script type="module" src="js/audio.js?v=v2_9"></script>
+<script type="module" src="js/app.js?v=v2_9"></script>
 </body>
 </html>
