@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_7";
-import { HARU_STORY } from "./story-haru.js?v=v2_7";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_7";
-import { vnAudio } from "./audio.js?v=v2_7";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_7";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_7";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_7";
+} from "./defaults.js?v=v2_8";
+import { HARU_STORY } from "./story-haru.js?v=v2_8";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_8";
+import { vnAudio } from "./audio.js?v=v2_8";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_8";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_8";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_8";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -659,6 +659,7 @@ function jumpToChapter(cid, sceneId, chKey) {
   if (!isStorySceneId(cid, sceneId)) return;
   closeChapterMap();
   closeVnDrawer();
+  clearLastChoice(cid); // 다른 지점으로 이동했으면 직전 선택지 되감기 기준점도 비운다
   const c = getChar(cid);
   goScene(cid, sceneId);
   toast(`${c?.name || ''} · ${chKey} 첫 장면으로 이동했어요.`);
@@ -1404,6 +1405,7 @@ function skipPrologue() {
       { label: '⏭ 프롤로그 스킵', onClick: () => {
           const pp = ensureProg(cid);
           if (pp.ended) return;
+          clearLastChoice(cid);
           goScene(cid, target);
           markSceneSeen(cid, target);
           const added = grantPrologueAutoClues(cid);
@@ -1752,6 +1754,7 @@ function applySaveImport(parsed) {
   if (parsed.activeCharId && hasStory(parsed.activeCharId) && parsed.chars[parsed.activeCharId] && parsed.activeCharId !== activeCharId) {
     activeCharId = parsed.activeCharId;
   }
+  ['haru', 'kyodol'].forEach(clearLastChoice); // 세이브 파일로 상태가 바뀌었으니 되감기 기준점도 비운다
   saveProgress({ immediate: true });
   resetVnTransient();
   renderAll();
@@ -2779,6 +2782,7 @@ function freshProg(cid = activeCharId) { return { scene: storyOf(cid).start, lin
 function resetProg(cid) {
   const p = freshProg(cid);
   state.progress = { ...(state.progress || {}), [cid]: p };
+  clearLastChoice(cid);
   saveProgress();
 }
 
@@ -2800,6 +2804,8 @@ function resetStoryAndSlots() {
   state.progress = { ...state.progress, meta: { ...metaRaw(), saves } };
   vnHistory = vnHistory.filter(h => (h.charId || 'haru') !== cid);
   vnSeen = new Set([...vnSeen].filter(k => !String(k).startsWith(cid + '|')));
+  clearLastChoice(cid);
+  for (const k of [...vnDraftDone]) { if (String(k).startsWith(cid + '|')) vnDraftDone.delete(k); }
   clearChapterSeen(cid);
   resetVnTransient();
   closeVnDrawer();
@@ -2903,12 +2909,84 @@ function promptTicketPurchase(reason, afterUse) {
   });
 }
 
+/* ---------- ↩ 직전 선택지로 돌아가기 (v2.8 · One Night, Hot Springs · 백로그 #74) ----------
+   엔딩 직후 "방금 전 선택지"로 바로 되감을 수 있게, 선택 직전의 진행 상태를 캐릭터별 localStorage에 1개만 보관한다.
+   (호감도·관찰 flags·코인·질문권을 선택 직전 값으로 되돌리고, 엔딩 도감·카드·해금 기록은 그대로 둔다.)
+   엔딩 직전 연결 장면(g5_bad·k5_bad)으로 이어지는 '그냥 계속 진행' 선택은 기준점을 덮어쓰지 않는다.
+   챕터 맵 이동·프롤로그 스킵·불러오기·초기화 시에는 지운다(마지막으로 고른 선택이 아닌 지점으로 되감기지 않도록). */
+function lastChoiceKey(cid) { return `miyeonsi_lastchoice_v1_${cid}`; }
+function choiceKeepsLastChoice(ch) {
+  const nx = ch && typeof ch.next === 'string' ? ch.next : '';
+  return /_bad$/.test(nx);
+}
+function saveLastChoice(cid, scId, ch) {
+  try {
+    const p = ensureProg(cid);
+    const meta = getMeta();
+    const snap = {
+      v: 1, cid, scene: scId,
+      line: Math.max(0, Math.floor(Number(p.line) || 0)),
+      aff: Math.max(0, Math.min(100, Math.floor(Number(p.aff) || 0))),
+      flags: JSON.parse(JSON.stringify(p.flags || {})),
+      coins: Math.max(0, Math.min(SAVE_COINS_MAX, Math.floor(Number(meta.coins) || 0))),
+      question: Math.max(0, Math.min(SAVE_INV_MAX, Math.floor(Number(meta.inv.question) || 0))),
+      chosen: String((ch && ch.text) || '').slice(0, 120),
+      at: Date.now()
+    };
+    localStorage.setItem(lastChoiceKey(cid), JSON.stringify(snap));
+  } catch (e) { console.warn('[miyeonsi] last choice save', e); }
+}
+function loadLastChoice(cid) {
+  try {
+    const raw = localStorage.getItem(lastChoiceKey(cid));
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!isPlainObj(s) || s.cid !== cid || !isStorySceneId(cid, s.scene)) return null;
+    return {
+      scene: s.scene,
+      line: clampSafeInt(s.line, 0, SAVE_LINE_MAX, 0),
+      aff: clampSafeInt(s.aff, 0, 100, 0),
+      flags: sanitizeFlagMap(s.flags),
+      coins: clampSafeInt(s.coins, 0, SAVE_COINS_MAX, 0),
+      question: clampSafeInt(s.question, 0, SAVE_INV_MAX, 0),
+      chosen: String(s.chosen || '').slice(0, 120),
+      at: Number(s.at) || 0
+    };
+  } catch (e) { return null; }
+}
+function hasLastChoice(cid) { return !!loadLastChoice(cid); }
+function clearLastChoice(cid) {
+  try { localStorage.removeItem(lastChoiceKey(cid)); } catch (e) { /* noop */ }
+}
+function restoreLastChoice(cid) {
+  if (cid !== activeCharId) return false;
+  const snap = loadLastChoice(cid);
+  if (!snap) return false;
+  const p = ensureProg(cid);
+  p.scene = snap.scene; p.line = snap.line; p.aff = snap.aff;
+  p.flags = snap.flags; p.ended = false; p.endingId = null; p.endedAt = null; p.lastRewards = null;
+  const m = metaRaw();
+  const inv = { ...(m.inv || {}) };
+  state.progress = { ...(state.progress || {}), meta: { ...m, coins: snap.coins, inv: { save: Number(inv.save || 0), question: snap.question } } };
+  clearLastChoice(cid);
+  endingEnterPending = false;
+  vnSilence = null;
+  resetVnTransient();
+  saveProgress({ immediate: true });
+  renderAll();
+  toast('↩ 직전 선택지로 돌아왔어요 — 다른 선택을 골라 보세요.');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  return true;
+}
+
 function handleChoice(c, sc, scId, ch) {
   clearChoiceTimer();
   vnSilence = null;
   const cid = c.id;
   const meta = getMeta();
   const kind = ch.kind;
+  // v2.8 — 엔딩 직후 「직전 선택지로」 되감기 기준점 (엔딩 직전 연결 선택은 덮어쓰지 않음)
+  if (!choiceKeepsLastChoice(ch)) saveLastChoice(cid, scId, ch);
 
   if (kind === 'rescue') {
     const go = () => promptTicketPurchase('배드엔딩 직전 — 질문권을 사용하면 위기를 넘길 수 있어요.', () => {
@@ -3209,6 +3287,7 @@ function doLoadFromSlot(slot) {
   vnSilence = null;
   clearChoiceTimer();
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), coins: Number(s.coins ?? getMeta().coins) }, [c.id]: p };
+  clearLastChoice(c.id); // 불러온 저장 지점에서는 직전 선택지 되감기 기준점을 비운다
   saveProgress({ immediate: true });
   toast(`슬롯 ${slot} 불러왔어요! (${sceneLabelOf(c.id, p.scene)})`);
   renderAll();
@@ -3534,6 +3613,7 @@ function renderStory(c) {
     const typeKey = TYPE_KEY[e.type] || 'normal';
     const rankKey = e.rank || 'NORMAL';
     const cards = (p.lastRewards || []).map(id => cardById(id)).filter(Boolean);
+    const lc = loadLastChoice(c.id); // v2.8 — 직전 선택지로 되감기 스냅샷 (없으면 버튼 숨김)
     endEl.style.display = 'block';
     endEl.innerHTML = `
       <div class="ending-card">
@@ -3548,9 +3628,10 @@ function renderStory(c) {
           <button class="btn ec-share" id="endShareCard" type="button" title="현재 캐릭터 표정 컷·엔딩 타이틀·호감도·달성률을 담은 SNS용 카드 이미지(1080×1350 PNG)로 저장">📸 엔딩 카드 저장</button>
         </div>
         <div class="ec-retry">
+          ${lc ? '<button class="btn ec-retry-choice" id="endRetryChoice" type="button" title="방금 전 선택지로 바로 돌아가요">↩ 직전 선택지로</button>' : ''}
           <button class="btn ec-retry-map" id="endRetryMap">🗺 다른 선택지로 재도전</button>
           <button class="btn ghost ec-retry-reset" id="endReplay">↺ 처음부터</button>
-          <span class="ec-retry-hint">챕터 맵에서 다시 도전할 장면을 고르거나, 이 캐릭터만 처음부터 시작해요.</span>
+          <span class="ec-retry-hint">${lc ? '방금 전 선택지로 바로 돌아가 다른 선택을 골라 보거나, 챕터 맵에서 다시 도전할 장면을 골라요.' : '챕터 맵에서 다시 도전할 장면을 고르거나, 이 캐릭터만 처음부터 시작해요.'}</span>
         </div>
         <div class="row" style="justify-content:center;margin-top:8px;">
           <button class="btn sm ghost" id="endToCollection">엔딩 도감</button>
@@ -3562,6 +3643,8 @@ function renderStory(c) {
       endEl.classList.remove('end-enter'); void endEl.offsetWidth; endEl.classList.add('end-enter');
     }
     $('endShareCard').onclick = () => { saveEndingCard(c.id, e, p); };
+    const erc = $('endRetryChoice');
+    if (erc) erc.onclick = () => { if (!restoreLastChoice(c.id)) toast('돌아갈 수 있는 직전 선택지가 없어요.'); };
     $('endRetryMap').onclick = () => { openChapterMap(); };
     $('endToCollection').onclick = () => { collectionCharId = c.id; collectionTab = 'endings'; switchView('collection'); };
     $('endToCards').onclick = () => { collectionCharId = c.id; collectionTab = 'cards'; switchView('collection'); };
@@ -3590,6 +3673,7 @@ function renderStory(c) {
   dbox.classList.toggle('is-narrator', line.who === '나레이터');
   dbox.classList.toggle('is-mine', line.who === '나');
   dbox.classList.toggle('is-silence', !!sil && sil.kind !== 'react');
+  dbox.classList.remove('is-drafting');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
   const hasChoices = !sil && choices.length > 0;
@@ -3661,12 +3745,19 @@ function renderStory(c) {
 
   // 타이핑 시작 (한 줄씩 호흡 있게)
   if (p.ended) {
+    stopDraftTyping();
     if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
     vnTypingDone = true; vnFullText = line.text || '';
     $('dialogueText').textContent = vnFullText;
     clearTimeout(vnAutoTimer);
   } else {
-    startTyping(line.text || '', () => { const cb = $('vnChoices'); if (cb) cb.classList.remove('pending'); resumeChoiceTimer(); });
+    // v2.8 — 핵심 고백·갈등 씬의 지정 줄은 "쓰다 지우고 고쳐 쓰는" 자동 속마음 타이핑 (한 줄은 한 번만)
+    let draftLine = null;
+    if (!sil && typeof line.draft === 'string' && line.draft.trim()) {
+      const dk = `${c.id}|${scId}|${li}`;
+      if (!vnDraftDone.has(dk)) { vnDraftDone.add(dk); draftLine = line.draft; }
+    }
+    startTyping(line.text || '', () => { const cb = $('vnChoices'); if (cb) cb.classList.remove('pending'); resumeChoiceTimer(); }, draftLine);
   }
   $('dialogueBox').onclick = () => { advanceStory(); };
 }
@@ -3952,23 +4043,20 @@ function startReact(cid, scId, ch) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function finishTyping() {
-  if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
-  const el = $('dialogueText'); if (el) el.textContent = vnFullText;
-  const dbox = $('dialogueBox'); if (dbox) dbox.classList.remove('typing');
-  vnTypingDone = true;
-  const cb = vnTypeCb; vnTypeCb = null;
-  if (cb) cb();
-  scheduleAuto();
+/* v2.8 — 전송 전 "쓰다 지우고 고쳐 쓰는" 자동 속마음 타이핑 (Emily is Away · 백로그 #70)
+   핵심 고백·갈등 씬의 지정 줄(line.draft)에서만 1~2초 자동으로 초안을 쓰다가 → 지우고 → 진짜 대사를 다시 타이핑한다.
+   유저 입력 강제 없음. SKIP·⏭ 선택지·prefers-reduced-motion에서는 연출 없이 바로 최종 대사. 한 줄은 한 번만 연출. */
+let vnDraftTimer = null, vnDraftToken = 0;
+const vnDraftDone = new Set();
+function stopDraftTyping() {
+  if (vnDraftTimer) { clearTimeout(vnDraftTimer); vnDraftTimer = null; }
+  vnDraftToken += 1;
 }
-
-function startTyping(text, cb) {
-  if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
-  vnFullText = text || ''; vnTypeCb = cb || null; vnTypingDone = false;
-  const el = $('dialogueText'); if (!el) return;
-  el.textContent = '';
-  const dbox = $('dialogueBox'); if (dbox) dbox.classList.add('typing');
-  if (vnSkip || vnJumping) { finishTyping(); return; }
+function vnDraftMotionOk() {
+  try { return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  catch (e) { return true; }
+}
+function typeFinalLine(el, dbox) {
   let i = 0;
   // 타이핑 속도 — 통합 설정(⚙)의 텍스트 속도 슬라이더로 조절 (기본 10 = 13ms)
   const TYPING_MS = typingIntervalMs();
@@ -3977,6 +4065,59 @@ function startTyping(text, cb) {
     if (i >= vnFullText.length) { finishTyping(); return; }
     el.textContent = vnFullText.slice(0, i);
   }, TYPING_MS);
+}
+function playDraftTyping(el, dbox, draft) {
+  const token = vnDraftToken;
+  const typeMs = Math.max(22, Math.round(typingIntervalMs() * 1.7));
+  const eraseMs = Math.max(15, Math.round(typingIntervalMs() * 1.2));
+  let i = 0;
+  const tickType = () => {
+    if (token !== vnDraftToken) return;
+    i += 1;
+    el.textContent = draft.slice(0, i);
+    if (i < draft.length) { vnDraftTimer = setTimeout(tickType, typeMs); return; }
+    vnDraftTimer = setTimeout(tickErase, 360); // 잠깐 망설인 뒤 지운다
+  };
+  const tickErase = () => {
+    if (token !== vnDraftToken) return;
+    i -= 1;
+    el.textContent = draft.slice(0, Math.max(0, i));
+    if (i > 0) { vnDraftTimer = setTimeout(tickErase, eraseMs); return; }
+    vnDraftTimer = setTimeout(() => {
+      if (token !== vnDraftToken) return;
+      dbox.classList.remove('is-drafting');
+      typeFinalLine(el, dbox);
+    }, 260); // 한숨 고르고 고쳐 쓴다
+  };
+  vnDraftTimer = setTimeout(tickType, 180);
+}
+function finishTyping() {
+  stopDraftTyping();
+  if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+  const el = $('dialogueText'); if (el) el.textContent = vnFullText;
+  const dbox = $('dialogueBox'); if (dbox) dbox.classList.remove('typing', 'is-drafting');
+  vnTypingDone = true;
+  const cb = vnTypeCb; vnTypeCb = null;
+  if (cb) cb();
+  scheduleAuto();
+}
+
+function startTyping(text, cb, draft) {
+  stopDraftTyping();
+  if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+  vnFullText = text || ''; vnTypeCb = cb || null; vnTypingDone = false;
+  const el = $('dialogueText'); if (!el) return;
+  el.textContent = '';
+  const dbox = $('dialogueBox');
+  if (dbox) dbox.classList.add('typing');
+  if (vnSkip || vnJumping) { finishTyping(); return; }
+  const dr = (typeof draft === 'string') ? draft.trim() : '';
+  if (dr && vnDraftMotionOk()) {
+    if (dbox) dbox.classList.add('is-drafting');
+    playDraftTyping(el, dbox, dr);
+    return;
+  }
+  typeFinalLine(el, dbox);
 }
 
 function scheduleAuto() {
@@ -4074,7 +4215,9 @@ function openVnLog() {
 function closeVnLog() { $('vnLogBack')?.classList.remove('open'); resumeChoiceTimer(); }
 
 function resetVnTransient() {
+  stopDraftTyping();
   if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+  $('dialogueBox')?.classList.remove('typing', 'is-drafting');
   clearTimeout(vnAutoTimer);
   clearChoiceTimer();
   vnJumping = false;

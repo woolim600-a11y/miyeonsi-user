@@ -1148,3 +1148,17 @@ html[data-vn-dlg="light"] .vn-stage.tone-warm .dialogue::before { opacity: .6; }
   .clk-seg, .clk-aff-arc { transition: none; }
   .clk-deduce.is-complete .clk-ring::after { animation: none; opacity: .85; }
 }
+
+/* ============================================================
+   v2.8 — ① "쓰다 지우고 고쳐 쓰는" 자동 속마음 타이핑 (Emily is Away · 백로그 #70)
+       ② 엔딩 화면 「↩ 직전 선택지로」 버튼 (One Night, Hot Springs · 백로그 #74)
+   ============================================================ */
+.dialogue.is-drafting .line-text { color: #b9c2e6; }
+.dialogue.is-drafting .speaker::after { content: "✎ 입력 중…"; font-size: 9.5px; font-weight: 700; letter-spacing: 0; margin-left: 6px; opacity: .82; }
+.dialogue.is-drafting .next-hint { opacity: 0; }
+html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
+.ec-retry .ec-retry-choice { background: #fff7ea; color: #8a5a00; border: 1px solid #f2d48a; font-weight: 800; }
+.ec-retry .ec-retry-choice:hover { filter: brightness(.98); }
+@media (prefers-reduced-motion: reduce) {
+  .dialogue.is-drafting .line-text { color: inherit; }
+}
