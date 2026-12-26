@@ -2805,6 +2805,7 @@ function resetStoryAndSlots() {
   vnHistory = vnHistory.filter(h => (h.charId || 'haru') !== cid);
   vnSeen = new Set([...vnSeen].filter(k => !String(k).startsWith(cid + '|')));
   clearLastChoice(cid);
+  vnDraftKey = '';
   for (const k of [...vnDraftDone]) { if (String(k).startsWith(cid + '|')) vnDraftDone.delete(k); }
   clearChapterSeen(cid);
   resetVnTransient();
@@ -3751,13 +3752,13 @@ function renderStory(c) {
     $('dialogueText').textContent = vnFullText;
     clearTimeout(vnAutoTimer);
   } else {
-    // v2.8 — 핵심 고백·갈등 씬의 지정 줄은 "쓰다 지우고 고쳐 쓰는" 자동 속마음 타이핑 (한 줄은 한 번만)
-    let draftLine = null;
+    // v2.8 — 핵심 고백·갈등 씬의 지정 줄은 "쓰다 지우고 고쳐 쓰는" 자동 속마음 타이핑 (완료된 줄은 한 번만)
+    let draftLine = null, draftKey = '';
     if (!sil && typeof line.draft === 'string' && line.draft.trim()) {
       const dk = `${c.id}|${scId}|${li}`;
-      if (!vnDraftDone.has(dk)) { vnDraftDone.add(dk); draftLine = line.draft; }
+      if (!vnDraftDone.has(dk)) { draftLine = line.draft; draftKey = dk; }
     }
-    startTyping(line.text || '', () => { const cb = $('vnChoices'); if (cb) cb.classList.remove('pending'); resumeChoiceTimer(); }, draftLine);
+    startTyping(line.text || '', () => { const cb = $('vnChoices'); if (cb) cb.classList.remove('pending'); resumeChoiceTimer(); }, draftLine, draftKey);
   }
   $('dialogueBox').onclick = () => { advanceStory(); };
 }
@@ -4046,7 +4047,7 @@ function startReact(cid, scId, ch) {
 /* v2.8 — 전송 전 "쓰다 지우고 고쳐 쓰는" 자동 속마음 타이핑 (Emily is Away · 백로그 #70)
    핵심 고백·갈등 씬의 지정 줄(line.draft)에서만 1~2초 자동으로 초안을 쓰다가 → 지우고 → 진짜 대사를 다시 타이핑한다.
    유저 입력 강제 없음. SKIP·⏭ 선택지·prefers-reduced-motion에서는 연출 없이 바로 최종 대사. 한 줄은 한 번만 연출. */
-let vnDraftTimer = null, vnDraftToken = 0;
+let vnDraftTimer = null, vnDraftToken = 0, vnDraftKey = '';
 const vnDraftDone = new Set();
 function stopDraftTyping() {
   if (vnDraftTimer) { clearTimeout(vnDraftTimer); vnDraftTimer = null; }
@@ -4085,6 +4086,7 @@ function playDraftTyping(el, dbox, draft) {
     if (i > 0) { vnDraftTimer = setTimeout(tickErase, eraseMs); return; }
     vnDraftTimer = setTimeout(() => {
       if (token !== vnDraftToken) return;
+      if (vnDraftKey) { vnDraftDone.add(vnDraftKey); vnDraftKey = ''; } // 초안 연출 완료 — 이 줄은 다시 연출하지 않는다
       dbox.classList.remove('is-drafting');
       typeFinalLine(el, dbox);
     }, 260); // 한숨 고르고 고쳐 쓴다
@@ -4093,6 +4095,7 @@ function playDraftTyping(el, dbox, draft) {
 }
 function finishTyping() {
   stopDraftTyping();
+  if (vnDraftKey) { vnDraftDone.add(vnDraftKey); vnDraftKey = ''; } // SKIP·점프로 즉시 종료돼도 이 줄의 초안 연출은 끝난 것으로 본다
   if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
   const el = $('dialogueText'); if (el) el.textContent = vnFullText;
   const dbox = $('dialogueBox'); if (dbox) dbox.classList.remove('typing', 'is-drafting');
@@ -4102,10 +4105,11 @@ function finishTyping() {
   scheduleAuto();
 }
 
-function startTyping(text, cb, draft) {
+function startTyping(text, cb, draft, draftKey) {
   stopDraftTyping();
   if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
   vnFullText = text || ''; vnTypeCb = cb || null; vnTypingDone = false;
+  vnDraftKey = '';
   const el = $('dialogueText'); if (!el) return;
   el.textContent = '';
   const dbox = $('dialogueBox');
@@ -4113,6 +4117,8 @@ function startTyping(text, cb, draft) {
   if (vnSkip || vnJumping) { finishTyping(); return; }
   const dr = (typeof draft === 'string') ? draft.trim() : '';
   if (dr && vnDraftMotionOk()) {
+    // 서버 에코 등으로 같은 줄이 다시 그려지면 초안 연출을 처음부터 다시 재생한다 (완료된 줄은 vnDraftDone으로 차단)
+    vnDraftKey = draftKey || '';
     if (dbox) dbox.classList.add('is-drafting');
     playDraftTyping(el, dbox, dr);
     return;
