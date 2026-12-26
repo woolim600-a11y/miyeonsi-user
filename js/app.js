@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_6";
-import { HARU_STORY } from "./story-haru.js?v=v2_6";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_6";
-import { vnAudio } from "./audio.js?v=v2_6";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_6";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_6";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_6";
+} from "./defaults.js?v=v2_7";
+import { HARU_STORY } from "./story-haru.js?v=v2_7";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_7";
+import { vnAudio } from "./audio.js?v=v2_7";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_7";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_7";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_7";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -908,6 +908,83 @@ function closeVnSettings() {
   resumeChoiceTimer();
 }
 
+/* ---------- v2.7 원형 눈금 SVG 클록 게이지 (백로그 #52 · Citizen Sleeper) ----------
+   ① 챕터 진행 클록(7칸) = 현재 캐릭터가 연 챕터 수 · ② 관찰 추리 클록(4칸) = 확정 대상 수(4/4 금빛 글로우)
+   ③ 호감 게이지(연속 링) = 호감도 %. 호감도 구간(data-band)이 세 링의 색을 함께 바꾼다(연동).
+   모든 값은 activeCharId 기준 헬퍼(chapterMapOf·noteProgressOf·ensureProg)만으로 계산해 극야↔쿄돌이 섞이지 않는다. */
+const CLOCK_C = 52, CLOCK_R = 40;
+function clockPolar(cx, cy, r, deg) {
+  const rad = (deg - 90) * Math.PI / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+function clockArcPath(cx, cy, r, a0, a1) {
+  const s = clockPolar(cx, cy, r, a0), e = clockPolar(cx, cy, r, a1);
+  const large = (a1 - a0) > 180 ? 1 : 0;
+  return `M${s.x.toFixed(2)} ${s.y.toFixed(2)} A${r} ${r} 0 ${large} 1 ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
+}
+function clockSegmentsHtml(total, value) {
+  const n = Math.max(1, Math.min(12, Math.floor(Number(total) || 0)));
+  const v = Math.max(0, Math.min(n, Math.floor(Number(value) || 0)));
+  const step = 360 / n;
+  const gap = n >= 6 ? 7 : 12;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const a0 = i * step + gap / 2;
+    const a1 = (i + 1) * step - gap / 2;
+    out += `<path class="clk-seg${i < v ? ' on' : ''}" d="${clockArcPath(CLOCK_C, CLOCK_C, CLOCK_R, a0, a1)}"/>`;
+  }
+  return out;
+}
+function clockAffArcHtml(pct) {
+  const v = Math.max(0, Math.min(100, Number(pct) || 0));
+  if (v <= 0) return '';
+  if (v >= 100) return `<circle class="clk-aff-arc full" cx="${CLOCK_C}" cy="${CLOCK_C}" r="${CLOCK_R}"/>`;
+  return `<path class="clk-aff-arc" d="${clockArcPath(CLOCK_C, CLOCK_C, CLOCK_R, 0, 360 * v / 100)}"/>`;
+}
+function clockAffBand(aff) {
+  const v = Math.max(0, Math.min(100, Math.round(Number(aff) || 0)));
+  if (v >= 70) return { key: 'high', label: '가까운 사이' };
+  if (v >= 40) return { key: 'mid', label: '알아 가는 중' };
+  return { key: 'low', label: '아직 서먹서먹' };
+}
+function clockGaugesOf(cid) {
+  const map = chapterMapOf(cid);
+  const note = noteProgressOf(cid);
+  const p = ensureProg(cid);
+  const aff = Math.max(0, Math.min(100, Math.round(Number(p.aff) || 0)));
+  const band = clockAffBand(aff);
+  const chTotal = map.groups.length;
+  return {
+    chapter: { value: map.openedChapters, total: chTotal, pct: chTotal ? Math.round((map.openedChapters / chTotal) * 100) : 0 },
+    deduce: { value: note.done, total: note.total, pct: note.pct, complete: note.complete },
+    aff: { value: aff, band: band.key, bandLabel: band.label },
+  };
+}
+function clockStripHtml(cid, variant) {
+  const g = clockGaugesOf(cid);
+  const v = variant === 'note' ? 'note' : 'status';
+  const chAria = `챕터 진행 클록 ${g.chapter.value} / ${g.chapter.total} (${g.chapter.pct}%)`;
+  const deAria = `관찰 추리 클록 ${g.deduce.value} / ${g.deduce.total}${g.deduce.complete ? ' · 완독' : ` (${g.deduce.pct}%)`}`;
+  const afAria = `호감 게이지 ${g.aff.value}% · ${g.aff.bandLabel}`;
+  return `<div class="clk-strip clk-${v}" data-band="${g.aff.band}" data-clock-char="${esc(cid)}">
+      <div class="clk-item clk-chapter${g.chapter.value >= g.chapter.total ? ' is-complete' : ''}" data-clock="chapter" data-value="${g.chapter.value}" data-total="${g.chapter.total}" role="img" aria-label="${esc(chAria)}">
+        <div class="clk-ring"><svg viewBox="0 0 104 104" aria-hidden="true" focusable="false">${clockSegmentsHtml(g.chapter.total, g.chapter.value)}</svg><span class="clk-center"><b>${g.chapter.value}</b><i>/${g.chapter.total}</i></span></div>
+        <span class="clk-label">챕터 진행 클록</span>
+        <span class="clk-sub">${g.chapter.pct}% 열람</span>
+      </div>
+      <div class="clk-item clk-deduce${g.deduce.complete ? ' is-complete' : ''}" data-clock="deduce" data-value="${g.deduce.value}" data-total="${g.deduce.total}" role="img" aria-label="${esc(deAria)}">
+        <div class="clk-ring"><svg viewBox="0 0 104 104" aria-hidden="true" focusable="false">${clockSegmentsHtml(g.deduce.total, g.deduce.value)}</svg><span class="clk-center"><b>${g.deduce.value}</b><i>/${g.deduce.total}</i></span></div>
+        <span class="clk-label">관찰 추리 클록</span>
+        <span class="clk-sub">${g.deduce.complete ? '✦ 완독' : `${g.deduce.pct}% 확정`}</span>
+      </div>
+      <div class="clk-item clk-aff" data-clock="aff" data-value="${g.aff.value}" data-band="${g.aff.band}" role="img" aria-label="${esc(afAria)}">
+        <div class="clk-ring"><svg viewBox="0 0 104 104" aria-hidden="true" focusable="false"><circle class="clk-track" cx="${CLOCK_C}" cy="${CLOCK_C}" r="${CLOCK_R}"/>${clockAffArcHtml(g.aff.value)}</svg><span class="clk-center"><b>${g.aff.value}</b><i>%</i></span></div>
+        <span class="clk-label">호감 게이지</span>
+        <span class="clk-sub">${esc(g.aff.bandLabel)}</span>
+      </div>
+    </div>`;
+}
+
 /* ---------- 관계·상태 미니 대시보드 (현재 캐릭터 전용 · 극야↔쿄돌 격리) ---------- */
 function endingCountOf(cid) {
   const list = endingsOf(cid); const got = getMeta().endings || {};
@@ -931,6 +1008,7 @@ function renderStatusDash() {
   const sub = $('vnStatusSub'); if (sub) sub.textContent = `${c.name} 전용 기록 · 챕터·속마음·엔딩 수치를 한눈에`;
   const body = $('vnStatusBody'); if (!body) return;
   body.innerHTML = `
+    <div class="stat-clocks" id="statClocks">${clockStripHtml(cid, 'status')}</div>
     <div class="stat-aff">
       <div class="stat-aff-top"><span>현재 호감도</span><b>${aff}%</b></div>
       <div class="stat-aff-track"><div class="stat-aff-fill" style="width:${aff}%"></div></div>
@@ -1078,6 +1156,9 @@ function renderNoteBook() {
   const done = note.done;
   const badge = $('vnNoteCompleteBadge');
   if (badge) badge.hidden = !note.complete;
+  /* v2.7 — 관찰 노트 상단 원형 눈금 클록(챕터 진행 7칸 · 관찰 추리 4칸 · 호감 게이지) */
+  const clocks = $('vnNoteClocks');
+  if (clocks) clocks.innerHTML = clockStripHtml(cid, 'note');
   syncNoteTabs();
   const isGloss = noteTab === 'glossary';
   const sub = $('vnNoteSub');

@@ -345,6 +345,10 @@
   .fb-eyebrow { display: inline-block; font-size: 11px; font-weight: 800; color: var(--sky-deep); background: #fff; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(92,184,245,0.35); }
   .fb-hero h2 { font-family: "Jua", "Pretendard", sans-serif; font-size: 22px; margin: 6px 0 3px; }
   .fb-hero p { margin: 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.55; max-width: 560px; }
+  /* v2.7 — 제보 안내 소제목(의견 · 버그 제보)으로 입점 안내와 시각적으로 분리 */
+  .fb-guide { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin-top: 5px; }
+  .fb-hero .fb-guide-label { flex: 0 0 auto; margin: 0; font-family: inherit; font-size: 11.5px; font-weight: 800; line-height: 1.4; letter-spacing: -0.01em; color: var(--pink-deep); background: #fff; border: 1px solid rgba(244,134,176,0.45); border-radius: 999px; padding: 2px 9px; }
+  .fb-hero .fb-guide p { flex: 1 1 100%; }
   .fb-write-btn { flex-shrink: 0; }
   .fb-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
   .fb-stat { border: 1.5px solid rgba(255,255,255,0.92); background: rgba(255,255,255,0.84); border-radius: 16px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font-family: inherit; color: var(--ink); box-shadow: 0 6px 16px rgba(37,125,192,0.08); transition: transform 0.12s ease; }
@@ -428,7 +432,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_6">
+<link rel="stylesheet" href="css/vn.css?v=v2_7">
 </head>
 <body>
 <div class="app">
@@ -888,7 +892,11 @@
       <div class="fb-hero-txt">
         <span class="fb-eyebrow">이야기를 만들며 발견한 것을 알려 주세요</span>
         <h2>오류 제보 · 건의 게시판</h2>
-        <p>오타·대사 오류, 작동 버그, 이미지·소리 문제, 아이디어 무엇이든 남겨 주세요. 접수된 글에는 관리자 답변과 처리 상태가 같은 게시글에 표시돼요.</p>
+        <!-- v2.7 — 제보 안내 소제목(의견 · 버그 제보) + 한 줄 안내로 정리 -->
+        <div class="fb-guide">
+          <h3 class="fb-guide-label">의견 · 버그 제보</h3>
+          <p>오타·대사 오류, 작동 버그, 이미지·소리 문제, 아이디어까지 무엇이든 가볍게 남겨 주세요. 접수된 글에는 같은 게시글에 관리자 답변과 처리 상태가 보여요.</p>
+        </div>
       </div>
       <button class="btn sm fb-write-btn" id="fbScrollFormBtn" type="button">✍ 제보 글쓰기</button>
     </div>
@@ -987,6 +995,8 @@
           </div>
           <button class="vn-icon-btn" id="vnNoteClose" type="button" aria-label="닫기">✕</button>
         </div>
+        <!-- v2.7 — 관찰 노트 상단 원형 눈금 SVG 클록 (챕터 진행 7칸 · 관찰 추리 4칸 · 호감 게이지) -->
+        <div class="note-clocks" id="vnNoteClocks"></div>
         <div class="note-tabs" role="tablist" aria-label="관찰 노트 탭">
           <button class="note-tab active" id="noteTabDeduce" type="button" role="tab" aria-selected="true" aria-controls="vnNoteBody" data-note-tab="deduce">🔎 추리</button>
           <button class="note-tab" id="noteTabGlossary" type="button" role="tab" aria-selected="false" aria-controls="vnNoteBody" data-note-tab="glossary">📖 용어집</button>
@@ -1063,7 +1073,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_6"></script>
-<script type="module" src="js/app.js?v=v2_6"></script>
+<script type="module" src="js/audio.js?v=v2_7"></script>
+<script type="module" src="js/app.js?v=v2_7"></script>
 </body>
 </html>

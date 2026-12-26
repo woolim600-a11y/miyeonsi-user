@@ -1098,3 +1098,53 @@ html[data-vn-dlg="light"] .vn-stage.tone-warm .dialogue::before { opacity: .6; }
   .gloss-cards { grid-template-columns: 1fr; }
   .gloss-world { font-size: 16px; }
 }
+
+/* ============================================================
+   v2.7 — 원형 눈금 SVG 클록 게이지 (백로그 #52 · Citizen Sleeper)
+   ① 챕터 진행 클록(7칸) ② 관찰 추리 클록(4칸 · 4/4 금빛 글로우) ③ 호감 게이지(연속 링)
+   호감도 구간(data-band: low/mid/high)이 세 링 색을 함께 바꾼다(연동) · prefers-reduced-motion 존중
+   ============================================================ */
+.clk-strip {
+  --clk-on: #8fd0ff; --clk-glow: rgba(143,208,255,.5);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: start;
+}
+.clk-strip[data-band="mid"] { --clk-on: #f7a8d0; --clk-glow: rgba(247,168,208,.5); }
+.clk-strip[data-band="high"] { --clk-on: #ff6fa8; --clk-glow: rgba(255,111,168,.6); }
+.clk-status { margin: 0 0 10px; padding: 12px 8px 10px; border-radius: 18px; background: linear-gradient(160deg, rgba(255,255,255,.085), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.13); }
+.clk-note { margin: 8px 18px 0; padding: 10px 6px 9px; border-radius: 16px; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.11); }
+.clk-item { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.clk-ring { position: relative; width: 78px; height: 78px; }
+.clk-status .clk-ring { width: 88px; height: 88px; }
+.clk-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.clk-seg { fill: none; stroke: rgba(255,255,255,.13); stroke-width: 7; transition: stroke .45s ease, filter .45s ease; }
+.clk-seg.on { stroke: var(--clk-on); filter: drop-shadow(0 0 2.4px var(--clk-glow)); }
+.clk-track { fill: none; stroke: rgba(255,255,255,.13); stroke-width: 7; }
+.clk-aff-arc { fill: none; stroke: var(--clk-on); stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 2.6px var(--clk-glow)); transition: stroke .45s ease; }
+.clk-aff-arc.full { stroke-linecap: butt; }
+.clk-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 1px; line-height: 1; pointer-events: none; }
+.clk-center b { font-family: "Jua", "Pretendard", sans-serif; font-weight: 400; font-size: 22px; color: #fff; letter-spacing: .01em; }
+.clk-center i { font-style: normal; font-size: 11px; font-weight: 800; color: #9fb3d1; }
+.clk-status .clk-center b { font-size: 25px; }
+.clk-label { font-size: 11px; font-weight: 800; color: #cfe0fa; line-height: 1.35; white-space: nowrap; }
+.clk-sub { font-size: 10.5px; font-weight: 700; color: #8ea3c4; line-height: 1.35; white-space: nowrap; }
+.clk-aff .clk-center b { color: #ffc0dc; }
+.clk-strip[data-band="high"] .clk-aff .clk-center b { color: #ffd76e; }
+/* 관찰 추리 클록 4/4 완독 — 금빛 글로우 */
+.clk-deduce.is-complete .clk-seg.on { stroke: #f6c453; filter: drop-shadow(0 0 3.4px rgba(246,196,83,.8)); }
+.clk-deduce.is-complete .clk-center b { color: #ffd76e; }
+.clk-deduce.is-complete .clk-sub { color: #ffd76e; }
+.clk-deduce.is-complete .clk-ring::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; box-shadow: 0 0 16px 2px rgba(246,196,83,.38); animation: clkGoldPulse 2.6s ease-in-out infinite; pointer-events: none; }
+@keyframes clkGoldPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (max-width: 480px) {
+  .clk-note { margin: 8px 12px 0; padding: 9px 4px 8px; }
+  .clk-status { padding: 10px 4px 9px; }
+  .clk-ring, .clk-status .clk-ring { width: 68px; height: 68px; }
+  .clk-center b { font-size: 19px; }
+  .clk-status .clk-center b { font-size: 21px; }
+  .clk-label { font-size: 10.5px; }
+  .clk-sub { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clk-seg, .clk-aff-arc { transition: none; }
+  .clk-deduce.is-complete .clk-ring::after { animation: none; opacity: .85; }
+}
