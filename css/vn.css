@@ -212,6 +212,23 @@
 .aff-chip .heart { color: #ff86b4; font-size: 12px; }
 .aff-chip .aff-track { width: 62px; height: 7px; border-radius: 999px; background: rgba(255,255,255,.26); overflow: hidden; }
 .aff-chip .aff-bar { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ffd3e4, #ff5c9c); transition: width .35s ease; }
+/* v2.10 — 호감도 20단위 5단계 온도 라벨(경계 · 낯섦 · 호기심 · 친근 · 설렘) */
+.aff-chip .aff-tier {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22);
+  font-size: 10.5px; font-weight: 800; letter-spacing: -.01em; line-height: 1; white-space: nowrap;
+  transition: background .25s ease, border-color .25s ease, color .25s ease;
+}
+.aff-chip[data-aff-tier="1"] .aff-bar { background: linear-gradient(90deg, #b8c7dc, #7f93b0); }
+.aff-chip[data-aff-tier="1"] .aff-tier { color: #cfe0ff; background: rgba(126,160,210,.26); border-color: rgba(160,195,240,.4); }
+.aff-chip[data-aff-tier="2"] .aff-bar { background: linear-gradient(90deg, #cfd9e8, #8fa4c0); }
+.aff-chip[data-aff-tier="2"] .aff-tier { color: #dbe6f7; background: rgba(150,170,200,.24); border-color: rgba(190,205,230,.36); }
+.aff-chip[data-aff-tier="3"] .aff-bar { background: linear-gradient(90deg, #ffe6b8, #ffb35c); }
+.aff-chip[data-aff-tier="3"] .aff-tier { color: #ffe3b0; background: rgba(255,180,90,.22); border-color: rgba(255,200,120,.42); }
+.aff-chip[data-aff-tier="4"] .aff-bar { background: linear-gradient(90deg, #ffd3e4, #ff7fa8); }
+.aff-chip[data-aff-tier="4"] .aff-tier { color: #ffd9e8; background: rgba(255,130,170,.22); border-color: rgba(255,160,195,.44); }
+.aff-chip[data-aff-tier="5"] .aff-bar { background: linear-gradient(90deg, #ffc2dd, #ff4f96, #ffb86b); }
+.aff-chip[data-aff-tier="5"] .aff-tier { color: #fff; background: linear-gradient(135deg, rgba(255,95,150,.55), rgba(255,180,110,.42)); border-color: rgba(255,190,210,.7); box-shadow: 0 0 10px rgba(255,120,170,.35); }
 .compat-chip.on-dark { background: rgba(255,255,255,.92); }
 .vn-icon-btn {
   width: 34px; height: 34px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28);
@@ -651,6 +668,7 @@
   /* 터치 영역 보강 — HUD 칩·아이콘 버튼·추리 선택지·보조 버튼 최소 34~44px */
   .hud-chip { height: 34px; padding: 0 10px; font-size: 11px; }
   .aff-chip .aff-track { width: 48px; }
+  .aff-chip .aff-tier { height: 18px; padding: 0 6px; font-size: 9.5px; }
   .place-chip { max-width: 34vw; }
   .vn-bottom { padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
   .dialogue { padding: 15px 14px 10px; min-height: 100px; border-radius: 18px; }

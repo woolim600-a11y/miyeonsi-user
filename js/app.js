@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_9";
-import { HARU_STORY } from "./story-haru.js?v=v2_9";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_9";
-import { vnAudio } from "./audio.js?v=v2_9";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_9";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_9";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_9";
+} from "./defaults.js?v=v2_10";
+import { HARU_STORY } from "./story-haru.js?v=v2_10";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_10";
+import { vnAudio } from "./audio.js?v=v2_10";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_10";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_10";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_10";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -776,7 +776,7 @@ function renderPovAlbum() {
         <div class="pov-body">
           <div class="pov-top"><span class="pov-ch">${esc(chLabel)}</span><span class="pov-open">💭 열람 가능</span></div>
           <div class="pov-title">${esc(card.title)}</div>
-          <div class="pov-preview">1인칭 속마음 독백 · ${card.lines.length}줄</div>
+          <div class="pov-preview">1인칭 속마음 독백 · ${povLinesOf(card, cid).length}줄</div>
         </div>
         <span class="pov-arrow" aria-hidden="true">›</span>
       </button>`;
@@ -825,7 +825,8 @@ function openPovReader(idx) {
   markPovXRead(card.id);
   const tEl = $('vnPovReaderTitle'); if (tEl) tEl.textContent = card.title;
   const lEl = $('vnPovReaderLines');
-  if (lEl) lEl.innerHTML = card.lines.map((l, i) => `<p class="pov-line"><span class="pov-line-no">${String(i + 1).padStart(2, '0')}</span>${esc(l)}</p>`).join('');
+  const pLines = povLinesOf(card, cid);
+  if (lEl) lEl.innerHTML = pLines.map((l, i) => `<p class="pov-line"><span class="pov-line-no">${String(i + 1).padStart(2, '0')}</span>${esc(l)}</p>`).join('');
   // 이전/다음 — 해금된 카드 사이에서만 이동
   const unlockedIdx = st.items.map((x, i) => x.unlocked ? i : -1).filter(i => i >= 0);
   const at = unlockedIdx.indexOf(idx);
@@ -1067,7 +1068,7 @@ function renderStatusDash() {
   body.innerHTML = `
     <div class="stat-clocks" id="statClocks">${clockStripHtml(cid, 'status')}</div>
     <div class="stat-aff">
-      <div class="stat-aff-top"><span>현재 호감도</span><b>${aff}%</b></div>
+      <div class="stat-aff-top"><span>현재 호감도 · ${esc(getAffectionTier(aff).mark)} ${esc(getAffectionTier(aff).name)}</span><b>${aff}%</b></div>
       <div class="stat-aff-track"><div class="stat-aff-fill" style="width:${aff}%"></div></div>
       <div class="stat-aff-sub">♥ ${esc(c.name)} · 상성 ${m.mbti ? `${esc(compat.tone)} · ${esc(compat.diff)} (${esc(m.mbti)})` : '미설정'}</div>
     </div>
@@ -2765,6 +2766,55 @@ function floatAff(delta) {
 }
 
 /* ---------- MBTI 상성 · 호감도 ---------- */
+/* ---------- v2.10 호감도 20단위 5단계 온도차 대사 시스템 ----------
+   구간: 0~19 경계(Lv.1) · 20~39 낯섦(Lv.2) · 40~59 호기심(Lv.3) · 60~79 친근(Lv.4) · 80~100 설렘(Lv.5)
+   - line.tone = { 1: '…', 2: '…', 3: '…', 4: '…', 5: '…' } 가 있으면 현재 호감도 구간의 대사로 바꿔 보여 준다.
+   - 대사(lines·react·silence) · 히든 대사(hiddenLine) · 속마음 카드(card.tone) 공통 지원. 변주가 없으면 기존 text 그대로.
+   - 말투 기준(극야=반말 · 쿄돌=존댓말 · 속마음=1인칭 반말)은 모든 변주에서 그대로 지킨다. */
+const AFFECTION_TIERS = [
+  { level: 1, key: 'boundary', name: '경계', mark: '🧊', min: 0, max: 19, hint: '단답 · 예의 바른 벽' },
+  { level: 2, key: 'awkward', name: '낯섦', mark: '🌫️', min: 20, max: 39, hint: '조심스러운 존댓말 · 거리 유지' },
+  { level: 3, key: 'curious', name: '호기심', mark: '🌤️', min: 40, max: 59, hint: '살짝 풀린 말투 · 먼저 묻는 관심' },
+  { level: 4, key: 'close', name: '친근', mark: '🍂', min: 60, max: 79, hint: '다정·편안 · 농담과 챙김' },
+  { level: 5, key: 'flutter', name: '설렘', mark: '💗', min: 80, max: 100, hint: '상냥한 애정 · 특별한 여운' }
+];
+function getAffectionTier(aff) {
+  const v = Math.max(0, Math.min(100, Math.floor(Number(aff) || 0)));
+  const t = AFFECTION_TIERS.find(x => v >= x.min && v <= x.max) || AFFECTION_TIERS[0];
+  return { level: t.level, key: t.key, name: t.name, mark: t.mark, min: t.min, max: t.max, hint: t.hint };
+}
+function affectionTierOf(cid = activeCharId) {
+  const p = (typeof ensureProg === 'function') ? ensureProg(cid) : null;
+  return getAffectionTier(p ? p.aff : 20);
+}
+function toneVariantText(item, tier) {
+  if (item == null) return '';
+  const base = typeof item === 'string' ? item : (item.text || '');
+  if (typeof item === 'string' || !item.tone || typeof item.tone !== 'object') return base;
+  const lv = (tier && typeof tier === 'object') ? tier.level : Number(tier);
+  const pick = item.tone[lv] ?? item.tone[String(lv)] ?? item.tone.default;
+  return (typeof pick === 'string' && pick.trim()) ? pick : base;
+}
+function resolveToneLine(line, cid = activeCharId, tier) {
+  if (!line || typeof line !== 'object' || !line.tone) return line;
+  const tr = tier || affectionTierOf(cid);
+  const txt = toneVariantText(line, tr);
+  return (txt && txt !== line.text) ? { ...line, text: txt } : line;
+}
+function resolveToneLines(list, cid = activeCharId, tier) {
+  if (!Array.isArray(list)) return list;
+  if (!list.some(l => l && typeof l === 'object' && l.tone)) return list;
+  const tr = tier || affectionTierOf(cid);
+  return list.map(l => resolveToneLine(l, cid, tr));
+}
+function povLinesOf(card, cid = activeCharId) {
+  if (!card) return [];
+  const base = Array.isArray(card.lines) ? card.lines : [];
+  if (!card.tone || typeof card.tone !== 'object') return base;
+  const tr = affectionTierOf(cid);
+  const pick = card.tone[tr.level] ?? card.tone[String(tr.level)];
+  return (Array.isArray(pick) && pick.length) ? pick : base;
+}
 function applyAff(p, delta) {
   const compat = compatOf(getMeta().mbti, activeCharId);
   let d = Number(delta) || 0;
@@ -3692,6 +3742,17 @@ function renderStory(c) {
   $('sceneLabel').textContent = sc.place || '';
   $('affinityFill').style.width = `${Math.max(0, Math.min(100, p.aff))}%`;
   $('affinityText').textContent = p.aff;
+  // v2.10 — HUD 호감도 5단계 온도 라벨(경계 · 낯섦 · 호기심 · 친근 · 설렘)
+  const affTier = getAffectionTier(p.aff);
+  const affChipEl = $('affinityFill')?.closest('.aff-chip');
+  if (affChipEl) { affChipEl.dataset.affTier = String(affTier.level); affChipEl.title = `호감도 ${affTier.min}~${affTier.max} · ${affTier.name} (${affTier.hint})`; }
+  const affTierEl = $('affinityTier');
+  if (affTierEl) {
+    affTierEl.textContent = `${affTier.mark} ${affTier.name}`;
+    affTierEl.dataset.level = String(affTier.level);
+    affTierEl.dataset.tier = affTier.key;
+    affTierEl.title = `호감도 ${affTier.min}~${affTier.max} · ${affTier.hint}`;
+  }
   const chip = $('compatChip');
   chip.textContent = m.mbti ? `상성: ${compat.tone} · ${compat.diff}` : '상성 미설정';
   chip.className = `compat-chip compat-${m.mbti ? compat.tone : '미설정'} on-dark`;
@@ -3706,7 +3767,8 @@ function renderStory(c) {
     const hk = `${scId}:${hl.id}`;
     if (!vnHiddenSeen.has(hk)) { vnHiddenSeen.add(hk); vnAudio.playSfx('hidden'); vnPulse('hidden'); }
     if (unlocked) {
-      hn.innerHTML = `<span class="hb-text">📖 히든 대사 — “${esc(hl.text)}”<small>해금 완료 · 「${esc(hl.label)}」</small></span>`;
+      const hlText = toneVariantText(hl, getAffectionTier(p.aff));
+      hn.innerHTML = `<span class="hb-text">📖 히든 대사 — “${esc(hlText)}”<small>해금 완료 · 「${esc(hl.label)}」</small></span>`;
     } else {
       hn.innerHTML = `<span class="hb-text">✨ 랜덤 히든 대사 등장 — 「${esc(hl.label)}」<small>슬레이트 ${HIDDEN_LINE_COST}개로 해금하면 호감도 보너스 + 카드 확률 상승</small></span><button class="btn sm special" id="unlockHiddenBtn">슬레이트 ${HIDDEN_LINE_COST}개 해금</button>`;
       const ub = $('unlockHiddenBtn');
@@ -4015,9 +4077,10 @@ function expireChoiceTimer() {
 function triggerSilence(cid, scId, sc) {
   // 침묵으로 장면을 마치기 때문에 마지막으로 보던 줄도 읽음으로 기록한다 (v2.9)
   if (cid === activeCharId) markCurrentLineRead();
+  const silTier = affectionTierOf(cid);
   vnSilence = {
     cid, scId,
-    lines: sc.silence.lines.map(l => ({ who: l.who, text: l.text })),
+    lines: sc.silence.lines.map(l => ({ who: l.who, text: toneVariantText(l, silTier) })),
     idx: 0,
     next: sc.silence.next || sc.next || null,
     aff: Number(sc.silence.aff || 0)
@@ -4163,11 +4226,13 @@ function effectiveLines(sc, cid = activeCharId) {
     const bt = sc.mbtiBranch.lines[key];
     if (bt) base.splice(Math.min(sc.mbtiBranch.at ?? 0, base.length), 0, { who: (getChar(cid)?.name) || charExpr(cid).name, text: bt, branch: true });
   }
-  return base;
+  // v2.10 — 현재 호감도 구간(5단계)에 맞는 온도차 대사로 치환
+  return resolveToneLines(base, cid);
 }
 /* 선택지 후속 반응(관찰 선택지) — 짧은 대사 줄을 장면처럼 보여 준 뒤 다음 장면으로 */
 function startReact(cid, scId, ch) {
-  const lines = (ch.react || []).filter(Boolean).map(l => ({ who: l.who, text: l.text, clue: l.clue }));
+  const reactTier = affectionTierOf(cid);
+  const lines = (ch.react || []).filter(Boolean).map(l => ({ who: l.who, text: toneVariantText(l, reactTier), clue: l.clue }));
   if (!lines.length) { goScene(cid, ch.next); return; }
   vnSilence = { cid, scId, kind: 'react', lines, idx: 0, next: ch.next, aff: 0 };
   vnAudio.playSfx('advance');

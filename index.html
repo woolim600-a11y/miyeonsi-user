@@ -459,7 +459,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_9">
+<link rel="stylesheet" href="css/vn.css?v=v2_10">
 </head>
 <body>
 <div class="app">
@@ -586,7 +586,7 @@
           <button class="hud-chip hud-reset-btn" id="vnResetTopBtn" type="button" title="스토리 진행과 세이브 슬롯을 모두 초기화">↺ 처음부터 다시하기</button>
         </div>
         <div class="hud-right">
-          <div class="hud-chip aff-chip"><span class="heart">♥</span><div class="aff-track"><div class="aff-bar" id="affinityFill" style="width:20%;"></div></div><span id="affinityText">20</span></div>
+          <div class="hud-chip aff-chip" data-aff-tier="2"><span class="heart">♥</span><div class="aff-track"><div class="aff-bar" id="affinityFill" style="width:20%;"></div></div><span id="affinityText">20</span><span class="aff-tier" id="affinityTier" data-level="2" data-tier="awkward" title="호감도 20~39 · 낯섦">🌫️ 낯섦</span></div>
           <span class="compat-chip on-dark" id="compatChip">상성 미설정</span>
           <span class="hud-chip coin-chip">🪙 <b id="vnCoinHud">0</b></span>
           <span class="hud-chip slate-chip">🎟 <b id="vnSlateHud">0</b></span>
@@ -1110,7 +1110,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_9"></script>
-<script type="module" src="js/app.js?v=v2_9"></script>
+<script type="module" src="js/audio.js?v=v2_10"></script>
+<script type="module" src="js/app.js?v=v2_10"></script>
 </body>
 </html>

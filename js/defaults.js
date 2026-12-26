@@ -187,11 +187,11 @@ export const VOICE_CLIPS = [
 
 /* ---------- 쿄돌 보이스 샵 (샘플 오디오 · 10초당 슬레이트 1개 자동 계산) ---------- */
 export const KYODOL_VOICE_CLIPS = [
-  { id: 'kyodol_v1', charId: 'kyodol', title: '가을 도서관 첫 멘트', seconds: 12, src: 'assets/voice-short.mp3', caption: '…오늘도 너를 위해 책 한 권 접어 뒀어.' },
-  { id: 'kyodol_v2', charId: 'kyodol', title: '낙엽 내음 속 한마디', seconds: 25, src: 'assets/voice-long.mp3', caption: '가을 냄새가 나면, 제일 먼저 네가 떠올라.' },
-  { id: 'kyodol_v3', charId: 'kyodol', title: '커피 한 잔 건네기', seconds: 20, src: 'assets/voice-short.mp3', caption: '한 잔 탔어. …네 몫도 같이. 조금 연하게.', preview: true },
-  { id: 'kyodol_v4', charId: 'kyodol', title: '생일 축하 멘트', seconds: 14, src: 'assets/voice-short.mp3', caption: '생일 축하해. 오늘만큼은 네가 주인공이야.', preview: true },
-  { id: 'kyodol_v5', charId: 'kyodol', title: '30초 풀버전 · 가을 끝의 약속', seconds: 30, src: 'assets/voice-long.mp3', caption: '단풍이 다 질 때까지, 내 옆자리에 있어 줄래?', preview: true }
+  { id: 'kyodol_v1', charId: 'kyodol', title: '가을 도서관 첫 멘트', seconds: 12, src: 'assets/voice-short.mp3', caption: '…오늘도 그쪽을 위해 책 한 권 접어 뒀어요.' },
+  { id: 'kyodol_v2', charId: 'kyodol', title: '낙엽 내음 속 한마디', seconds: 25, src: 'assets/voice-long.mp3', caption: '가을 냄새가 나면, 제일 먼저 그쪽이 떠올라요.' },
+  { id: 'kyodol_v3', charId: 'kyodol', title: '커피 한 잔 건네기', seconds: 20, src: 'assets/voice-short.mp3', caption: '한 잔 탔어요. …그쪽 몫도 같이요. 조금 연하게.', preview: true },
+  { id: 'kyodol_v4', charId: 'kyodol', title: '생일 축하 멘트', seconds: 14, src: 'assets/voice-short.mp3', caption: '생일 축하해요. 오늘만큼은 그쪽이 주인공이에요.', preview: true },
+  { id: 'kyodol_v5', charId: 'kyodol', title: '30초 풀버전 · 가을 끝의 약속', seconds: 30, src: 'assets/voice-long.mp3', caption: '단풍이 다 질 때까지, 제 옆자리에 있어 줄래요?', preview: true }
 ];
 export const ALL_VOICE_CLIPS = [...VOICE_CLIPS, ...KYODOL_VOICE_CLIPS];
 export function voiceClipById(id) { return ALL_VOICE_CLIPS.find(v => v.id === id) || null; }
@@ -252,7 +252,7 @@ export const DEFAULT_CHARS = [
     entryCost: 1,
     clueCost: 1,
     description: '폐쇄를 앞둔 구 서고의 책을 기록하는 3학년 도우미. 사람 좋은 웃음, 기록에 대한 집착, 그리고 남 앞에서 또박또박 읽는 게 아직 어려운 목소리.',
-    quote: '기록은 정확해야 해요. 나중에 누가 읽을 거니까. …누가 읽을지는, 모르지만요.',
+    quote: '기록은 정확해야 해요. 나중에 누가 읽을 거니까요. …누가 읽을지는, 모르지만요.',
     avatar: 'assets/kyodol-default.png?v=kyodol7',
     normalBg: 'assets/bg-autumn-library.png?v=kyodol7',
     rooftopBg: 'assets/bg-rooftop.png',
@@ -266,8 +266,8 @@ export const DEFAULT_CHARS = [
       { id: 'kyodol_v2', title: '낙엽 내음 속 한마디', seconds: 25, src: 'assets/voice-long.mp3' }
     ],
     scenes: [
-      { bg: 'normal', place: '도서관 문 앞 복도', speaker: '쿄돌', text: '어, 딱 맞춰 왔네. 마침 추천 도서 카드를 쓰다가 네 생각이 났어.' },
-      { bg: 'rooftop', place: '해 질 녘의 옥상', speaker: '쿄돌', text: '이 가을을, 네 이름과 함께 책갈피에 끼워 두고 싶어.', isEnd: true }
+      { bg: 'normal', place: '도서관 문 앞 복도', speaker: '쿄돌', text: '어, 딱 맞춰 오셨네요. 마침 추천 도서 카드를 쓰다가 그쪽 생각이 났어요.' },
+      { bg: 'rooftop', place: '해 질 녘의 옥상', speaker: '쿄돌', text: '이 가을을, 그쪽 이름과 함께 책갈피에 끼워 두고 싶어요.', isEnd: true }
     ],
     sortOrder: 2
   }
