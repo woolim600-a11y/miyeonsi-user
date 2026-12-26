@@ -2773,7 +2773,7 @@ function floatAff(delta) {
    - 말투 기준(극야=반말 · 쿄돌=존댓말 · 속마음=1인칭 반말)은 모든 변주에서 그대로 지킨다. */
 const AFFECTION_TIERS = [
   { level: 1, key: 'boundary', name: '경계', mark: '🧊', min: 0, max: 19, hint: '단답 · 예의 바른 벽' },
-  { level: 2, key: 'awkward', name: '낯섦', mark: '🌫️', min: 20, max: 39, hint: '조심스러운 존댓말 · 거리 유지' },
+  { level: 2, key: 'awkward', name: '낯섦', mark: '🌫️', min: 20, max: 39, hint: '조심스러운 태도 · 거리 유지' },
   { level: 3, key: 'curious', name: '호기심', mark: '🌤️', min: 40, max: 59, hint: '살짝 풀린 말투 · 먼저 묻는 관심' },
   { level: 4, key: 'close', name: '친근', mark: '🍂', min: 60, max: 79, hint: '다정·편안 · 농담과 챙김' },
   { level: 5, key: 'flutter', name: '설렘', mark: '💗', min: 80, max: 100, hint: '상냥한 애정 · 특별한 여운' }
