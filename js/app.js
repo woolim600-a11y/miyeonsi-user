@@ -3616,6 +3616,10 @@ function renderStory(c) {
     const cards = (p.lastRewards || []).map(id => cardById(id)).filter(Boolean);
     const lc = loadLastChoice(c.id); // v2.8 — 직전 선택지로 되감기 스냅샷 (없으면 버튼 숨김)
     endEl.style.display = 'block';
+    // v2.8 — 모바일에서 상단 HUD(2~3줄)가 엔딩 배지·제목을 가리지 않도록 HUD 아래부터 카드를 시작한다
+    const hudEl = document.querySelector('.vn-hud');
+    const hudBottom = hudEl ? Math.round(hudEl.getBoundingClientRect().bottom) : 0;
+    if (hudBottom > 0) endEl.style.setProperty('--end-card-top', `${Math.max(0, hudBottom - 4)}px`);
     endEl.innerHTML = `
       <div class="ending-card">
         <span class="ec-type t-${typeKey}">${esc(rankKey)} 엔딩 · ${esc(e.icon)}</span>
