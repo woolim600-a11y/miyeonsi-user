@@ -183,6 +183,12 @@ function playSfx(name) {
       tone(t + 0.02, 659.25, 1.1, 0.03, 'sine');
       tone(t + 0.04, 783.99, 1.2, 0.028, 'sine');
       break;
+    case 'crystal': // v2.12 선택 결과 크리스탈 — 반짝이는 아르페지오
+      tone(t, 1046.5, 0.18, 0.03, 'sine');
+      tone(t + 0.06, 1318.5, 0.2, 0.028, 'sine');
+      tone(t + 0.12, 1568, 0.24, 0.026, 'sine');
+      tone(t + 0.19, 2093, 0.34, 0.022, 'sine');
+      break;
     case 'ending': // 엔딩 전환 — 여운 있는 코드
       tone(t, 392, 1.5, 0.04, 'triangle');
       tone(t + 0.05, 493.88, 1.5, 0.036, 'triangle');

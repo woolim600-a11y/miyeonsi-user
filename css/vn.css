@@ -368,6 +368,62 @@
   animation: affFloatUp 1.2s cubic-bezier(.22,.8,.36,1) both;
 }
 .aff-float.down { color: #bcd2ff; border-color: rgba(140,170,255,.5); box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 18px rgba(120,150,255,.3); }
+/* ---------- v2.12 선택 결과 크리스탈 (Right Choice Indicator) ---------- */
+.choice-crystal-layer { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.choice-crystal {
+  position: absolute; right: 16px; max-width: calc(100vw - 24px);
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px 8px 10px; border-radius: 14px;
+  background: rgba(10,18,38,.74); border: 1px solid rgba(143,208,255,.58); color: #eaf4ff;
+  box-shadow: 0 8px 22px rgba(0,0,0,.32), 0 0 22px rgba(120,190,255,.32);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  animation: crystalPop 2.2s cubic-bezier(.22,.8,.36,1) both;
+}
+.choice-crystal.char-kyodol { border-color: rgba(246,196,83,.62); box-shadow: 0 8px 22px rgba(0,0,0,.32), 0 0 22px rgba(246,196,83,.34); }
+.choice-crystal .cc-gem { font-size: 22px; line-height: 1; color: #9bd4ff; text-shadow: 0 0 14px rgba(120,190,255,.9); }
+.choice-crystal.char-kyodol .cc-gem { color: #ffd879; text-shadow: 0 0 14px rgba(246,196,83,.9); }
+.choice-crystal .cc-text { display: flex; flex-direction: column; line-height: 1.2; }
+.choice-crystal .cc-text b { font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+.choice-crystal .cc-text small { font-size: 10px; font-weight: 700; color: #a9c3e6; }
+.choice-crystal.char-kyodol .cc-text small { color: #d9c08a; }
+@keyframes crystalPop {
+  0% { opacity: 0; transform: translateY(-6px) scale(.82) rotate(-8deg); }
+  12% { opacity: 1; transform: translateY(0) scale(1.08) rotate(0deg); }
+  24% { transform: scale(.98); }
+  78% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-8px) scale(.96); }
+}
+/* ---------- v2.12 호감도 온도 전환 배너 ---------- */
+.tier-shift-banner {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px 12px; border-radius: 14px;
+  background: rgba(12,22,44,.82); border: 1px solid rgba(247,168,208,.55); color: #f6f9ff;
+  box-shadow: 0 8px 22px rgba(0,0,0,.28), 0 0 20px rgba(247,168,208,.22);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.tier-shift-banner[hidden] { display: none; }
+.tier-shift-banner.down { border-color: rgba(143,208,255,.55); box-shadow: 0 8px 22px rgba(0,0,0,.28), 0 0 20px rgba(143,208,255,.2); }
+.tier-shift-banner .ts-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tier-shift-banner .ts-temp { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; }
+.tier-shift-banner .ts-arrow { font-size: 10px; color: #ffd479; }
+.tier-shift-banner.down .ts-arrow { color: #8fd0ff; }
+.tier-shift-banner .ts-tag { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.12); white-space: nowrap; }
+.tier-shift-banner.up .ts-tag { color: #ffd6e7; }
+.tier-shift-banner.down .ts-tag { color: #bcd2ff; }
+.tier-shift-banner .ts-line { font-size: 12px; font-weight: 700; color: #e8f0ff; line-height: 1.45; }
+.tier-shift-banner .ts-hint { font-size: 10.5px; font-weight: 600; color: #93a9c9; }
+.tier-shift-banner.show { animation: tierShiftIn .42s cubic-bezier(.22,.8,.36,1) both; }
+@keyframes tierShiftIn { 0% { opacity: 0; transform: translateY(6px) scale(.98); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .choice-crystal { animation: none; }
+  .tier-shift-banner.show { animation: none; }
+}
+@media (max-width: 480px) {
+  .choice-crystal { right: 10px; padding: 6px 10px 6px 8px; gap: 6px; }
+  .choice-crystal .cc-gem { font-size: 19px; }
+  .tier-shift-banner { padding: 7px 10px; }
+  .tier-shift-banner .ts-temp { font-size: 11.5px; }
+  .tier-shift-banner .ts-line { font-size: 11.5px; }
+}
 /* 호감도 하트 팝 — 칩의 하트에서 작은 하트가 부채꼴로 퍼지며 사라진다 */
 .aff-heart {
   position: absolute; line-height: 1; pointer-events: none; user-select: none;

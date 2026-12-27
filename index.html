@@ -461,7 +461,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_11">
+<link rel="stylesheet" href="css/vn.css?v=v2_12">
 </head>
 <body>
 <div class="app">
@@ -600,10 +600,14 @@
       <div class="sprite-wrap"><img class="sprite vn-sprite--alpha" id="vnSprite" src="assets/geukya-default.png?v=geukya5" alt="극야"></div>
       <div class="vn-fx-layer" id="vnFxLayer" aria-hidden="true"></div>
       <div class="aff-float-layer" id="affFloatLayer" aria-hidden="true"></div>
+      <!-- v2.12 선택 결과 크리스탈 (Right Choice Indicator) — TRUE에 한 걸음 가까워지는 선택 직후 우측 상단에 반짝인다 -->
+      <div class="choice-crystal-layer" id="choiceCrystalLayer"></div>
 
       <div id="endingContainer" style="display:none;"></div>
 
       <div class="vn-bottom">
+        <!-- v2.12 호감도 온도 전환 배너 — 20단위 5단계 구간을 넘나들 때 잠깐 표시 -->
+        <div class="tier-shift-banner" id="tierShiftBanner" role="status" aria-live="polite" hidden></div>
         <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
         <!-- 하이라이트 장면 전용 선택지 타이머(7초) — 일반 선택지에서는 hidden -->
         <div class="choice-timer" id="choiceTimer" role="timer" aria-live="off" aria-label="선택지 타이머" hidden>
@@ -781,6 +785,13 @@
               <div class="set-hint">켜면 SKIP이 이미 읽은 대사만 빠르게 넘기고, 처음 보는 대사가 나오면 자동으로 멈춰요. 끄면 모든 대사를 빠르게 넘겨요.</div>
             </div>
             <button type="button" class="set-toggle" id="setSmartSkip" aria-pressed="true">ON</button>
+          </section>
+          <section class="set-group set-mute-row">
+            <div>
+              <div class="set-label">✦ 선택 결과 크리스탈</div>
+              <div class="set-hint">켜면 TRUE에 한 걸음 가까워지는 선택(관찰 단서 · 기억 체크 정답 · 마지막 선택 · 진심 고백)을 고른 직후 화면 오른쪽 위에 크리스탈이 반짝여요. 끄면 표시 없이 플레이해요.</div>
+            </div>
+            <button type="button" class="set-toggle" id="setChoiceCrystal" aria-pressed="true">ON</button>
           </section>
           <section class="set-group">
             <div class="set-row"><span class="set-label">BGM 음량</span><span class="set-val" id="setBgmVolVal">80%</span></div>
@@ -1112,7 +1123,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_11"></script>
-<script type="module" src="js/app.js?v=v2_11"></script>
+<script type="module" src="js/audio.js?v=v2_12"></script>
+<script type="module" src="js/app.js?v=v2_12"></script>
 </body>
 </html>

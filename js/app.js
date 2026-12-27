@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_11";
-import { HARU_STORY } from "./story-haru.js?v=v2_11";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_11";
-import { vnAudio } from "./audio.js?v=v2_11";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_11";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_11";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_11";
+} from "./defaults.js?v=v2_12";
+import { HARU_STORY } from "./story-haru.js?v=v2_12";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_12";
+import { vnAudio } from "./audio.js?v=v2_12";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_12";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_12";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_12";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -854,7 +854,7 @@ const VN_SETTINGS_KEY = 'miyeonsi_settings_v1';
 const VN_FONT_SIZES = [100, 125, 150];
 const VN_SETTINGS_DEFAULT = {
   fontSize: 100, font: 'sans', dlgTheme: 'dark',
-  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false, choiceTimer: true, smartSkip: true
+  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false, choiceTimer: true, smartSkip: true, choiceCrystal: true
 };
 let vnSettings = { ...VN_SETTINGS_DEFAULT };
 function vnClamp(v, lo, hi, dflt) { const n = Number(v); if (!Number.isFinite(n)) return dflt; return Math.max(lo, Math.min(hi, n)); }
@@ -874,6 +874,7 @@ function loadVnSettings() {
       if (typeof o.muted === 'boolean') out.muted = o.muted;
       if (typeof o.choiceTimer === 'boolean') out.choiceTimer = o.choiceTimer;
       if (typeof o.smartSkip === 'boolean') out.smartSkip = o.smartSkip;
+      if (typeof o.choiceCrystal === 'boolean') out.choiceCrystal = o.choiceCrystal;
     }
   } catch (e) { console.warn('[miyeonsi] settings load', e); }
   vnSettings = out;
@@ -914,6 +915,8 @@ function renderSettingsValues() {
   if (ct) { const on = s.choiceTimer !== false; ct.classList.toggle('on', on); ct.textContent = on ? 'ON' : 'OFF'; ct.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   const ss = $('setSmartSkip');
   if (ss) { const on = s.smartSkip !== false; ss.classList.toggle('on', on); ss.textContent = on ? 'ON' : 'OFF'; ss.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  const ccr = $('setChoiceCrystal');
+  if (ccr) { const on = s.choiceCrystal !== false; ccr.classList.toggle('on', on); ccr.textContent = on ? 'ON' : 'OFF'; ccr.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 }
 function onVnSettingsChanged() { persistVnSettings(); applyVnSettings(); applyChoiceTimerSetting(); }
 /* ⚙ 설정의 ⏱ 선택지 타이머 ON/OFF를 지금 화면에 즉시 반영한다 (v2.6 · 백로그 #51)
@@ -2848,12 +2851,80 @@ function applyAff(p, delta) {
     if (compat.diff === '쉬움') d = Math.round(d * 1.1);
     else if (compat.diff === '어려움') d = Math.round(d * 0.8);
   }
+  const prevTier = getAffectionTier(p.aff);
   p.aff = Math.max(0, Math.min(100, (Number(p.aff) || 0) + d));
+  const nextTier = getAffectionTier(p.aff);
   if (d !== 0) {
     floatAff(d);
     if (d > 0) vnAudio.playSfx('affup');
   }
+  // v2.12 — 호감도가 20단위 5단계 구간을 넘나들면 온도 전환 배너로 알려 준다
+  if (d !== 0 && nextTier.level !== prevTier.level) announceTierShift(prevTier, nextTier);
   return p.aff;
+}
+
+/* ---------- v2.12 호감도 온도 전환 알림 (v2.10 5단계 온도차 확장 · 백로그 #84 안내) ----------
+   호감도가 20단위 구간(경계·낯섦·호기심·친근·설렘)을 넘나들면 .vn-bottom 상단 배너로 알려 준다.
+   배너 줄은 주인공 1인칭 반말(속마음 기준) — 캐릭터 말투와 충돌하지 않는다.
+   온도가 내려가도 벌점처럼 말하지 않고 “다음 대화에서 다시 녹일 수 있어요” 안내를 붙인다. */
+const TIER_SHIFT_LINES = {
+  up: { 2: '아직 낯설지만, 조금은 가까워졌다.', 3: '조금씩, 이 사람이 눈에 들어오기 시작한다.', 4: '이제는 편하게 말을 걸 수 있겠다.', 5: '…이 마음은, 숨기고 싶지 않다.' },
+  down: { 1: '…아직은 선을 지켜야겠다.', 2: '조금 멀어졌다. 천천히 다시 가면 되지.', 3: '잠깐 풀렸던 온기가 다시 조심스러워졌다.', 4: '가까웠던 온기가 한 칸 식었다.' }
+};
+let tierShiftTimer = null;
+function tierShiftLine(up, level) {
+  const t = TIER_SHIFT_LINES[up ? 'up' : 'down'] || {};
+  return t[level] || '';
+}
+function announceTierShift(prevTier, nextTier) {
+  if (!prevTier || !nextTier || prevTier.level === nextTier.level) return;
+  if (currentView !== 'play') return;
+  const el = $('tierShiftBanner'); if (!el) return;
+  const up = nextTier.level > prevTier.level;
+  const line = tierShiftLine(up, nextTier.level);
+  el.className = `tier-shift-banner ${up ? 'up' : 'down'}`;
+  el.innerHTML = `<span class="ts-row"><span class="ts-temp"><span class="ts-from">${esc(prevTier.mark)} ${esc(prevTier.name)}</span><span class="ts-arrow" aria-hidden="true">${up ? '▲' : '▼'}</span><span class="ts-to">${esc(nextTier.mark)} ${esc(nextTier.name)}</span></span><span class="ts-tag">${up ? '온도 상승' : '온도 하락'}</span></span>${line ? `<span class="ts-line">${esc(line)}</span>` : ''}${up ? '' : '<span class="ts-hint">벌점이 아니에요 — 다음 대화에서 다시 녹일 수 있어요.</span>'}`;
+  el.hidden = false;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(tierShiftTimer);
+  tierShiftTimer = setTimeout(() => { el.classList.remove('show'); el.hidden = true; }, 3400);
+}
+
+/* ---------- v2.12 선택 결과 크리스탈 (Right Choice Indicator · 백로그 #64 · Cinderella Phenomenon) ----------
+   선택 직후, TRUE 엔딩에 한 걸음 가까워지는 선택(관찰 단서 · 기억 체크 정답 · TRUE 플래그 · 진심 고백)을
+   골랐을 때 화면 오른쪽 위(상단 HUD 아래)에 캐릭터 색 크리스탈이 반짝인다. ⚙ 설정에서 ON/OFF(기본 ON).
+   호감도 변화는 기존 ♥ +N 플로팅·하트 팝이 맡고, 크리스탈은 ‘진실·TRUE 쪽 한 걸음’만 표시한다. */
+function choiceCrystalEnabled() { return vnSettings.choiceCrystal !== false; }
+function choiceIsRight(ch, p) {
+  if (!ch || typeof ch !== 'object') return false;
+  if (ch.kind === 'confess') return (Number(p && p.aff) || 0) >= 60; // 호감도 60 이상 진심 고백만 성공 분기
+  if (ch.memory === 'correct') return true;
+  if (ch.clue) return true;
+  if (ch.flag) return true;
+  return false;
+}
+let choiceCrystalTimer = null;
+function showChoiceCrystal(cid) {
+  if (!choiceCrystalEnabled() || currentView !== 'play') return;
+  const layer = $('choiceCrystalLayer'); if (!layer) return;
+  const stage = $('stageBox');
+  let top = 76;
+  if (stage) {
+    const sr = stage.getBoundingClientRect();
+    const hud = stage.querySelector('.vn-hud');
+    if (hud) { const hr = hud.getBoundingClientRect(); top = Math.max(10, Math.round(hr.bottom - sr.top + 12)); }
+  }
+  Array.prototype.slice.call(layer.querySelectorAll('.choice-crystal')).forEach(n => n.remove());
+  const el = document.createElement('div');
+  el.className = `choice-crystal char-${cid}`;
+  el.style.top = `${top}px`;
+  el.setAttribute('role', 'status');
+  el.title = '진실·TRUE 엔딩에 한 걸음 가까워지는 선택이었어요.';
+  el.innerHTML = '<span class="cc-gem" aria-hidden="true">✦</span><span class="cc-text"><b>좋은 선택</b><small>TRUE에 한 걸음</small></span>';
+  layer.appendChild(el);
+  vnAudio.playSfx('crystal');
+  clearTimeout(choiceCrystalTimer);
+  choiceCrystalTimer = setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 2200);
 }
 
 function compatChipHTML(mbti, cid = activeCharId) {
@@ -3130,6 +3201,8 @@ function handleChoice(c, sc, scId, ch) {
   const kind = ch.kind;
   // v2.8 — 엔딩 직후 「직전 선택지로」 되감기 기준점 (엔딩 직전 연결 선택은 덮어쓰지 않음)
   if (!choiceKeepsLastChoice(ch)) saveLastChoice(cid, scId, ch);
+  // v2.12 — 선택 결과 크리스탈: TRUE에 한 걸음 가까워지는 선택이면 우측 상단에 반짝인다 (설정 ON/OFF)
+  if (choiceCrystalEnabled() && choiceIsRight(ch, ensureProg(cid))) showChoiceCrystal(cid);
 
   if (kind === 'rescue') {
     const go = () => promptTicketPurchase('배드엔딩 직전 — 질문권을 사용하면 위기를 넘길 수 있어요.', () => {
@@ -3234,6 +3307,10 @@ function handleChoice(c, sc, scId, ch) {
     if (typeof ch.aff === 'number' && ch.aff < 0) {
       // 냉담·무례한 선택(호감도 하락 선택지) 누적 — 위기 장면 자동 통과 판정에 사용
       p.flags.coldCount = Math.min(9, Math.max(0, Math.floor(Number(p.flags.coldCount) || 0)) + 1);
+      // v2.12 — 냉담한 말이 처음 쌓였을 때만 조용히 안내한다 (벌점 고지가 아니라 회복 가능 안내 · 백로그 #84)
+      if (p.flags.coldCount === 1) {
+        setTimeout(() => { if (currentView === 'play') toast('❄ 냉담한 말이 한 번 쌓였어요 — 한 번 더 쌓이면 위기 장면을 호감도만으로 넘길 수 없어요. 다음 대화로 다시 녹일 수 있어요.'); }, 420);
+      }
     }
     // TRUE 엔딩 조건 플래그 (수신기를 끈다 / 반송 메모를 남긴다)
     if (ch.flag) p.flags[ch.flag] = true;
@@ -5148,6 +5225,7 @@ $('setSfxVol')?.addEventListener('input', (e) => { vnSettings.sfxVol = Math.roun
 $('setMute')?.addEventListener('click', () => { vnSettings.muted = !vnSettings.muted; onVnSettingsChanged(); toast(vnSettings.muted ? '🔇 전체 음소거 ON' : '🔊 전체 음소거 OFF'); });
 $('setChoiceTimer')?.addEventListener('click', () => { vnSettings.choiceTimer = !(vnSettings.choiceTimer !== false); onVnSettingsChanged(); toast(vnSettings.choiceTimer ? '⏱ 선택지 타이머 ON — 하이라이트 장면 선택지에 7초 제한이 걸려요.' : '⏱ 선택지 타이머 OFF — 시간 제한 없이 편하게 고를 수 있어요.'); });
 $('setSmartSkip')?.addEventListener('click', () => { vnSettings.smartSkip = !(vnSettings.smartSkip !== false); onVnSettingsChanged(); toast(vnSettings.smartSkip ? '⏭ 스마트 기독 스킵 ON — 이미 읽은 대사만 넘기고 새 대사에서 멈춰요.' : '⏭ 스마트 기독 스킵 OFF — SKIP이 모든 대사를 빠르게 넘겨요.'); });
+$('setChoiceCrystal')?.addEventListener('click', () => { vnSettings.choiceCrystal = !(vnSettings.choiceCrystal !== false); onVnSettingsChanged(); toast(vnSettings.choiceCrystal ? '✦ 선택 결과 크리스탈 ON — TRUE에 한 걸음 가까워지는 선택 뒤에 크리스탈이 반짝여요.' : '✦ 선택 결과 크리스탈 OFF — 표시 없이 플레이해요.'); });
 $('setResetBtn')?.addEventListener('click', () => { vnSettings = { ...VN_SETTINGS_DEFAULT }; onVnSettingsChanged(); toast('설정을 기본값으로 되돌렸어요.'); });
 $('saveImportFile')?.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; try { e.target.value = ''; } catch {} handleSaveImportFile(f); });
 $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); };
