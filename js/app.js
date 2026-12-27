@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_16";
-import { HARU_STORY } from "./story-haru.js?v=v2_16";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_16";
-import { vnAudio } from "./audio.js?v=v2_16";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_16";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_16";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_16";
+} from "./defaults.js?v=v2_17";
+import { HARU_STORY } from "./story-haru.js?v=v2_17";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_17";
+import { vnAudio } from "./audio.js?v=v2_17";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_17";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_17";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_17";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -222,6 +222,14 @@ function applyCharExpr(cid, expr) {
 }
 /* 표정 세트 프리로드 — 표정 전환 시 깜빡임 방지 */
 Object.values(CHAR_EXPR).forEach(cf => Object.values(cf.expr).forEach(s => { const im = new Image(); im.src = s; }));
+/* v2.17 — "한 줄 컷" 내레이션 판정(14차 이식 아이디어): line.cut === true(명시) 또는 6자 이하의 짧은 나레이터 한 줄(예: g1_1 「톡.」) */
+function isCutLine(line) {
+  if (!line || typeof line !== 'object') return false;
+  if (line.cut === true) return true;
+  if (line.cut === false) return false;
+  const t = String(line.text || '').trim();
+  return line.who === '나레이터' && t.length > 0 && t.length <= 6;
+}
 const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
 
 /* ---------- 장면 배경 매핑 (캐릭터 기본 배경 normalBg·rooftopBg 외 추가 배경 키) ---------- */
@@ -2155,23 +2163,48 @@ function fmtTime(ms) {
   if (!ms) return '';
   try { return new Date(Number(ms)).toLocaleString('ko-KR'); } catch { return String(ms); }
 }
+/* v2.17 — 숨김 토스트 완전 초기화(14차 점검): 페이드가 끝나면 opacity 0만 남기지 않고
+   textContent='' + aria-hidden="true" 로 접근성 트리·DOM에 이전 문구가 남지 않게 한다 */
+function resetToastDom(el) {
+  if (!el) return;
+  el.classList.remove('show');
+  el.classList.remove('clue-toast');
+  el.textContent = '';
+  el.setAttribute('aria-hidden', 'true');
+}
 function toast(msg) {
   const el = $('toast'); if (!el) return;
   const m = String(msg ?? '');
   const isClue = /^📓\s*관찰 단서/.test(m);
-  // v2.15 — 관찰 단서 획득 카드는 화면 중앙~중상단(반투명 카드 · 자동 페이드 3.2초 · 탭/클릭으로 바로 닫기)
+  // v2.15 — 관찰 단서 획득 카드는 화면 정중앙(반투명 카드 · 자동 페이드 3.2초 · 탭/클릭으로 바로 닫기)
+  clearTimeout(toast._t); clearTimeout(toast._t2);
+  toast._fade = isClue ? 500 : 220; // clue-toast transition 0.5s · 일반 toast transition 0.2s
   el.classList.toggle('clue-toast', isClue);
-  el.textContent = m; el.classList.add('show');
-  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), isClue ? 3200 : 2400);
+  el.textContent = m;
+  el.setAttribute('aria-hidden', 'false');
+  el.classList.add('show');
+  toast._t = setTimeout(() => {
+    toast._t = null;
+    el.classList.remove('show');
+    // v2.17 — 페이드가 끝난 뒤 DOM·접근성 트리에서도 문구를 완전히 비운다
+    toast._t2 = setTimeout(() => { toast._t2 = null; resetToastDom(el); }, toast._fade);
+  }, isClue ? 3200 : 2400);
 }
-/* v2.15 — 관찰 단서 카드 탭/클릭으로 바로 닫기 */
-$('toast')?.addEventListener('click', () => { const el = $('toast'); if (!el) return; clearTimeout(toast._t); toast._t = null; el.classList.remove('show'); });
+/* v2.15 — 관찰 단서 카드 탭/클릭으로 바로 닫기 (v2.17: 페이드 종료 후 문구까지 비움) */
+function dismissToast() {
+  const el = $('toast'); if (!el) return;
+  clearTimeout(toast._t); toast._t = null;
+  clearTimeout(toast._t2);
+  el.classList.remove('show');
+  toast._t2 = setTimeout(() => { toast._t2 = null; resetToastDom(el); }, toast._fade || 220);
+}
+$('toast')?.addEventListener('click', dismissToast);
 /* v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리한다 (저장·해금 토스트가 다른 탭에 남지 않도록) */
 function clearToast() {
   const el = $('toast'); if (!el) return;
   clearTimeout(toast._t); toast._t = null;
-  el.classList.remove('show');
-  el.classList.remove('clue-toast');
+  clearTimeout(toast._t2); toast._t2 = null;
+  resetToastDom(el);
 }
 function showModal({ title, msg, imgSrc, buttons }) {
   $('modalTitle').textContent = title || '';
@@ -3841,6 +3874,9 @@ function renderHero() {
   if (bg) { if (bg.getAttribute('src') !== h.bg) bg.src = h.bg; bg.alt = h.bgAlt; }
   if (hc) { if (hc.getAttribute('src') !== h.char) hc.src = h.char; hc.alt = c.name || ''; }
   if (desc) desc.textContent = h.desc;
+  // v2.17 — 「이야기 시작 ▶」 아래 시작 루트명 병기(활성 캐릭터 기준 · 14차 점검)
+  const rn = $('heroRouteName');
+  if (rn) rn.textContent = `${c.name} · ${routeMetaOf(c.id).label}`;
 }
 function renderHome() {
   renderHero();
@@ -3917,7 +3953,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_16" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_17" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4270,6 +4306,8 @@ function renderStory(c) {
   dbox.classList.toggle('is-narrator', line.who === '나레이터');
   dbox.classList.toggle('is-mine', line.who === '나');
   dbox.classList.toggle('is-silence', !!sil && sil.kind !== 'react');
+  // v2.17 — "한 줄 컷" 내레이션(14차 이식 아이디어): line.cut 또는 6자 이하 나레이터 한 줄(「톡.」 등)
+  dbox.classList.toggle('is-cut', (!sil || sil.kind === 'react') && isCutLine(line));
   dbox.classList.remove('is-drafting');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
@@ -4507,7 +4545,7 @@ function triggerSilence(cid, scId, sc) {
   const silTier = affectionTierOf(cid);
   vnSilence = {
     cid, scId,
-    lines: sc.silence.lines.map(l => ({ who: l.who, text: toneVariantText(l, silTier) })),
+    lines: sc.silence.lines.map(l => ({ who: l.who, text: toneVariantText(l, silTier), expr: l.expr, cut: l.cut })),
     idx: 0,
     next: sc.silence.next || sc.next || null,
     aff: Number(sc.silence.aff || 0)
@@ -4676,7 +4714,8 @@ function choiceImgUrlOf(sc, choices) {
 }
 function startReact(cid, scId, ch) {
   const reactTier = affectionTierOf(cid);
-  const lines = (ch.react || []).filter(Boolean).map(l => ({ who: l.who, text: toneVariantText(l, reactTier), clue: l.clue }));
+  // v2.17 — 반응 줄의 expr(선택 직후 교복 표정 즉시 전환) · cut(한 줄 컷 내레이션)을 그대로 넘긴다
+  const lines = (ch.react || []).filter(Boolean).map(l => ({ who: l.who, text: toneVariantText(l, reactTier), clue: l.clue, expr: l.expr, cut: l.cut }));
   if (!lines.length) { goScene(cid, ch.next); return; }
   vnSilence = { cid, scId, kind: 'react', lines, idx: 0, next: ch.next, aff: 0 };
   vnAudio.playSfx('advance');

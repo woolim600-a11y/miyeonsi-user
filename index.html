@@ -539,7 +539,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_16">
+<link rel="stylesheet" href="css/vn.css?v=v2_17">
 </head>
 <body>
 <div class="app">
@@ -594,9 +594,11 @@
         <h1 id="heroTitle">팔레트 : 미연시</h1>
         <p id="heroDesc">「심야 주파수 10PM」 — 사월의 밤, 22시 12분. 청취자 1의 정체를 쫓는 오디오 미스터리.</p>
         <div class="hero-actions">
-          <button class="hero-btn primary" id="heroStartBtn">이야기 시작 ▶</button>
+          <button class="hero-btn primary" id="heroStartBtn" aria-describedby="heroRouteNote">이야기 시작 ▶</button>
           <button class="hero-btn ghost" id="heroContinueBtn">이어하기</button>
         </div>
+        <!-- v2.17 — 초회 방문자가 어느 루트로 시작하는지 버튼 바로 아래에서 알 수 있게 시작 루트명 병기(활성 캐릭터에 따라 renderHero가 갱신) -->
+        <p class="hero-route-note" id="heroRouteNote"><span class="hrn-k">시작 루트</span><span class="hrn-v" id="heroRouteName">극야 · 심야 주파수 10PM</span></p>
       </div>
     </section>
 
@@ -1241,10 +1243,11 @@
     </button>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<!-- v2.17 — 숨김 토스트는 접근성 트리에서도 완전히 비운다(textContent='' + aria-hidden=true, clearToast·페이드 종료 시) -->
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_16"></script>
-<script type="module" src="js/app.js?v=v2_16"></script>
+<script type="module" src="js/audio.js?v=v2_17"></script>
+<script type="module" src="js/app.js?v=v2_17"></script>
 </body>
 </html>

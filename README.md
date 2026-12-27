@@ -2,7 +2,7 @@
 
 방과 후 방송실·도서관 청춘 로맨스 비주얼 노벨. **유저용 게임 사이트**로, 관리자 기능·코드는 이 저장소에 없습니다.
 
-- 유저용: 이 저장소 (`miyeonsi-user`) · 캐시 버스트 `?v=v2_16`
+- 유저용: 이 저장소 (`miyeonsi-user`) · 캐시 버스트 `?v=v2_17`
 - 관리자·정산 기능은 이 저장소에 없으며, 별도 저장소·별도 배포의 관리자 센터에서만 제공합니다.
 - 이 문서(`README.md`)와 `firestore.rules`는 `.vercelignore`로 정적 배포에서 제외됩니다(라이브 404).
 
@@ -110,3 +110,4 @@ miyeonsi-user/
 - 2026-12-27: **v2.13 극야 제1장 첫 씬 리라이트 + 13차 점검 3건 수정**(`?v=v2_13`): ① `g1_1`·`g1_2` 리라이트 이식(관찰 단서 `GY-JX-1`·`GY-JX-2`·`next`·`aff`·`react`·5단계 `tone` 유지, `40분 전` 시간 오류 제거) ② 루트 입장 슬레이트 자가 치유(`routeUnlocked`·`healRouteUnlock`·`userHydrated`·`pendingPlayRequest`·`slateTx` already 동기화) ③ EP-X 잠금 카드 `XO-3 해금판` → `관점 전환 카드 3장` 표기 통일 · 챕터 맵 에필로그 푸터 `속마음 XO 카드 3장` 정리 ④ 화면 전환 시 `clearToast()`
 - 2026-12-27: **v2.14 쿄돌 전면 업데이트 — 보이스 11종 실제 연동 · 기획 설정 · 새 교복 표정 6종**(`?v=v2_14`): ① 보이스 샵 7종 실제 MP3(`audio/kyodoll/`) + 슬레이트 올림 계산 ② 터치 반응 1종 · 립싱크 3종 오디오 자산 ③ 프로필 설정(TMI·좋아함/싫어함·츄파츕스·ISFP·19세 학생회장 선배) + 프로필 시트 ④ 새 기준 일러스트 기반 교복 표정 6종 즉시 교체(`KYODOL_V=kyodol8`, `serious`/`angry` 키는 `strict`로 호환) ⑤ 캐시 버스트 `?v=v2_15`
 - 2026-12-27: **v2.16 #215 전면 통합 — 4대메뉴 재편 + 무크롭 소품 사진 프레임 + 캐릭터 퍼스널컬러 화면 톤 + 관찰단서 정중앙**(`?v=v2_16`): ① 홈 상단 6탭 → 4대메뉴(`홈 · 스토리[스토리|도감] · 샵[보이스 샵|굿즈샵] · 고객센터[입점 안내|제보·게시판]`), `MAIN_TAB_OF_VIEW`·`SUB_GROUP_OF_VIEW`·`renderTabs()`·`.main-subtab` ② 선택지 소품 이미지 `760×152` 크롭 제거 → `aspect-ratio:16/9` 폴라로이드 프레임(데스크톱 왼쪽 여백 / 모바일 무대 위쪽 중앙, `#vnPropLayer`) ③ `PERSONA_ACCENT`·`applyPersonaAccent()`·`personaAccentChar()` — `--accent`·`--accent-soft`·`--accent-glow`·`--box-border` 동적 전환(대사창 테두리·화자 배지·호감도 게이지·선택지 hover·드로어) ④ `.toast.clue-toast` `top:50%` + `translate(-50%,-50%)` ⑤ 캐시 버스트 `?v=v2_16`
+- 2026-12-28: **v2.17 14차 점검 반영 — 숨김 토스트 완전 초기화 · 히어로 시작 루트명 · 한 줄 컷 내레이션 + 선택 직후 교복 표정 전환**(`?v=v2_17`): ① `resetToastDom()` — `toast()` 페이드 종료(관찰 단서 3.2s+0.5s · 일반 2.4s+0.2s)와 `clearToast()`·탭 닫기 시 `textContent=''` + `aria-hidden="true"`(초기값 `aria-hidden="true"`, 표시 중 `false`, `role="status" aria-live="polite"`) ② 홈 히어로 `이야기 시작 ▶` 아래 `#heroRouteNote`(`시작 루트 · 극야 · 심야 주파수 10PM`, `renderHero()`가 활성 캐릭터 기준으로 갱신 · `aria-describedby`) ③ `.dialogue.is-cut` "한 줄 컷" 내레이션(명시 `cut:true` 또는 6자 이하 나레이터 한 줄 — 양 루트 12곳 추가) ④ `startReact()`가 `react` 줄의 `expr`·`cut`을 보존 → 선택 클릭 직후 교복 표정 즉시 전환 (극야 g1_1·g1_2·g1_3·g2_2·g3_4·g6_4 6곳 / 쿄돌 k1_2·k1_3·k2_3·k3_3·k6_4 5곳) ⑤ 캐시 버스트 `?v=v2_17`
