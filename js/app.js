@@ -708,6 +708,7 @@ function jumpToChapter(cid, sceneId, chKey) {
   closeChapterMap();
   closeVnDrawer();
   clearLastChoice(cid); // 다른 지점으로 이동했으면 직전 선택지 되감기 기준점도 비운다
+  dismissChoiceFeedback(); // v2.12 — 장면을 건너뛰면 선택 피드백도 정리
   const c = getChar(cid);
   goScene(cid, sceneId);
   toast(`${c?.name || ''} · ${chKey} 첫 장면으로 이동했어요.`);
@@ -1466,6 +1467,7 @@ function skipPrologue() {
           const pp = ensureProg(cid);
           if (pp.ended) return;
           clearLastChoice(cid);
+          dismissChoiceFeedback(); // v2.12
           goScene(cid, target);
           markSceneSeen(cid, target);
           const added = grantPrologueAutoClues(cid);
@@ -2876,6 +2878,11 @@ function tierShiftLine(up, level) {
   const t = TIER_SHIFT_LINES[up ? 'up' : 'down'] || {};
   return t[level] || '';
 }
+function clearTierShift() {
+  clearTimeout(tierShiftTimer); tierShiftTimer = null;
+  const el = $('tierShiftBanner'); if (!el) return;
+  el.classList.remove('show'); el.hidden = true;
+}
 function announceTierShift(prevTier, nextTier) {
   if (!prevTier || !nextTier || prevTier.level === nextTier.level) return;
   if (currentView !== 'play') return;
@@ -2887,13 +2894,15 @@ function announceTierShift(prevTier, nextTier) {
   el.hidden = false;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(tierShiftTimer);
-  tierShiftTimer = setTimeout(() => { el.classList.remove('show'); el.hidden = true; }, 3400);
+  // 다음 대사로 넘어가면 사라진다(advanceStory) — 안전용 상한 12초
+  tierShiftTimer = setTimeout(() => { el.classList.remove('show'); el.hidden = true; }, 12000);
 }
 
 /* ---------- v2.12 선택 결과 크리스탈 (Right Choice Indicator · 백로그 #64 · Cinderella Phenomenon) ----------
    선택 직후, TRUE 엔딩에 한 걸음 가까워지는 선택(관찰 단서 · 기억 체크 정답 · TRUE 플래그 · 진심 고백)을
    골랐을 때 화면 오른쪽 위(상단 HUD 아래)에 캐릭터 색 크리스탈이 반짝인다. ⚙ 설정에서 ON/OFF(기본 ON).
-   호감도 변화는 기존 ♥ +N 플로팅·하트 팝이 맡고, 크리스탈은 ‘진실·TRUE 쪽 한 걸음’만 표시한다. */
+   호감도 변화는 기존 ♥ +N 플로팅·하트 팝이 맡고, 크리스탈은 ‘진실·TRUE 쪽 한 걸음’만 표시한다.
+   선택 직후 나타나 다음 대사로 넘어갈 때(advanceStory)까지 머문다 — 안전용 상한 12초. */
 function choiceCrystalEnabled() { return vnSettings.choiceCrystal !== false; }
 function choiceIsRight(ch, p) {
   if (!ch || typeof ch !== 'object') return false;
@@ -2904,6 +2913,13 @@ function choiceIsRight(ch, p) {
   return false;
 }
 let choiceCrystalTimer = null;
+function clearChoiceCrystal() {
+  clearTimeout(choiceCrystalTimer); choiceCrystalTimer = null;
+  const layer = $('choiceCrystalLayer'); if (!layer || !layer.querySelectorAll) return;
+  Array.prototype.slice.call(layer.querySelectorAll('.choice-crystal')).forEach(n => n.remove());
+}
+/* 선택 피드백(크리스탈·온도 전환 배너)을 함께 걷어 낸다 — 챕터 이동·불러오기·초기화·화면 이탈 시 */
+function dismissChoiceFeedback() { clearChoiceCrystal(); clearTierShift(); }
 function showChoiceCrystal(cid) {
   if (!choiceCrystalEnabled() || currentView !== 'play') return;
   const layer = $('choiceCrystalLayer'); if (!layer) return;
@@ -2914,7 +2930,7 @@ function showChoiceCrystal(cid) {
     const hud = stage.querySelector('.vn-hud');
     if (hud) { const hr = hud.getBoundingClientRect(); top = Math.max(10, Math.round(hr.bottom - sr.top + 12)); }
   }
-  Array.prototype.slice.call(layer.querySelectorAll('.choice-crystal')).forEach(n => n.remove());
+  clearChoiceCrystal();
   const el = document.createElement('div');
   el.className = `choice-crystal char-${cid}`;
   el.style.top = `${top}px`;
@@ -2923,8 +2939,7 @@ function showChoiceCrystal(cid) {
   el.innerHTML = '<span class="cc-gem" aria-hidden="true">✦</span><span class="cc-text"><b>좋은 선택</b><small>TRUE에 한 걸음</small></span>';
   layer.appendChild(el);
   vnAudio.playSfx('crystal');
-  clearTimeout(choiceCrystalTimer);
-  choiceCrystalTimer = setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 2200);
+  choiceCrystalTimer = setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 12000);
 }
 
 function compatChipHTML(mbti, cid = activeCharId) {
@@ -3195,6 +3210,7 @@ function restoreLastChoice(cid) {
 function handleChoice(c, sc, scId, ch) {
   clearChoiceTimer();
   vnSilence = null;
+  dismissChoiceFeedback(); // v2.12 — 직전 선택의 크리스탈·온도 배너는 새 선택에서 걷어 낸다
   markCurrentLineRead(); // v2.9 — 선택지로 장면을 마치므로 마지막 줄을 읽음으로 기록
   const cid = c.id;
   const meta = getMeta();
@@ -3509,6 +3525,7 @@ function doLoadFromSlot(slot) {
   // 불러오기 직전의 침묵(무응답) 반응·선택지 타이머가 새 세이브 장면에 남지 않도록 정리
   vnSilence = null;
   clearChoiceTimer();
+  dismissChoiceFeedback(); // v2.12
   state.progress = { ...(state.progress || {}), meta: { ...metaRaw(), coins: Number(s.coins ?? getMeta().coins) }, [c.id]: p };
   clearLastChoice(c.id); // 불러온 저장 지점에서는 직전 선택지 되감기 기준점을 비운다
   saveProgress({ immediate: true });
@@ -4516,6 +4533,8 @@ function advanceStory() {
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
   // 타이핑 중에는 클릭/탭/스페이스로 즉시 완성하지 않음 — 자연 완료를 기다렸다가 다음 줄로
   if (!vnTypingDone) return;
+  // v2.12 — 선택 결과 크리스탈·온도 전환 배너는 다음 대사로 넘어갈 때 사라진다
+  dismissChoiceFeedback();
   // 무응답(침묵) 반응 — 전용 대사를 차례로 넘긴 뒤 원래 다음 장면으로 이어 간다
   if (vnSilence && vnSilence.cid === c.id && vnSilence.scId === p.scene) {
     const sil = vnSilence;
@@ -4578,6 +4597,7 @@ function resetVnTransient() {
   $('dialogueBox')?.classList.remove('typing', 'is-drafting');
   clearTimeout(vnAutoTimer);
   clearChoiceTimer();
+  dismissChoiceFeedback(); // v2.12 — 화면 이탈·불러오기·초기화 시 선택 피드백도 정리
   vnJumping = false;
   if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }
   vnSilence = null;
