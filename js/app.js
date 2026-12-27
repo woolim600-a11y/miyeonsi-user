@@ -2894,15 +2894,15 @@ function announceTierShift(prevTier, nextTier) {
   el.hidden = false;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(tierShiftTimer);
-  // 다음 대사로 넘어가면 사라진다(advanceStory) — 안전용 상한 12초
-  tierShiftTimer = setTimeout(() => { el.classList.remove('show'); el.hidden = true; }, 12000);
+  // 다음 대사로 넘어가면 사라진다(advanceStory) — 안전용 상한 30초
+  tierShiftTimer = setTimeout(() => { el.classList.remove('show'); el.hidden = true; }, 30000);
 }
 
 /* ---------- v2.12 선택 결과 크리스탈 (Right Choice Indicator · 백로그 #64 · Cinderella Phenomenon) ----------
    선택 직후, TRUE 엔딩에 한 걸음 가까워지는 선택(관찰 단서 · 기억 체크 정답 · TRUE 플래그 · 진심 고백)을
    골랐을 때 화면 오른쪽 위(상단 HUD 아래)에 캐릭터 색 크리스탈이 반짝인다. ⚙ 설정에서 ON/OFF(기본 ON).
    호감도 변화는 기존 ♥ +N 플로팅·하트 팝이 맡고, 크리스탈은 ‘진실·TRUE 쪽 한 걸음’만 표시한다.
-   선택 직후 나타나 다음 대사로 넘어갈 때(advanceStory)까지 머문다 — 안전용 상한 12초. */
+   선택 직후 나타나 다음 대사로 넘어갈 때(advanceStory)까지 머문다 — 안전용 상한 30초. */
 function choiceCrystalEnabled() { return vnSettings.choiceCrystal !== false; }
 function choiceIsRight(ch, p) {
   if (!ch || typeof ch !== 'object') return false;
@@ -2939,7 +2939,7 @@ function showChoiceCrystal(cid) {
   el.innerHTML = '<span class="cc-gem" aria-hidden="true">✦</span><span class="cc-text"><b>좋은 선택</b><small>TRUE에 한 걸음</small></span>';
   layer.appendChild(el);
   vnAudio.playSfx('crystal');
-  choiceCrystalTimer = setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 12000);
+  choiceCrystalTimer = setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 30000);
 }
 
 function compatChipHTML(mbti, cid = activeCharId) {
