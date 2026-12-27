@@ -1508,7 +1508,7 @@ function sceneLabelOf(cid, sceneId) {
   const meta = sceneInfoOf(cid).meta[sceneId];
   return `${meta?.label || sc.ch || ''}${sc.title ? ` · ${sc.title}` : ''}`;
 }
-/* ---------- v2.11 세이브·로드 슬롯 캐릭터 상태 메모 (백로그 #85 · ERROR143) ----------
+/* ---------- v2.11 세이브·로드 슬롯 캐릭터 상태 메모 (백로그 #82 · ERROR143) ----------
    저장된 슬롯 카드에 그 캐릭터(극야=반말 · 쿄돌=해요체)와 호감도 5단계(getAffectionTier)에 맞는
    짧은 상태 메모 1줄을 보여 준다. 저장 데이터 스키마는 바꾸지 않고(하위 호환 100%) 표시할 때만 계산한다. */
 const SLOT_STATE_MEMO = {
