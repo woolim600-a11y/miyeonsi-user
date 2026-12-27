@@ -33,10 +33,10 @@ export function emptyUnlocks() {
   return { routes: {}, clues: {}, gallery: {}, voices: {} };
 }
 
-/* 보이스 10초당 슬레이트 1개 (예: 14초=1개, 20초=2개, 30초=3개) */
+/* 보이스 10초당 슬레이트 1개 — 올림 (v2.14 · 예: 9.3초=1개, 10.3초=2개, 20.1초=3개) */
 export function calcVoiceCost(seconds) {
-  const s = Math.max(1, Math.floor(Number(seconds) || 1));
-  return Math.max(1, Math.floor(s / 10));
+  const s = Math.max(0, Number(seconds) || 0);
+  return Math.max(1, Math.ceil(s / 10));
 }
 
 export const DEFAULT_SETTINGS = {
@@ -78,8 +78,8 @@ export const MBTI_COMPAT = {
   ESTP: { tone: '보통', diff: '보통', desc: '보통 상성 · 표준 확률' },
   ESFP: { tone: '보통', diff: '보통', desc: '보통 상성 · 표준 확률' }
 };
-/* ---------- MBTI 상성 (쿄돌 = INFJ) ---------- */
-export const KYODOL_MBTI = 'INFJ';
+/* ---------- MBTI 상성 (쿄돌 = ISFP · 2026-12-27 기획 시트 반영) ---------- */
+export const KYODOL_MBTI = 'ISFP';
 const COMPAT_DESC = {
   prefer: '선호 상성 · 호감도 획득 ↑ / 히든 엔딩 확률 ↓',
   avoid: '혐오(어려운) 상성 · 호감도 획득 ↓ / 고등급 일러스트 확률 ↑',
@@ -157,18 +157,18 @@ export function cardById(id) { return CARDS.find(c => c.id === id) || KYODOL_CAR
 
 /* ---------- 쿄돌 일러스트 카드 컬렉션 (노말 5 · 에픽 4 · 레전더리 3) — id k_ 접두사 ---------- */
 export const KYODOL_CARDS = [
-  { id: 'k_n1', tier: '노말', name: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol7', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
-  { id: 'k_n2', tier: '노말', name: '도서관의 오후', src: 'assets/kyodol-smile.png?v=kyodol7', fx: 'fx-morning', hint: '기억 체크(귤)를 성공하면' },
-  { id: 'k_n3', tier: '노말', name: '커피 한 잔의 온기', src: 'assets/kyodol-smile.png?v=kyodol7', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
-  { id: 'k_n4', tier: '노말', name: '책갈피 속 메모', src: 'assets/kyodol-default.png?v=kyodol7', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
-  { id: 'k_n5', tier: '노말', name: '흐린 날의 도서관', src: 'assets/kyodol-pout.png?v=kyodol7', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
-  { id: 'k_e1', tier: '에픽', name: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol7', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
-  { id: 'k_e2', tier: '에픽', name: '해 질 녘의 옥상', src: 'assets/kyodol-serious.png?v=kyodol7', fx: 'fx-night', hint: '엔딩 확률 획득' },
-  { id: 'k_e3', tier: '에픽', name: '약속의 책장', src: 'assets/kyodol-smile.png?v=kyodol7', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
-  { id: 'k_e4', tier: '에픽', name: '비 오는 창가 자리', src: 'assets/kyodol-pout.png?v=kyodol7', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
-  { id: 'k_l1', tier: '레전더리', name: '가을 끝의 약속', src: 'assets/kyodol-blush.png?v=kyodol7', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
-  { id: 'k_l2', tier: '레전더리', name: '비밀 책갈피 · 히든', src: 'assets/kyodol-blush.png?v=kyodol7', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
-  { id: 'k_l3', tier: '레전더리', name: '한정 · 첫눈 오는 도서관', src: 'assets/kyodol-serious.png?v=kyodol7', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
+  { id: 'k_n1', tier: '노말', name: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol8', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
+  { id: 'k_n2', tier: '노말', name: '도서관의 오후', src: 'assets/kyodol-smile.png?v=kyodol8', fx: 'fx-morning', hint: '기억 체크(귤)를 성공하면' },
+  { id: 'k_n3', tier: '노말', name: '커피 한 잔의 온기', src: 'assets/kyodol-smile.png?v=kyodol8', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
+  { id: 'k_n4', tier: '노말', name: '책갈피 속 메모', src: 'assets/kyodol-default.png?v=kyodol8', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
+  { id: 'k_n5', tier: '노말', name: '흐린 날의 도서관', src: 'assets/kyodol-pout.png?v=kyodol8', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
+  { id: 'k_e1', tier: '에픽', name: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol8', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
+  { id: 'k_e2', tier: '에픽', name: '해 질 녘의 옥상', src: 'assets/kyodol-strict.png?v=kyodol8', fx: 'fx-night', hint: '엔딩 확률 획득' },
+  { id: 'k_e3', tier: '에픽', name: '약속의 책장', src: 'assets/kyodol-smile.png?v=kyodol8', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
+  { id: 'k_e4', tier: '에픽', name: '비 오는 창가 자리', src: 'assets/kyodol-pout.png?v=kyodol8', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
+  { id: 'k_l1', tier: '레전더리', name: '가을 끝의 약속', src: 'assets/kyodol-blush.png?v=kyodol8', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
+  { id: 'k_l2', tier: '레전더리', name: '비밀 책갈피 · 히든', src: 'assets/kyodol-blush.png?v=kyodol8', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
+  { id: 'k_l3', tier: '레전더리', name: '한정 · 첫눈 오는 도서관', src: 'assets/kyodol-strict.png?v=kyodol8', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
 ];
 
 export const LIMITED_NOTICE = {
@@ -185,16 +185,54 @@ export const VOICE_CLIPS = [
   { id: 'haru_v5', title: '30초 풀버전 · 오늘의 마무리', seconds: 30, src: 'assets/voice-long.mp3', caption: '오늘도 수고했어. 내일도 같은 자리에서 기다릴게.', preview: true }
 ];
 
-/* ---------- 쿄돌 보이스 샵 (샘플 오디오 · 10초당 슬레이트 1개 자동 계산) ---------- */
+/* ---------- 쿄돌 보이스 샵 (2026-12-27 실제 녹음 7종 · audio/kyodoll/ · 10초당 슬레이트 1개 올림 자동 계산) ---------- */
 export const KYODOL_VOICE_CLIPS = [
-  { id: 'kyodol_v1', charId: 'kyodol', title: '가을 도서관 첫 멘트', seconds: 12, src: 'assets/voice-short.mp3', caption: '…오늘도 그쪽을 위해 책 한 권 접어 뒀어요.' },
-  { id: 'kyodol_v2', charId: 'kyodol', title: '낙엽 내음 속 한마디', seconds: 25, src: 'assets/voice-long.mp3', caption: '가을 냄새가 나면, 제일 먼저 그쪽이 떠올라요.' },
-  { id: 'kyodol_v3', charId: 'kyodol', title: '커피 한 잔 건네기', seconds: 20, src: 'assets/voice-short.mp3', caption: '한 잔 탔어요. …그쪽 몫도 같이요. 조금 연하게.', preview: true },
-  { id: 'kyodol_v4', charId: 'kyodol', title: '생일 축하 멘트', seconds: 14, src: 'assets/voice-short.mp3', caption: '생일 축하해요. 오늘만큼은 그쪽이 주인공이에요.', preview: true },
-  { id: 'kyodol_v5', charId: 'kyodol', title: '30초 풀버전 · 가을 끝의 약속', seconds: 30, src: 'assets/voice-long.mp3', caption: '단풍이 다 질 때까지, 제 옆자리에 있어 줄래요?', preview: true }
+  { id: 'kyodol_v1', charId: 'kyodol', title: '첫인사', seconds: 9.3, src: 'audio/kyodoll/kyodoll_voice_01_greeting.mp3', caption: '처음 뵙겠습니다. 이번에 처음 들어오신 분.. 맞죠? (웃음) 앞으로 잘 부탁드립니다.' },
+  { id: 'kyodol_v2', charId: 'kyodol', title: '연락처', seconds: 9.5, src: 'audio/kyodoll/kyodoll_voice_02_contact.mp3', caption: '연락처요? ...그렇네요. 급한 일 있으면 언제든지 연락 주세요. 확인하는대로 바로 연락하겠습니다.' },
+  { id: 'kyodol_v3', charId: 'kyodol', title: '다정', seconds: 13, src: 'audio/kyodoll/kyodoll_voice_03_affection.mp3', caption: '다른 부원한테도 이렇게 다정하게 구냐고요? ...다정이라.. 글쎄요. 굳이 비교해보자면 유독 손이 많이 가는 후배이긴합니다.' },
+  { id: 'kyodol_v4', charId: 'kyodol', title: '칭찬', seconds: 14.15, src: 'audio/kyodoll/kyodoll_voice_04_praise.mp3', caption: '오늘 회의에서 말씀하신 아이디어, 꽤 괜찮았습니다. 다른 분들도 긍정적인 반응이었어요. 네, 뭐.. 잘하셨다구요.' },
+  { id: 'kyodol_v5', charId: 'kyodol', title: '거리두기', seconds: 9.2, src: 'audio/kyodoll/kyodoll_voice_05_distance.mp3', caption: '저한테 너무 기대지 않으셨으면 좋겠습니다. 언젠가 제가 학생회를 떠나면.. 혼자 하셔야하는 일들이니까요.' },
+  { id: 'kyodol_v6', charId: 'kyodol', title: '쳐다보기', seconds: 9.99, src: 'audio/kyodoll/kyodoll_voice_06_stare.mp3', caption: '왜 그렇게 빤히 봐요? ...얼굴에 뭐가 묻었나..? 왜 보냐니까..' },
+  { id: 'kyodol_v7', charId: 'kyodol', title: '지적', seconds: 6.7, src: 'audio/kyodoll/kyodoll_voice_07_scold.mp3', caption: '하.. 이걸 또 틀리면 어떡해요.. 됐어요. 내가 할게요.' }
 ];
+
+/* ---------- 쿄돌 터치 반응 (2026-12-27 실제 녹음 1종 · 무료 재생) ---------- */
+export const KYODOL_TOUCH_REACTIONS = [
+  { id: 'kyodol_touch_headcheek', charId: 'kyodol', zone: '머리나 볼', title: '머리나 볼', seconds: 11.1, src: 'audio/kyodoll/kyodoll_touch_headcheek.mp3', caption: '아.. 어? 건드리지 마세요. 뭐하시는 겁니까?' }
+];
+
+/* ---------- 쿄돌 립싱크용 음성 3종 (2026-12-27 실제 녹음 · 표정 6종 도착 후 립싱크 연동 대기) ---------- */
+export const KYODOL_LIPSYNC_CLIPS = [
+  { id: 'kyodol_lip1', charId: 'kyodol', title: '립싱크 01', seconds: 4.4, src: 'audio/kyodoll/kyodoll_lipsync_01.mp3', caption: '안녕하세요 반갑습니다. 오늘 하루는 잘 보내셨나요.' },
+  { id: 'kyodol_lip2', charId: 'kyodol', title: '립싱크 02', seconds: 7.1, src: 'audio/kyodoll/kyodoll_lipsync_02.mp3', caption: '좋은 하루를 보내셨다면 마지막 남은 이 시간까지 더욱 더 좋은 하루를 보내길 바랍니다.' },
+  { id: 'kyodol_lip3', charId: 'kyodol', title: '립싱크 03', seconds: 7.4, src: 'audio/kyodoll/kyodoll_lipsync_03.mp3', caption: '새벽엔 잠을 잘 잤으면 좋겠어요. 좋은 밤, 좋은 꿈, 좋은 새벽입니다.' }
+];
+
+/* 실제 오디오 자산 한곳 등록 — 후속 터치·립싱크 연동은 이 목록을 참조한다 */
+export const KYODOL_AUDIO = { voice: KYODOL_VOICE_CLIPS, touch: KYODOL_TOUCH_REACTIONS, lipsync: KYODOL_LIPSYNC_CLIPS };
+
 export const ALL_VOICE_CLIPS = [...VOICE_CLIPS, ...KYODOL_VOICE_CLIPS];
 export function voiceClipById(id) { return ALL_VOICE_CLIPS.find(v => v.id === id) || null; }
+
+/* ---------- 쿄돌 프로필 · 설정 (2026-12-27 기획 시트 반영) ---------- */
+export const KYODOL_PROFILE = {
+  age: 19,
+  role: '학생회장 선배',
+  mbti: KYODOL_MBTI,
+  vibe: '웜톤 · 노을빛',
+  speech: '기본 존댓말 · 친해지면 반존대',
+  personality: '다정한데 벽이 느껴짐 · 매사에 관심이 적고 친해지기 힘듦',
+  tmi: [
+    '렌즈 빼는 걸 어려워한다',
+    '초콜릿보다 사탕을 좋아하는 편이다',
+    '노래방은 스트레스 받을 때 자주 간다'
+  ],
+  likes: ['예의 있는 행동', '상대를 존중하는 말이나 행동'],
+  dislikes: ['자기가 맞다고 단정 짓는 행동'],
+  item: '츄파츕스',
+  refIllust: 'assets/kyodoll_ref_20261227.jpg',
+  note: '새 기준 일러스트(가죽자켓 · 보관용) — 기본 스탠딩은 교복 유지'
+};
 
 /* ---------- 굿즈샵 (카드 수집 커트라인 게이트) ---------- */
 export const GOODS_ITEMS = [
@@ -247,27 +285,25 @@ export const DEFAULT_CHARS = [
     id: 'kyodol',
     name: '쿄돌',
     mbti: KYODOL_MBTI,
-    role: '3학년 · 도서관 도우미 · 낙엽 장서록의 기록자',
+    role: '19세 · 학생회장 선배',
     tag: '열두 번째 서가',
     entryCost: 1,
     clueCost: 1,
-    description: '폐쇄를 앞둔 구 서고의 책을 기록하는 3학년 도우미. 사람 좋은 웃음, 기록에 대한 집착, 그리고 남 앞에서 또박또박 읽는 게 아직 어려운 목소리.',
-    quote: '기록은 정확해야 해요. 나중에 누가 읽을 거니까요. …누가 읽을지는, 모르지만요.',
-    avatar: 'assets/kyodol-default.png?v=kyodol7',
+    description: '다정한데 벽이 느껴지는 19세 학생회장 선배. 매사에 관심이 적고 친해지기 힘든 ISFP. 기본은 존댓말이고, 친해지면 반존대가 된다.',
+    quote: '다정하게 굴는 건 어렵지 않아요. …그 선을 넘어오는 건, 조금 다르지만요.',
+    profile: KYODOL_PROFILE,
+    avatar: 'assets/kyodol-default.png?v=kyodol8',
     normalBg: 'assets/bg-autumn-library.png?v=kyodol7',
     rooftopBg: 'assets/bg-rooftop.png',
     clueText: '단서: 도서관 대출 카드 맨 뒷면에 잉크로 적힌 「단풍잎 책갈피 — 금요일, 해 질 무렵 옥상에서」.',
     gallery: [
-      { id: 'k_n1', title: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol7', cost: 1, desc: '기본 공개 프로필 컷' },
-      { id: 'k_e1', title: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol7', cost: 2, desc: '에픽 시크릿 CG' }
+      { id: 'k_n1', title: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol8', cost: 1, desc: '기본 공개 프로필 컷' },
+      { id: 'k_e1', title: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol8', cost: 2, desc: '에픽 시크릿 CG' }
     ],
-    voices: [
-      { id: 'kyodol_v1', title: '가을 도서관 첫 멘트', seconds: 12, src: 'assets/voice-short.mp3' },
-      { id: 'kyodol_v2', title: '낙엽 내음 속 한마디', seconds: 25, src: 'assets/voice-long.mp3' }
-    ],
+    voices: KYODOL_VOICE_CLIPS.map(v => ({ id: v.id, title: v.title, seconds: v.seconds, src: v.src })),
     scenes: [
-      { bg: 'normal', place: '도서관 문 앞 복도', speaker: '쿄돌', text: '어, 딱 맞춰 오셨네요. 마침 추천 도서 카드를 쓰다가 그쪽 생각이 났어요.' },
-      { bg: 'rooftop', place: '해 질 녘의 옥상', speaker: '쿄돌', text: '이 가을을, 그쪽 이름과 함께 책갈피에 끼워 두고 싶어요.', isEnd: true }
+      { bg: 'normal', place: '학생회실 앞 복도', speaker: '쿄돌', text: '어, 딱 맞춰 오셨네요. 마침 회의록을 정리하다가 그쪽 생각이 났어요.' },
+      { bg: 'rooftop', place: '노을빛 옥상', speaker: '쿄돌', text: '이 노을을, 그쪽 이름과 함께 기억해 두고 싶어요.', isEnd: true }
     ],
     sortOrder: 2
   }

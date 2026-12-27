@@ -18,17 +18,17 @@ import {
 import {
   BRAND, DEFAULT_SLATES, PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost, safeTitle,
   MBTI_LIST, HARU_MBTI, KYODOL_MBTI, charMbtiOf, compatOf, ENDINGS, KYODOL_ENDINGS, endingById, CARDS, KYODOL_CARDS, cardById, CARD_TIERS,
-  LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
+  LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, KYODOL_TOUCH_REACTIONS, KYODOL_LIPSYNC_CLIPS, KYODOL_PROFILE, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_13";
-import { HARU_STORY } from "./story-haru.js?v=v2_13";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_13";
-import { vnAudio } from "./audio.js?v=v2_13";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_13";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_13";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_13";
+} from "./defaults.js?v=v2_14";
+import { HARU_STORY } from "./story-haru.js?v=v2_14";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_14";
+import { vnAudio } from "./audio.js?v=v2_14";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_14";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_14";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_14";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -128,7 +128,7 @@ function collectionCid() {
 /* ---------- 유틸 ---------- */
 /* 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
 const GEUKYA_V = 'geukya5';
-const KYODOL_V = 'kyodol7';
+const KYODOL_V = 'kyodol8'; // v2.14 — 새 기준 일러스트 기반 교복 표정 6종 교체
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
   return u
@@ -162,21 +162,25 @@ const CHAR_EXPR = {
   },
   kyodol: {
     name: '쿄돌',
+    /* v2.14 — 새 기준 일러스트 기반 교복 표정 6종 (default·smile·shy→blush·pout·strict·surprised) */
     expr: {
-      default: `assets/kyodol-default.png?v=${KYODOL_V}`,
-      smile:   `assets/kyodol-smile.png?v=${KYODOL_V}`,
-      blush:   `assets/kyodol-blush.png?v=${KYODOL_V}`,
-      pout:    `assets/kyodol-pout.png?v=${KYODOL_V}`,
-      angry:   `assets/kyodol-angry.png?v=${KYODOL_V}`,
-      serious: `assets/kyodol-serious.png?v=${KYODOL_V}`,
+      default:   `assets/kyodol-default.png?v=${KYODOL_V}`,
+      smile:     `assets/kyodol-smile.png?v=${KYODOL_V}`,
+      blush:     `assets/kyodol-blush.png?v=${KYODOL_V}`,
+      pout:      `assets/kyodol-pout.png?v=${KYODOL_V}`,
+      strict:    `assets/kyodol-strict.png?v=${KYODOL_V}`,
+      surprised: `assets/kyodol-surprised.png?v=${KYODOL_V}`,
+      /* 기존 스토리(img: serious)·POV(pov.js expr: serious)·구 키 호환 — 같은 new strict 컷 */
+      serious:   `assets/kyodol-strict.png?v=${KYODOL_V}`,
+      angry:     `assets/kyodol-strict.png?v=${KYODOL_V}`,
     },
-    tag: { normal: 'default', smile: 'smile', blush: 'blush', serious: 'serious', secret: 'smile', night: 'default', sad: 'pout', pout: 'pout', angry: 'angry' },
+    tag: { normal: 'default', smile: 'smile', blush: 'blush', serious: 'strict', secret: 'smile', night: 'default', sad: 'pout', pout: 'pout', angry: 'strict', surprised: 'surprised' },
     cues: [
-      ['serious', /진지하게|심각|단호|냉정|낮게|흐려|침묵/],
-      ['blush',   /빨개|붉어|얼굴을 붉히|귀 끝이 (?:붉|빨)|쩔쩔|어버버|멈칫|심장이 (?:쿵|두근)|부끄/],
-      ['pout',    /흥,|흥\.|삐(?:친|쳐|짐)|토라|투덜|시무룩|새침/],
-      ['angry',   /화가 나|화났|짜증|엄하게/],
-      ['smile',   /ㅋ|ㅎㅎ|히죽|장난|놀려|능글|의미심장|싱긋|방긋|웃으며|웃었|미소|…풉/],
+      ['surprised', /놀라|깜짝|헉|어\?|뭐라고|화들짝|눈이 커|눈을 크게/],
+      ['strict',    /진지하게|심각|단호|냉정|낮게|흐려|침묵|화가 나|화났|짜증|엄하게|지적/],
+      ['blush',     /빨개|붉어|얼굴을 붉히|귀 끝이 (?:붉|빨)|쩔쩔|어버버|멈칫|심장이 (?:쿵|두근)|부끄|홍조/],
+      ['pout',      /흥,|흥\.|삐(?:친|쳐|짐)|토라|투덜|시무룩|새침/],
+      ['smile',     /ㅋ|ㅎㅎ|히죽|장난|놀려|능글|의미심장|싱긋|방긋|웃으며|웃었|미소|…풉/],
     ],
     alphaExcept: null,
   }
@@ -3812,11 +3816,39 @@ function renderCharGrid() {
         <div class="char-name-row"><h3 class="char-name">${esc(c.name)}</h3><span class="char-role">${esc(cc.role || routeMetaOf(c.id).sub)}</span></div>
         <p class="char-desc">${esc(cc.description)}</p>
         <div class="char-quote">"${esc(cc.quote)}"</div>
+        ${c.id === 'kyodol' ? '<button class="char-profile-btn" data-profile="kyodol" type="button">🍁 프로필 · 설정 보기</button>' : ''}
         <button class="char-cta">${unlocked ? '이야기 이어가기 ▶' : `슬레이트 ${c.entryCost ?? 1}개로 입장하기`}</button>
       </div>`;
+    const pbtn = card.querySelector('[data-profile]');
+    if (pbtn) pbtn.addEventListener('click', (e) => { e.stopPropagation(); openCharProfile(c.id); });
     card.addEventListener('click', () => { activeCharId = c.id; startStoryFromHome(); });
     grid.appendChild(card);
   });
+}
+
+/* ---------- v2.14 — 쿄돌 프로필 · 설정 시트 (기획 시트 반영) ---------- */
+function openCharProfile(cid) {
+  if (cid !== 'kyodol') return;
+  const c = getChar('kyodol') || { name: '쿄돌' };
+  const p = KYODOL_PROFILE;
+  const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const html = `
+    <div class="cp-sheet">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_14" alt="쿄돌 새 기준 일러스트">
+      <div class="cp-note">${esc(p.note)}</div>
+      <div class="cp-grid">
+        <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
+        <div class="cp-row"><span>MBTI</span><b>${esc(p.mbti)}</b></div>
+        <div class="cp-row"><span>분위기</span><b>${esc(p.vibe)}</b></div>
+        <div class="cp-row"><span>말투</span><b>${esc(p.speech)}</b></div>
+        <div class="cp-row"><span>성격</span><b>${esc(p.personality)}</b></div>
+        <div class="cp-row"><span>아이템</span><b>${esc(p.item)}</b></div>
+      </div>
+      <div class="cp-block"><h4>TMI 3</h4><ol>${li(p.tmi)}</ol></div>
+      <div class="cp-block"><h4>좋아함</h4><ul>${li(p.likes)}</ul></div>
+      <div class="cp-block"><h4>싫어함</h4><ul>${li(p.dislikes)}</ul></div>
+    </div>`;
+  showSheet(`🍁 ${c.name || '쿄돌'} 프로필`, html);
 }
 
 /* ---------- v2.9 홈 클리어 누적 보드 (백로그 #65 · Cinderella Phenomenon / Butterfly Soup) ----------
@@ -4791,6 +4823,46 @@ function renderCards() {
 }
 
 /* ---------- 렌더: 보이스 샵 ---------- */
+function renderTouchReactions() {
+  const listEl = $('touchList'); if (!listEl) return;
+  listEl.innerHTML = '';
+  KYODOL_TOUCH_REACTIONS.forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'voice-card';
+    card.innerHTML = `
+      <div class="voice-top">
+        <div>
+          <div class="voice-title">${esc(t.title)}</div>
+          <div class="voice-meta">🍁 쿄돌 · ${t.seconds}초 · 터치 반응 (무료)</div>
+        </div>
+        <span class="status-chip approved">바로 듣기</span>
+      </div>
+      <audio controls preload="metadata" src="${esc(t.src)}"></audio>
+      <div class="voice-caption"><span class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span> “${esc(t.caption)}”</div>
+    `;
+    listEl.appendChild(card);
+  });
+}
+function renderLipsyncClips() {
+  const listEl = $('lipsyncList'); if (!listEl) return;
+  listEl.innerHTML = '';
+  KYODOL_LIPSYNC_CLIPS.forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'voice-card';
+    card.innerHTML = `
+      <div class="voice-top">
+        <div>
+          <div class="voice-title">${esc(t.title)}</div>
+          <div class="voice-meta">🍁 쿄돌 · ${t.seconds}초 · 립싱크용 음성 (표정 연동 준비)</div>
+        </div>
+        <span class="status-chip approved">미리 듣기</span>
+      </div>
+      <audio controls preload="metadata" src="${esc(t.src)}"></audio>
+      <div class="voice-caption">“${esc(t.caption)}”</div>
+    `;
+    listEl.appendChild(card);
+  });
+}
 function renderVoice() {
   const listEl = $('voiceList');
   listEl.innerHTML = '';
@@ -4803,7 +4875,7 @@ function renderVoice() {
       <div class="voice-top">
         <div>
           <div class="voice-title">${esc(v.title)}</div>
-          <div class="voice-meta">${v.charId === 'kyodol' ? '🍁 쿄돌' : '🎤 극야'} · ${v.seconds}초 → 자동 계산: 슬레이트 ${cost}개 (10초당 1개)${v.preview ? ' · 자막 프리뷰 샘플 오디오' : ''}</div>
+          <div class="voice-meta">${v.charId === 'kyodol' ? '🍁 쿄돌' : '🎤 극야'} · ${v.seconds}초 → 자동 계산: 슬레이트 ${cost}개 (10초당 1개 올림)</div>
         </div>
         ${open ? '<span class="status-chip approved">해금 완료</span>' : `<button class="btn sm" data-vunlock="${esc(v.id)}">슬레이트 ${cost}개로 해금</button>`}
       </div>
@@ -4814,12 +4886,14 @@ function renderVoice() {
     if (btn) btn.onclick = () => {
       doSpend({ kind: 'voice', itemId: v.id, title: v.title, charId: v.charId || 'haru' }, {
         title: '보이스 클립 해금',
-        desc: `「${v.title}」 (${v.seconds}초) 보이스를 해금해요.\n규칙: 10초당 슬레이트 1개 → ${v.seconds}초 = 슬레이트 ${cost}개`,
+        desc: `「${v.title}」 (${v.seconds}초) 보이스를 해금해요.\n규칙: 10초당 슬레이트 1개(올림) → ${v.seconds}초 = 슬레이트 ${cost}개`,
         onDone: (res) => { if (!res.already) { toast('보이스 클립이 열렸어요!'); renderVoice(); } }
       });
     };
     listEl.appendChild(card);
   });
+  renderTouchReactions();
+  renderLipsyncClips();
 }
 
 /* ---------- 렌더: 굿즈샵 (카드 수집 커트라인 게이트) ---------- */

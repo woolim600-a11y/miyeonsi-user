@@ -180,6 +180,8 @@
 .vn-stage .sprite.expr-blush { filter: saturate(1.12) brightness(1.03) drop-shadow(0 22px 36px rgba(0,0,0,.42)) drop-shadow(0 0 34px rgba(255,150,190,.28)); }
 .vn-stage .sprite.expr-smile { filter: saturate(1.08) brightness(1.05) drop-shadow(0 22px 36px rgba(0,0,0,.42)); }
 .vn-stage .sprite.expr-serious { filter: saturate(.92) contrast(1.06) brightness(.96) drop-shadow(0 22px 36px rgba(0,0,0,.45)); }
+.vn-stage .sprite.expr-strict { filter: saturate(.92) contrast(1.06) brightness(.96) drop-shadow(0 22px 36px rgba(0,0,0,.45)); }
+.vn-stage .sprite.expr-surprised { filter: saturate(1.04) brightness(1.03) drop-shadow(0 22px 36px rgba(0,0,0,.42)); }
 .vn-stage .sprite.expr-secret { filter: saturate(1.1) brightness(1.02) drop-shadow(0 22px 40px rgba(255,120,170,.30)); }
 .vn-stage .sprite.expr-night { filter: saturate(.95) brightness(.86) hue-rotate(-8deg) drop-shadow(0 22px 40px rgba(80,120,255,.30)); }
 .vn-stage .sprite.expr-sad, .vn-stage .sprite.sad { filter: grayscale(.55) brightness(.8) drop-shadow(0 22px 36px rgba(0,0,0,.45)); }
