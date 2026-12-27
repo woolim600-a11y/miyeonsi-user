@@ -230,6 +230,16 @@ function isCutLine(line) {
   const t = String(line.text || '').trim();
   return line.who === '나레이터' && t.length > 0 && t.length <= 6;
 }
+/* v2.17 — 선택 반응(react) 연속 줄에서 선택 직후 지정한 교복 표정(expr)을 다음 줄까지 이어 간다 */
+function reactExprAt(lines, idx) {
+  if (!Array.isArray(lines)) return '';
+  const start = Math.min(idx, lines.length - 1);
+  for (let i = start; i >= 0; i--) {
+    const e = lines[i] && lines[i].expr;
+    if (e) return e;
+  }
+  return '';
+}
 const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
 
 /* ---------- 장면 배경 매핑 (캐릭터 기본 배경 normalBg·rooftopBg 외 추가 배경 키) ---------- */
@@ -4295,7 +4305,9 @@ function renderStory(c) {
   const rawLi = sil ? sil.idx : p.line;
   const li = Math.min(Math.max(0, rawLi), Math.max(0, lines.length - 1));
   const line = lines[li] || { who: c.name, text: sc.text || '' };
-  applyCharExpr(c.id, exprForLine(c.id, sc, line));
+  // v2.17 — 선택 반응 줄(react)은 선택 직후 지정한 교복 표정을 다음 줄까지 이어 간다(없으면 기존 장면 태그·문맥 규칙)
+  const carriedExpr = (sil && sil.kind === 'react') ? reactExprAt(sil.lines, li) : '';
+  applyCharExpr(c.id, carriedExpr || exprForLine(c.id, sc, line));
   applyPersonaAccent(sil ? c.id : personaAccentChar(line.who, c.id)); // v2.16 — 현재 루트/화자 퍼스널컬러로 화면 전체 톤 전환
   // 관찰 단서 수집 — 그 줄을 실제로 읽었을 때 기록된다 (자동 단서)
   if (!sil && line.clue) acquireClue(c.id, line.clue, p);
