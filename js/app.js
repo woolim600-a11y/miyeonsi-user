@@ -2564,7 +2564,7 @@ function flushPendingPlay() {
 }
 function nextUpdatedAt() { lastLocalUpdatedAt = Math.max(Date.now(), lastLocalUpdatedAt + 1); return lastLocalUpdatedAt; }
 function writeProgress() {
-  if (!uid) return;
+  if (!uid || !userHydrated) return; // v2.13 — 사용자 문서를 받기 전엔 쓰지 않는다 (빈 로컬 상태로 서버 진행을 덮어쓰는 사고 방지)
   const at = nextUpdatedAt();
   updateDoc(doc(db, 'miyeonsi_users', uid), { unlocks: state.unlocks, progress: state.progress, updatedAt: at })
     .catch(e => console.warn('[miyeonsi] saveProgress', e));
@@ -3649,10 +3649,23 @@ function renderTabs() {
    상태가 잠깐 비거나 세이브를 불러온 경우에도 "처음 열려면 슬레이트가 필요해요" 모달·차감이 뜨지 않도록 자가 치유한다. */
 function routeOpenedByHistory(cid) {
   if (!cid || !hasStory(cid)) return false;
-  try { return !isUntouchedChar(cid); } catch (e) { return false; }
+  const story = storyOf(cid);
+  const p = state.progress && state.progress[cid];
+  if (isPlainObj(p) && isStorySceneId(cid, p.scene)) {
+    if (p.scene !== story.start) return true;
+    if (Math.max(0, Math.floor(Number(p.line) || 0)) > 0) return true;
+    if (Number(p.aff) !== 20) return true;
+    if (p.ended || p.endingId) return true;
+    if (p.flags && Object.keys(p.flags).length) return true;
+    if (p.hiddenRoll && Object.keys(p.hiddenRoll).length) return true;
+  }
+  // 저장 슬롯(서버 progress.meta.saves)에 기록이 남은 루트도 플레이한 루트 (브라우저 localStorage는 uid와 무관하므로 근거로 쓰지 않는다)
+  for (let i = 1; i <= MAX_SAVE_SLOTS; i++) { if (getSaveSlot(cid, i)) return true; }
+  return false;
 }
 function healRouteUnlock(cid) {
   if (!cid || !hasStory(cid)) return false;
+  if (!userHydrated) return false; // 서버 문서를 받기 전엔 해금 기록을 만들지 않는다 (빈 상태로 서버 진행을 덮어쓰는 사고 방지)
   if (state.unlocks && state.unlocks.routes && state.unlocks.routes[cid]) return false;
   if (!routeOpenedByHistory(cid)) return false;
   state.unlocks = { ...(state.unlocks || emptyUnlocks()), routes: { ...((state.unlocks && state.unlocks.routes) || {}), [cid]: true } };
