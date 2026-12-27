@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_12";
-import { HARU_STORY } from "./story-haru.js?v=v2_12";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_12";
-import { vnAudio } from "./audio.js?v=v2_12";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_12";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_12";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_12";
+} from "./defaults.js?v=v2_13";
+import { HARU_STORY } from "./story-haru.js?v=v2_13";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_13";
+import { vnAudio } from "./audio.js?v=v2_13";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_13";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_13";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_13";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -727,7 +727,7 @@ function povCardUnlocked(group, card, cid = activeCharId) {
 }
 function povUnlockHint(card, cid = activeCharId) {
   if (card && card.req === 'xover') {
-    if (card.order === 1) return '🔒 두 루트의 XO-3 해금판을 모두 본 뒤 해금';
+    if (card.order === 1) return '🔒 두 루트의 교차 접점을 모두 지나면 관점 전환 카드 3장이 열려요';
     return `🔒 시점 ${card.order - 1} 카드를 먼저 열람하면 해금`;
   }
   return card.req === 'complete' ? `🔒 ${card.ch} 완료 시 해금` : `🔒 ${card.ch} 도달 시 해금`;
@@ -2133,8 +2133,15 @@ function fmtTime(ms) {
   try { return new Date(Number(ms)).toLocaleString('ko-KR'); } catch { return String(ms); }
 }
 function toast(msg) {
-  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  const el = $('toast'); if (!el) return;
+  el.textContent = msg; el.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2400);
+}
+/* v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리한다 (저장·해금 토스트가 다른 탭에 남지 않도록) */
+function clearToast() {
+  const el = $('toast'); if (!el) return;
+  clearTimeout(toast._t); toast._t = null;
+  el.classList.remove('show');
 }
 function showModal({ title, msg, imgSrc, buttons }) {
   $('modalTitle').textContent = title || '';
@@ -2302,10 +2309,11 @@ async function finishAuth(kind) {
   setAuthBusy(false);
   renderAll();
   const name = memberLabel(currentUser);
+  // v2.13 — 화면을 먼저 옮기고 토스트를 띄운다 (switchView가 이전 화면 토스트를 정리하므로)
+  if (target === 'shop') switchView('shop');
   if (kind === 'signup') toast(`${name}님, 회원가입 완료!`);
   else if (kind === 'switch') toast('이미 있던 계정으로 로그인했어요.');
   else toast(`${name}님, 로그인했어요!`);
-  if (target === 'shop') switchView('shop');
 }
 
 async function doEmailLogin(email, pw) {
@@ -2429,9 +2437,9 @@ function openShopGuarded() {
 async function ensureUserDoc(userUid) {
   const ref = doc(db, 'miyeonsi_users', userUid);
   const snap = await getDoc(ref);
-  if (snap.exists()) return;
+  if (snap.exists()) return snap.data();
   const now = Date.now();
-  await setDoc(ref, {
+  const freshDoc = {
     slates: DEFAULT_SLATES,
     baseSlates: DEFAULT_SLATES,
     betaSlate99Granted: true,
@@ -2439,7 +2447,23 @@ async function ensureUserDoc(userUid) {
     progress: {},
     createdAt: now,
     updatedAt: now
-  });
+  };
+  await setDoc(ref, freshDoc);
+  return freshDoc;
+}
+/* v2.13 — 사용자 문서 1건을 로컬 상태에 반영 (구독 스냅샷 · 부팅 시 getDoc 공용)
+   userHydrated = 이 uid의 문서(슬레이트·루트 해금·진행)를 한 번이라도 받았는지 */
+function applyUserDocSnapshot(d, userUid) {
+  if (userUid !== uid) return false;
+  if (!d || typeof d !== 'object') return false;
+  // 로컬에서 더 최신 updatedAt으로 저장한 뒤 도착한 과거 스냅샷 에코는 무시 (연속 저장 레이스 방지)
+  if (Number(d.updatedAt || 0) < lastLocalUpdatedAt) return false;
+  state.slates = Number(d.slates || 0);
+  state.unlocks = d.unlocks || emptyUnlocks();
+  state.progress = d.progress || {};
+  userHydrated = true;
+  if (d.betaSlate99Granted !== true) applyBetaSlate99Grant(userUid, d);
+  return true;
 }
 
 /* ---------- 베타 1회 슬레이트 99개 지급 (기존 유저 포함 · betaSlate99Granted 플래그로 무한 리필 방지) ---------- */
@@ -2461,14 +2485,9 @@ function subscribeUser(userUid) {
   unsubUser = onSnapshot(doc(db, 'miyeonsi_users', userUid), (snap) => {
     if (userUid !== uid) return;
     if (!snap.exists()) return;
-    const d = snap.data();
-    // 로컬에서 더 최신 updatedAt으로 저장한 뒤 도착한 과거 스냅샷 에코는 무시 (연속 저장 레이스 방지)
-    if (Number(d.updatedAt || 0) < lastLocalUpdatedAt) return;
-    state.slates = Number(d.slates || 0);
-    state.unlocks = d.unlocks || emptyUnlocks();
-    state.progress = d.progress || {};
-    if (d.betaSlate99Granted !== true) applyBetaSlate99Grant(userUid, d);
+    if (!applyUserDocSnapshot(snap.data(), userUid)) return;
     renderAll();
+    flushPendingPlay();
   }, (e) => console.warn('[miyeonsi] user snapshot', e));
 }
 
@@ -2534,6 +2553,15 @@ function setMeta(patch, opts) {
 
 let progressSaveTimer = null;
 let lastLocalUpdatedAt = 0;
+/* v2.13 — Firestore 사용자 문서 도착 전 공백(부팅 직후 등)에 '스토리' 진입을 눌러도
+   미해금으로 단정해 슬레이트 모달을 띄우지 않도록, 문서 도착 후로 미뤘다가 이어서 입장한다 */
+let userHydrated = false;
+let pendingPlayRequest = false;
+function flushPendingPlay() {
+  if (!pendingPlayRequest) return;
+  pendingPlayRequest = false;
+  if (currentView !== 'play') switchView('play');
+}
 function nextUpdatedAt() { lastLocalUpdatedAt = Math.max(Date.now(), lastLocalUpdatedAt + 1); return lastLocalUpdatedAt; }
 function writeProgress() {
   if (!uid) return;
@@ -2656,6 +2684,19 @@ async function slateTx(payload) {
     state.slates = res.slates;
     state.unlocks = res.unlocks;
     state.progress = res.progress;
+  } else {
+    // v2.13 — 서버가 '이미 해금'으로 판정한 경우 차감은 없지만, 로컬 상태가 낡아 같은 모달이 반복되지 않도록
+    // 서버 문서의 해금 상태를 반영한다 (로컬에서 막 얻은 해금은 합집합으로 보존)
+    const cur = state.unlocks || emptyUnlocks();
+    if (res.unlocks) {
+      state.unlocks = {
+        routes: { ...(res.unlocks.routes || {}), ...(cur.routes || {}) },
+        clues: { ...(res.unlocks.clues || {}), ...(cur.clues || {}) },
+        gallery: { ...(res.unlocks.gallery || {}), ...(cur.gallery || {}) },
+        voices: { ...(res.unlocks.voices || {}), ...(cur.voices || {}) }
+      };
+    }
+    state.slates = Number.isFinite(Number(res.slates)) ? Number(res.slates) : state.slates;
   }
   return res;
 }
@@ -3107,7 +3148,7 @@ function startStoryFromHome() {
   doSpend({ kind: 'route', charId: c.id, title: `${c.name} 루트 입장` }, {
     title: `${c.name} 루트 입장`,
     desc: `「${c.name}」 루트를 처음 열려면 슬레이트가 필요해요. (입장 슬레이트 1개 · 프로토타입 예시값)`,
-    onDone: () => { toast(`${c.name} 루트가 열렸어요!`); switchView('play'); }
+    onDone: () => { switchView('play'); toast(`${c.name} 루트가 열렸어요!`); }
   });
 }
 
@@ -3603,15 +3644,46 @@ function renderTop() {
 function renderTabs() {
   document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('active', b.dataset.view === currentView));
 }
-function routeUnlocked(cid) { return !!(state.unlocks && state.unlocks.routes && state.unlocks.routes[cid]); }
+/* ---------- v2.13 루트 입장 상태 — 이미 플레이한 루트는 슬레이트를 다시 묻지 않는다 ----------
+   '입장 완료'(unlocks.routes)이거나 진행·열람·세이브 기록이 남아 있는 루트는 이미 열린 루트로 본다.
+   상태가 잠깐 비거나 세이브를 불러온 경우에도 "처음 열려면 슬레이트가 필요해요" 모달·차감이 뜨지 않도록 자가 치유한다. */
+function routeOpenedByHistory(cid) {
+  if (!cid || !hasStory(cid)) return false;
+  try { return !isUntouchedChar(cid); } catch (e) { return false; }
+}
+function healRouteUnlock(cid) {
+  if (!cid || !hasStory(cid)) return false;
+  if (state.unlocks && state.unlocks.routes && state.unlocks.routes[cid]) return false;
+  if (!routeOpenedByHistory(cid)) return false;
+  state.unlocks = { ...(state.unlocks || emptyUnlocks()), routes: { ...((state.unlocks && state.unlocks.routes) || {}), [cid]: true } };
+  saveProgress();
+  return true;
+}
+function routeUnlocked(cid) {
+  if (state.unlocks && state.unlocks.routes && state.unlocks.routes[cid]) return true;
+  return healRouteUnlock(cid);
+}
 function switchView(name) {
   if (!VIEW_IDS[name]) name = 'home';
+  const prevView = currentView;
   // 루트 입장 가드 — 미해금 캐릭터의 Ch.1-1 진입을 막고 홈으로 안전 복귀시킨 뒤 입장 확인 모달을 띄운다
   let blockedRouteChar = null;
+  let hydrationWait = false;
   if (name === 'play') {
     const cc = getChar(activeCharId);
-    if (cc && hasStory(cc.id) && !routeUnlocked(cc.id)) { blockedRouteChar = cc; name = 'home'; }
+    if (cc && hasStory(cc.id) && !routeUnlocked(cc.id)) {
+      if (uid && !userHydrated) {
+        // v2.13 — 사용자 문서(루트 해금·진행)를 아직 받지 못한 순간엔 미해금으로 단정하지 않는다.
+        // 문서가 도착하면 flushPendingPlay()가 이어서 입장시킨다.
+        pendingPlayRequest = true; hydrationWait = true;
+      } else {
+        blockedRouteChar = cc;
+      }
+      name = 'home';
+    }
   }
+  if (name !== prevView) clearToast(); // v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리
+  if (hydrationWait) toast('기록을 불러오는 중이에요. 잠시만 기다려 주세요.');
   if (name !== 'shop') lastView = name;
   if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); }
   currentView = name;
@@ -3713,7 +3785,7 @@ function renderCharGrid() {
   const grid = $('charGrid');
   grid.innerHTML = '';
   state.chars.forEach(c => {
-    const unlocked = !!state.unlocks?.routes?.[c.id];
+    const unlocked = routeUnlocked(c.id); // v2.13 — 홈 표시와 스토리 탭 가드가 같은 판정(입장 완료·플레이 기록 자가 치유)을 쓴다
     const cc = charCopyOf(c);
     const card = document.createElement('article');
     card.className = 'char-card';
@@ -5382,6 +5454,8 @@ function resetUserState() {
   state.progress = {};
   state.orders = [];
   lastLocalUpdatedAt = 0;
+  userHydrated = false;
+  pendingPlayRequest = false;
 }
 function cleanupUserSubs() {
   try { if (unsubUser) unsubUser(); } catch {}
@@ -5417,9 +5491,12 @@ onAuthStateChanged(auth, async (user) => {
   subscribedUid = user.uid;
   uid = user.uid;
   cleanupUserSubs(); resetUserState(); renderAll();
-  try { await ensureUserDoc(user.uid); }
+  let ud = null;
+  try { ud = await ensureUserDoc(user.uid); }
   catch (e) { console.error('[miyeonsi] ensureUserDoc', e); }
   if (subscribedUid !== user.uid) return;
+  // v2.13 — 구독 첫 스냅샷을 기다리기 전에 지금 읽은 문서로 상태를 먼저 채운다 (부팅 직후 '미해금' 오판 방지)
+  if (applyUserDocSnapshot(ud, user.uid)) { renderAll(); flushPendingPlay(); }
   subscribeUser(user.uid);
   subscribeOrders(user.uid);
 });
