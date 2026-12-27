@@ -52,21 +52,21 @@
 }
 .hero-btn.ghost { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.42); backdrop-filter: blur(10px); }
 /* v2.17 — 히어로 「이야기 시작 ▶」 아래 시작 루트명 병기(14차 점검: 초회 방문자도 진입 루트를 바로 알 수 있게) */
-.hero-route-note {
+.hero-cinema .hero-route-note {
   display: inline-flex; align-items: center; gap: 7px; margin: 10px 0 0; padding: 4px 11px 4px 5px; border-radius: 999px;
   background: rgba(8,16,30,.42); border: 1px solid rgba(255,255,255,.24); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   font-size: 11.5px; font-weight: 800; line-height: 1.3; color: #eaf3ff; letter-spacing: -.005em; max-width: 100%;
 }
-.hero-route-note .hrn-k { display: inline-flex; align-items: center; height: 19px; padding: 0 8px; border-radius: 999px; background: rgba(255,255,255,.18); color: #ffe3ef; font-size: 10px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
-.hero-route-note .hrn-v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-cinema .hero-route-note .hrn-k { display: inline-flex; align-items: center; height: 19px; padding: 0 8px; border-radius: 999px; background: rgba(255,255,255,.18); color: #ffe3ef; font-size: 10px; font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+.hero-cinema .hero-route-note .hrn-v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 480px) {
   .hero.hero-cinema { height: 290px; padding: 18px; }
   .hero-cinema .hero-in { max-width: 78%; }
   .hero-cinema h1 { font-size: 25px; }
   .hero-cinema .hero-char { right: -8%; height: 104%; opacity: .92; }
   .hero-btn { height: 40px; padding: 0 15px; font-size: 12.5px; }
-  .hero-route-note { margin-top: 8px; padding: 3px 9px 3px 4px; font-size: 10.5px; gap: 6px; }
-  .hero-route-note .hrn-k { height: 17px; padding: 0 6px; font-size: 9.5px; }
+  .hero-cinema .hero-route-note { margin-top: 8px; padding: 3px 9px 3px 4px; font-size: 10.5px; gap: 6px; }
+  .hero-cinema .hero-route-note .hrn-k { height: 17px; padding: 0 6px; font-size: 9.5px; }
 }
 
 /* ---------- 풀스크린 플레이 스테이지 ---------- */
