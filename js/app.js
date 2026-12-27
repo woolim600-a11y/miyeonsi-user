@@ -4016,7 +4016,7 @@ function renderStoryHub() {
       <div class="shc-progress"><i style="width:${pct}%"></i></div>
       <div class="shc-actions">
         <button class="btn sm" type="button" data-hub-go="${esc(c.id)}">${unlocked ? (p.ended ? '다시 보기 ▶' : '이어하기 ▶') : `슬레이트 ${c.entryCost ?? 1}개로 입장하기`}</button>
-        <button class="btn sm ghost" type="button" data-hub-collection="${esc(c.id)}">🖼 도감</button>
+        <button class="btn sm ghost" type="button" data-hub-collection="${esc(c.id)}">📚 도감</button>
       </div>`;
     card.querySelector('[data-hub-go]').onclick = () => { activeCharId = c.id; startStoryFromHome(); };
     card.querySelector('[data-hub-collection]').onclick = () => { activeCharId = c.id; collectionCharId = c.id; collectionTab = 'endings'; switchView('collection'); };
