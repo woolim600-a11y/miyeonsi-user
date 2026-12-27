@@ -64,7 +64,7 @@
 
   /* 상단 메인 메뉴 — 2줄(1줄 5개 · 2줄 4개) 중앙 정렬, 가로 스크롤 없음 */
   .main-tabs { display: flex; flex-direction: column; gap: 6px; padding: 9px 12px 5px; overflow: visible; }
-  .main-tabs-row { display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 5px; }
+  .main-tabs-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px; }
   .main-tab { flex: 0 0 auto; height: 34px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.9); background: rgba(255,255,255,0.78); color: var(--ink-soft); font-weight: 800; font-size: 12.5px; line-height: 1; white-space: nowrap; cursor: pointer; font-family: inherit; transition: background 0.16s ease, color 0.16s ease; }
   .main-tab.active { background: linear-gradient(135deg, var(--sky), var(--pink)); color: #fff; border-color: transparent; box-shadow: 0 6px 14px rgba(92,184,245,0.25); }
 
@@ -381,6 +381,41 @@
 
   .toast { position: fixed; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%) translateY(16px); background: rgba(24,36,56,0.92); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: 0.2s; z-index: 100; white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  /* v2.15 — 관찰 단서 획득 토스트: 스토리 화면의 캐릭터 얼굴·선택지·대사창을 가리지 않도록 상단 HUD 바로 아래 중앙에 슬림하게 표시 */
+  .toast.clue-toast {
+    top: calc(76px + var(--safe-t)); bottom: auto;
+    transform: translateX(-50%) translateY(-10px);
+    max-width: min(88vw, 360px); padding: 7px 14px; border-radius: 14px;
+    font-size: 12px; line-height: 1.4; white-space: normal; text-align: center; word-break: keep-all;
+    background: rgba(12, 24, 46, 0.9); border: 1px solid rgba(143, 208, 255, 0.5);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  }
+  .toast.clue-toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.clue-toast:empty { display: none; }
+  @media (max-width: 480px) {
+    .toast.clue-toast { top: calc(64px + var(--safe-t)); max-width: min(92vw, 320px); font-size: 11.5px; padding: 6px 12px; }
+  }
+  /* v2.15 — 몰입 모드: 상단 HUD 보조 칩(챕터·속마음·관계·코인 등)은 ≡ 메뉴로 접고, 숨김 래퍼 안의 요소는 숨긴다 */
+  .hud-extra[hidden] { display: none !important; }
+  /* v2.15 — 해금 전 엔딩/카드 스포일러 차단 표기 */
+  .ending-item.locked { border-color: rgba(148,163,184,0.3); background: #f8fafc; }
+  .ending-item.locked .ei-name { color: #64748b; letter-spacing: 0.02em; }
+  .ending-item.locked .ei-mask { color: #94a3b8; font-weight: 700; font-size: 11px; margin-top: 2px; }
+  .card-item.locked .ci-name { color: #94a3b8; letter-spacing: 0.08em; }
+  .card-item.locked .ci-hint { display: none; }
+  .card-item.locked .ci-lock { font-size: 20px; }
+  /* v2.15 — 슬레이트 충전 시트(상단 + 버튼) */
+  .charge-sheet { text-align: left; }
+  .charge-sheet .charge-balance { text-align: center; font-size: 12.5px; font-weight: 800; color: var(--ink-soft); margin: 0 0 4px; }
+  .charge-sheet .charge-balance b { color: var(--sky-deep); font-size: 16px; }
+  .charge-sheet .pack-grid { margin-top: 8px; gap: 6px; }
+  .charge-sheet .pack-card { padding: 10px 6px; font-family: inherit; color: var(--ink); cursor: pointer; }
+  .charge-sheet .pack-count { font-size: 15.5px; }
+  .charge-sheet .pack-price { font-size: 13px; }
+  .charge-sheet .pack-unit { font-size: 9.5px; }
+  .charge-sheet .bank-box { margin-top: 10px; }
+  .charge-sheet .input { margin: 8px 0 8px; }
+  .charge-sheet .charge-note { text-align: center; font-size: 11px; margin-top: 8px; }
   .footnote { margin: 18px 0 4px; text-align: center; font-size: 11px; color: var(--ink-soft); opacity: 0.9; line-height: 1.6; }
 
   /* 오류 제보 · 건의 게시판 */
@@ -480,7 +515,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_14">
+<link rel="stylesheet" href="css/vn.css?v=v2_15">
 </head>
 <body>
 <div class="app">
@@ -501,6 +536,7 @@
     </div>
   </header>
 
+  <!-- v2.15 — 탭 대정리: DLC·시즌 삭제 · 충전은 슬레이트 옆 + 버튼 시트로 · 입점 안내+제보·게시판 → 고객센터 통합 -->
   <nav class="main-tabs" id="mainTabs" aria-label="주요 메뉴">
     <div class="main-tabs-row">
       <button class="main-tab active" data-view="home">홈</button>
@@ -508,12 +544,7 @@
       <button class="main-tab" data-view="collection">도감</button>
       <button class="main-tab" data-view="voice">보이스 샵</button>
       <button class="main-tab" data-view="goods">굿즈샵</button>
-    </div>
-    <div class="main-tabs-row">
-      <button class="main-tab" data-view="dlc">DLC·시즌</button>
-      <button class="main-tab" data-view="entry">입점 안내</button>
-      <button class="main-tab" data-view="feedback">제보 · 게시판</button>
-      <button class="main-tab" data-view="shop">충전</button>
+      <button class="main-tab" data-view="support">고객센터</button>
     </div>
   </nav>
 
@@ -589,30 +620,36 @@
       <!-- v2.4 톤 레이어 — 장면 tone(tense·cold·warm)에 따라 명도·채도·온도·필름 그레인 전환 (pointer-events:none) -->
       <div class="vn-tone-layer" id="vnToneLayer" aria-hidden="true"></div>
 
+      <!-- v2.15 — 몰입 모드 HUD: 기본 화면에는 뒤로가기(←) · 슬레이트 · 호감도(온도 배지) · 메뉴(≡)만 남기고,
+           챕터·시간·장소·주파수·챕터 맵·속마음·관계·상태·프롤로그 스킵·처음부터 다시하기·코인·설정 칩은 .hud-extra(숨김 래퍼)로 접는다 (≡ 메뉴에서 전부 접근) -->
       <div class="vn-hud">
         <div class="hud-left">
           <button class="vn-icon-btn" id="backFromPlayBtn" aria-label="홈으로">←</button>
-          <span class="hud-chip day-chip" id="chapterChip">Ch.1 · 첫 만남</span>
-          <span class="hud-chip time-chip" id="sceneTimeChip" title="가상 시간대">🌅 아침</span>
-          <span class="hud-chip place-chip" id="sceneLabel">스튜디오 앞 복도</span>
-          <!-- v2.5 극야 전용 아날로그 라디오 주파수 배지 — 장면 tone을 조율 상태(clear·tense·cold·warm)로 매핑, 쿄돌 루트에서는 hidden -->
-          <span class="hud-chip radio-freq-chip" id="radioFreqChip" data-tune="clear" title="심야 주파수 10PM · 아날로그 다이얼 조율 상태" hidden>
-            <span class="rf-scale" aria-hidden="true"><span class="rf-needle"></span></span>
-            <span class="rf-text"><b class="rf-mhz" id="rfMhz">10.0</b><span class="rf-unit">MHz</span><span class="rf-status" id="rfStatus">수신 양호</span></span>
-          </span>
-          <button class="hud-chip hud-map-btn" id="vnMapTopBtn" type="button" title="챕터 타임라인 · 열람한 챕터로 바로 이동">🗺 챕터 맵</button>
-          <button class="hud-chip hud-pov-btn" id="vnPovTopBtn" type="button" title="캐릭터 속마음 보너스 씬 · 챕터 진행으로 해금">💭 속마음</button>
-          <button class="hud-chip hud-status-btn" id="vnStatusTopBtn" type="button" title="현재 캐릭터와의 관계·달성 현황">📊 관계·상태</button>
-          <button class="hud-chip hud-skip-btn" id="vnSkipPrologueBtn" type="button" title="Ch.1 프롤로그를 건너뛰고 Ch.2-1로 이동" hidden>⏭ 프롤로그 스킵</button>
-          <button class="hud-chip hud-reset-btn" id="vnResetTopBtn" type="button" title="스토리 진행과 세이브 슬롯을 모두 초기화">↺ 처음부터 다시하기</button>
+          <div class="hud-extra" hidden>
+            <span class="hud-chip day-chip" id="chapterChip">Ch.1 · 첫 만남</span>
+            <span class="hud-chip time-chip" id="sceneTimeChip" title="가상 시간대">🌅 아침</span>
+            <span class="hud-chip place-chip" id="sceneLabel">스튜디오 앞 복도</span>
+            <!-- v2.5 극야 전용 아날로그 라디오 주파수 배지 — 장면 tone을 조율 상태(clear·tense·cold·warm)로 매핑, 쿄돌 루트에서는 hidden -->
+            <span class="hud-chip radio-freq-chip" id="radioFreqChip" data-tune="clear" title="심야 주파수 10PM · 아날로그 다이얼 조율 상태" hidden>
+              <span class="rf-scale" aria-hidden="true"><span class="rf-needle"></span></span>
+              <span class="rf-text"><b class="rf-mhz" id="rfMhz">10.0</b><span class="rf-unit">MHz</span><span class="rf-status" id="rfStatus">수신 양호</span></span>
+            </span>
+            <button class="hud-chip hud-map-btn" id="vnMapTopBtn" type="button" title="챕터 타임라인 · 열람한 챕터로 바로 이동">🗺 챕터 맵</button>
+            <button class="hud-chip hud-pov-btn" id="vnPovTopBtn" type="button" title="캐릭터 속마음 보너스 씬 · 챕터 진행으로 해금">💭 속마음</button>
+            <button class="hud-chip hud-status-btn" id="vnStatusTopBtn" type="button" title="현재 캐릭터와의 관계·달성 현황">📊 관계·상태</button>
+            <button class="hud-chip hud-skip-btn" id="vnSkipPrologueBtn" type="button" title="Ch.1 프롤로그를 건너뛰고 Ch.2-1로 이동" hidden>⏭ 프롤로그 스킵</button>
+            <button class="hud-chip hud-reset-btn" id="vnResetTopBtn" type="button" title="스토리 진행과 세이브 슬롯을 모두 초기화">↺ 처음부터 다시하기</button>
+          </div>
         </div>
         <div class="hud-right">
+          <span class="hud-chip slate-chip" title="보유 슬레이트">🎟 <b id="vnSlateHud">0</b></span>
           <div class="hud-chip aff-chip" data-aff-tier="2"><span class="heart">♥</span><div class="aff-track"><div class="aff-bar" id="affinityFill" style="width:20%;"></div></div><span id="affinityText">20</span><span class="aff-tier" id="affinityTier" data-level="2" data-tier="awkward" title="호감도 20~39 · 낯섦">🌫️ 낯섦</span></div>
-          <span class="compat-chip on-dark" id="compatChip">상성 미설정</span>
-          <span class="hud-chip coin-chip">🪙 <b id="vnCoinHud">0</b></span>
-          <span class="hud-chip slate-chip">🎟 <b id="vnSlateHud">0</b></span>
-          <button class="vn-icon-btn" id="vnSettingsTopBtn" aria-label="설정" title="설정">⚙</button>
-          <button class="vn-icon-btn" id="vnMenuBtn" aria-label="메뉴">☰</button>
+          <div class="hud-extra" hidden>
+            <span class="compat-chip on-dark" id="compatChip">상성 미설정</span>
+            <span class="hud-chip coin-chip">🪙 <b id="vnCoinHud">0</b></span>
+            <button class="vn-icon-btn" id="vnSettingsTopBtn" aria-label="설정" title="설정">⚙</button>
+          </div>
+          <button class="vn-icon-btn" id="vnMenuBtn" aria-label="메뉴" aria-controls="vnDrawer" title="메뉴 · 챕터 맵 · 속마음 · 관계·상태 · 설정">☰</button>
         </div>
       </div>
 
@@ -642,36 +679,48 @@
           <p class="line-text" id="dialogueText"></p>
           <span class="next-hint" id="dialogueNext">다음 ▾</span>
         </div>
+        <!-- v2.15 몰입 모드 — 하단에는 핵심 컨트롤(AUTO · SKIP · LOG · HIDE)만, 나머지(⏭ 선택지 · 챕터 맵 · SAVE · LOAD · BGM · SFX)는 ≡ 메뉴로 접는다 -->
         <div class="vn-controls">
           <button class="vn-ctrl" id="btnAuto">AUTO</button>
           <button class="vn-ctrl" id="btnSkip">SKIP</button>
-          <button class="vn-ctrl vn-ctrl-jump" id="btnJumpChoice" type="button" title="현재 장면의 대사를 빠르게 넘겨 다음 선택지·관찰 단서·엔딩 직전에서 멈춰요 (다시 누르면 중지)" aria-pressed="false">⏭ 선택지</button>
           <button class="vn-ctrl" id="btnLog">LOG</button>
-          <button class="vn-ctrl" id="btnMap">🗺 챕터 맵</button>
-          <button class="vn-ctrl" id="playSaveBtn">SAVE</button>
-          <button class="vn-ctrl" id="playLoadBtn">LOAD</button>
           <button class="vn-ctrl" id="btnHide">HIDE</button>
-          <button class="vn-ctrl on" id="btnBgm" aria-pressed="true">BGM ON</button>
-          <button class="vn-ctrl on" id="btnSfx" aria-pressed="true">SFX ON</button>
+          <button class="vn-ctrl vn-ctrl-jump" id="btnJumpChoice" type="button" title="현재 장면의 대사를 빠르게 넘겨 다음 선택지·관찰 단서·엔딩 직전에서 멈춰요 (다시 누르면 중지)" aria-pressed="false" hidden>⏭ 선택지</button>
+          <button class="vn-ctrl" id="btnMap" hidden>🗺 챕터 맵</button>
+          <button class="vn-ctrl on" id="btnBgm" aria-pressed="true" hidden>BGM ON</button>
+          <button class="vn-ctrl on" id="btnSfx" aria-pressed="true" hidden>SFX ON</button>
         </div>
       </div>
 
       <button class="vn-unhide" id="btnUnhide" aria-label="UI 다시 보기">▣</button>
 
       <div class="vn-drawer-scrim" id="vnDrawerScrim" aria-hidden="true"></div>
-      <aside class="vn-drawer" id="vnDrawer">
+      <aside class="vn-drawer" id="vnDrawer" aria-label="스토리 메뉴">
         <div class="drawer-head"><strong id="playCharHeader">극야</strong><button class="vn-icon-btn" id="vnDrawerClose" aria-label="닫기">✕</button></div>
+        <!-- v2.15 — HUD에서 접은 현재 장면 정보(챕터·시간·장소·주파수·상성·코인)를 메뉴 안에 정리 -->
+        <div class="drawer-scene" id="drawerSceneInfo"></div>
+        <div class="drawer-section-label">스토리</div>
         <div class="tool-row" style="margin-top:0;">
-          <button class="btn sm gold" id="playWorkBtn">🪙 출근해서 코인 벌기</button>
-          <button class="btn sm ghost" id="playQuestionBtn">🎟 질문권</button>
-          <button class="btn sm ghost" id="playJumpBtn" type="button">⏭ 다음 선택지까지 점프</button>
-          <button class="btn sm ghost" id="playToCollectionBtn">🖼 도감</button>
           <button class="btn sm ghost" id="playMapBtn">🗺 챕터 맵</button>
           <button class="btn sm ghost" id="playPovBtn">💭 속마음</button>
           <button class="btn sm ghost" id="playNoteBtn">📓 관찰 노트</button>
           <button class="btn sm ghost" id="playStatusBtn">📊 관계·상태</button>
-          <button class="btn sm ghost" id="playSettingsBtn">⚙ 설정</button>
           <button class="btn sm ghost" id="playSkipPrologueBtn" hidden>⏭ 프롤로그 스킵</button>
+          <button class="btn sm ghost" id="playJumpBtn" type="button">⏭ 다음 선택지까지 점프</button>
+        </div>
+        <div class="drawer-section-label">저장 · 설정</div>
+        <div class="tool-row" style="margin-top:0;">
+          <button class="btn sm ghost" id="playSaveBtn" type="button">💾 SAVE</button>
+          <button class="btn sm ghost" id="playLoadBtn" type="button">📂 LOAD</button>
+          <button class="btn sm ghost" id="playSettingsBtn">⚙ 설정</button>
+          <button class="btn sm ghost" id="playBgmBtn" type="button">🎵 BGM ON</button>
+          <button class="btn sm ghost" id="playSfxBtn" type="button">🔊 SFX ON</button>
+        </div>
+        <div class="drawer-section-label">기타</div>
+        <div class="tool-row" style="margin-top:0;">
+          <button class="btn sm gold" id="playWorkBtn">🪙 출근해서 코인 벌기</button>
+          <button class="btn sm ghost" id="playQuestionBtn">🎟 질문권</button>
+          <button class="btn sm ghost" id="playToCollectionBtn">🖼 도감</button>
         </div>
         <div class="drawer-reset-row">
           <button class="btn sm full vn-reset-btn" id="vnResetBtn" type="button">↺ 처음부터 다시하기</button>
@@ -782,9 +831,10 @@
             </div>
           </section>
           <section class="set-group">
-            <div class="set-row"><span class="set-label">텍스트 속도</span><span class="set-val" id="setTypingVal">빠름</span></div>
+            <div class="set-row"><span class="set-label">텍스트 속도</span><span class="set-val" id="setTypingVal">빠름 · 40%</span></div>
             <input type="range" class="set-range" id="setTypingSpeed" min="1" max="10" step="1" value="10" aria-label="텍스트 속도">
-            <div class="set-ends"><span>느림</span><span>빠름</span></div>
+            <div class="set-ends"><span>느림</span><span>빠름 · 기본 40%</span></div>
+            <div class="set-hint" id="setTypingRateHint">속도 100% = 이전 기본(13ms/글자) · 지금 기본 「빠름」은 그 40%(33ms/글자 ≈ 초당 30자)로 차분하게 흐릅니다.</div>
           </section>
           <section class="set-group">
             <div class="set-row"><span class="set-label">AUTO 대기</span><span class="set-val" id="setAutoVal">보통</span></div>
@@ -925,17 +975,13 @@
     </div>
   </main>
 
-  <!-- DLC -->
-  <main class="view" id="viewDlc">
-    <div class="panel">
-      <h3>DLC · 시즌 <span class="sample-tag">출시 예정 · 예시 가격</span></h3>
-      <p class="muted">모두 "출시 예정"이며 가격은 프로토타입 예시값이에요. 클리어 기록과 연동되는 태그를 확인해 보세요.</p>
-      <div class="dlc-list" id="dlcList"></div>
+  <!-- v2.15 고객센터 — 스트리머 입점안내 + 제보·게시판 통합 (두 기능을 미니 탭으로 전환) -->
+  <main class="view" id="viewSupport">
+    <div class="seg-tabs" id="supportTabs" role="tablist" aria-label="고객센터 메뉴" style="margin-bottom:10px;">
+      <button class="seg-tab active" type="button" data-stab="entry" role="tab" aria-selected="true">🎙 스트리머 입점안내</button>
+      <button class="seg-tab" type="button" data-stab="feedback" role="tab" aria-selected="false">🐞 제보 · 게시판</button>
     </div>
-  </main>
-
-  <!-- ENTRY (DJ 입점 플랫폼) -->
-  <main class="view" id="viewEntry">
+    <section id="supportEntry">
     <!-- v2.4 — 시선 분산을 줄이는 접이식 아코디언(기본 접힘 · 클릭 시 펼침) -->
     <div class="panel entry-guide-panel">
       <details class="entry-guide" id="entryGuide">
@@ -965,10 +1011,10 @@
       <button class="btn full" id="entrySubmitBtn">입점 신청 접수 (프로토타입 · 결제 없음)</button>
       <p class="muted" id="entryStatus" style="margin-top:8px;"></p>
     </div>
-  </main>
+    </section>
 
-  <!-- FEEDBACK (오류 제보 · 건의 게시판) -->
-  <main class="view" id="viewFeedback">
+    <!-- 오류 제보 · 건의 게시판 (Firestore miyeonsi_feedback) -->
+    <section id="supportFeedback" style="display:none;">
     <div class="fb-hero">
       <div class="fb-hero-txt">
         <span class="fb-eyebrow">이야기를 만들며 발견한 것을 알려 주세요</span>
@@ -1027,9 +1073,10 @@
     </section>
 
     <section class="panel fb-detail" id="fbDetail" style="display:none;"></section>
+    </section>
   </main>
 
-  <!-- SHOP -->
+  <!-- SHOP (v2.15 — 탭에서는 빠지고 상단 슬레이트 + 충전 시트 · 아이템 상점 경로로만 진입) -->
   <main class="view" id="viewShop">
     <div class="nav-bar">
       <button class="ghost-pill" id="backFromShopBtn">← 돌아가기</button>
@@ -1154,7 +1201,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_14"></script>
-<script type="module" src="js/app.js?v=v2_14"></script>
+<script type="module" src="js/audio.js?v=v2_15"></script>
+<script type="module" src="js/app.js?v=v2_15"></script>
 </body>
 </html>

@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_14";
-import { HARU_STORY } from "./story-haru.js?v=v2_14";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_14";
-import { vnAudio } from "./audio.js?v=v2_14";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_14";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_14";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_14";
+} from "./defaults.js?v=v2_15";
+import { HARU_STORY } from "./story-haru.js?v=v2_15";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_15";
+import { vnAudio } from "./audio.js?v=v2_15";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_15";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_15";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_15";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -71,7 +71,9 @@ let collectionTab = 'endings';
 let jobTimer = null;
 
 const $ = id => document.getElementById(id);
-const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', dlc: 'viewDlc', entry: 'viewEntry', feedback: 'viewFeedback', shop: 'viewShop' };
+/* v2.15 — 탭 대정리: DLC·시즌 삭제 · entry/feedback → 고객센터(viewSupport) 통합 · shop(충전)은 상단 + 시트로 진입 (탭 없음) */
+const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', support: 'viewSupport', shop: 'viewShop' };
+let supportTab = 'entry'; // 고객센터 미니 탭: entry(스트리머 입점안내) | feedback(제보·게시판)
 const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend' };
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
 /* 냉담한 선택(호감도 하락 선택지) 누적 한도 — 이 이상 쌓이면 배드엔딩 직전 장면(d6_4)을 호감도만으로 자동 통과하지 못한다 */
@@ -888,9 +890,16 @@ function loadVnSettings() {
 function persistVnSettings() {
   try { localStorage.setItem(VN_SETTINGS_KEY, JSON.stringify(vnSettings)); } catch (e) { console.warn('[miyeonsi] settings save', e); }
 }
-function typingIntervalMs() { return Math.max(4, Math.round(38 - vnSettings.typingSpeed * 2.5)); } // 10 → 13ms(기본) · 1 → 36ms
+/* v2.15 — 채팅/타이핑 속도 기준: 기본(슬라이더 10)을 이전 기준의 40% 속도로 낮춘다 = 글자당 간격 ×2.5배
+   - 이전 기본: 38 − 10×2.5 = 13ms/글자(≈ 77자/초) → 현재 기본: 13 × 2.5 = 33ms/글자(≈ 30자/초)
+   - 100% 기준 = 이전 기본(13ms/글자) · 기본 「빠름」 = 그 40% */
+const TYPING_LEGACY_BASE_MS = 13;              // 이전 기본(속도 10) 글자당 간격(ms)
+const TYPING_BASE_PACE = 0.4;                  // v2.15 현재 기본 출력 속도 (이전 기준의 40%)
+const TYPING_INTERVAL_SCALE = 1 / TYPING_BASE_PACE; // 글자당 간격 배율 ×2.5
+function typingIntervalMs() { return Math.max(4, Math.round((38 - vnSettings.typingSpeed * 2.5) * TYPING_INTERVAL_SCALE)); } // 10 → 33ms(기본) · 1 → 89ms
+function typingSpeedPct(v) { return Math.round((TYPING_LEGACY_BASE_MS / (38 - v * 2.5)) * 100 * TYPING_BASE_PACE); } // 10 → 40% · 1 → 15%
+function typingSpeedLabel(v) { const lv = v >= 8 ? '빠름' : v >= 4 ? '보통' : '느림'; return `${lv} · ${typingSpeedPct(v)}%`; }
 function autoWaitMult() { return 0.4 + vnSettings.autoWait * 0.12; } // 5 → 1.0배(기본)
-function typingSpeedLabel(v) { return v >= 8 ? '빠름' : v >= 4 ? '보통' : '느림'; }
 function autoWaitLabel(v) { return v >= 8 ? '길게' : v >= 4 ? '보통' : '짧게'; }
 function applyVnSettings() {
   const s = vnSettings; const root = document.documentElement;
@@ -2138,7 +2147,10 @@ function fmtTime(ms) {
 }
 function toast(msg) {
   const el = $('toast'); if (!el) return;
-  el.textContent = msg; el.classList.add('show');
+  const m = String(msg ?? '');
+  // v2.15 — 관찰 단서 획득 토스트는 스토리 화면 상단(HUD 바로 아래)에 띄워 캐릭터 얼굴·선택지·대사창을 가리지 않는다
+  el.classList.toggle('clue-toast', /^📓\s*관찰 단서/.test(m));
+  el.textContent = m; el.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2400);
 }
 /* v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리한다 (저장·해금 토스트가 다른 탭에 남지 않도록) */
@@ -2146,6 +2158,7 @@ function clearToast() {
   const el = $('toast'); if (!el) return;
   clearTimeout(toast._t); toast._t = null;
   el.classList.remove('show');
+  el.classList.remove('clue-toast');
 }
 function showModal({ title, msg, imgSrc, buttons }) {
   $('modalTitle').textContent = title || '';
@@ -2436,6 +2449,50 @@ function openShopGuarded() {
   if (isGuest()) { showLoginGuide(); return; }
   switchView('shop');
 }
+/* v2.15 — 슬레이트 충전 시트(상단 슬레이트 + 버튼): 탭에서 빠진 「충전」을 모달 시트로 그대로 제공.
+   패키지 선택 · 입금 계좌 안내 · 입금자명 입력 · 입금 확인 요청을 한 시트에서 처리한다. */
+function openChargeSheet() {
+  const m = getMeta();
+  const packsHtml = PACKS.map(pk => {
+    const unit = Math.round(pk.price / pk.count).toLocaleString();
+    return `<div class="pack-card${selectedPackId === pk.id ? ' selected' : ''}" data-pack="${esc(pk.id)}" role="button" tabindex="0">
+      <div class="pack-count">슬레이트 ${pk.count}개</div><div class="pack-price">${pk.price.toLocaleString()}원</div><div class="pack-unit">개당 ${unit}원 · ${esc(pk.label)}</div></div>`;
+  }).join('');
+  const depPrev = $('chargeDepositor')?.value || $('depositorInput')?.value || '';
+  const html = `
+    <div class="charge-sheet">
+      <div class="charge-balance">보유 슬레이트 <b>${state.slates}</b>개 · 🪙 코인 ${m.coins}개</div>
+      <div class="pack-grid">${packsHtml}</div>
+      <div class="bank-box">${esc(state.settings?.bank || '')}</div>
+      <input class="input" id="chargeDepositor" type="text" maxlength="30" placeholder="입금자명 입력" autocomplete="off" value="${esc(depPrev)}">
+      <button class="btn full" id="chargeSubmitBtn" type="button">입금 확인 요청</button>
+      <p class="muted charge-note">입금 후 관리자 확인이 끝나면 바로 충전돼요.${isGuest() ? ' · 충전 신청은 로그인 후 이용할 수 있어요.' : ''}</p>
+    </div>`;
+  showSheet('🎟 슬레이트 충전', html, () => {
+    document.querySelectorAll('#modalMsg .charge-pack').forEach(el => {
+      el.onclick = () => { selectedPackId = el.dataset.pack; openChargeSheet(); };
+      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectedPackId = el.dataset.pack; openChargeSheet(); } };
+    });
+    const sub = $('chargeSubmitBtn');
+    if (sub) sub.onclick = () => { submitChargeRequest($('chargeDepositor')?.value || ''); };
+    const depEl = $('chargeDepositor');
+    if (depEl) depEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (sub) sub.click(); } });
+  });
+}
+async function submitChargeRequest(depRaw) {
+  if (isGuest()) { showLoginGuide(); return; }
+  const dep = String(depRaw || '').trim();
+  if (!dep) { toast('입금자명을 입력해 주세요.'); return; }
+  if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
+  const pk = PACKS.find(p => p.id === selectedPackId) || PACKS[1];
+  try {
+    await addDoc(collection(db, 'miyeonsi_orders'), { uid, depositor: dep, count: pk.count, price: pk.price, status: 'pending', createdAt: Date.now() });
+    const a = $('depositorInput'); if (a) a.value = '';
+    const b = $('chargeDepositor'); if (b) b.value = '';
+    toast('입금 확인 요청이 접수됐어요!');
+    if (currentView === 'shop') renderShop();
+  } catch (e) { console.error(e); toast('요청 중 오류가 났어요.'); }
+}
 
 /* ---------- Firestore: 사용자 문서 보장 · 구독 ---------- */
 async function ensureUserDoc(userUid) {
@@ -2709,7 +2766,7 @@ function showInsufficient(needed) {
   showModal({
     title: '슬레이트가 부족해요',
     msg: `필요: ${needed}개 / 현재 보유: ${state.slates}개\n충전 상점으로 이동할까요?`,
-    buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => openShopGuarded() }]
+    buttons: [{ label: '닫기', cls: 'ghost' }, { label: '충전하러 가기', onClick: () => openChargeSheet() }]
   });
 }
 function handleSpendError(e) {
@@ -3681,6 +3738,8 @@ function routeUnlocked(cid) {
   return healRouteUnlock(cid);
 }
 function switchView(name) {
+  // v2.15 — 고객센터 통합: entry(스트리머 입점안내) · feedback(제보·게시판) 진입은 support 미니 탭으로 연결
+  if (name === 'feedback' || name === 'entry') { supportTab = name; name = 'support'; }
   if (!VIEW_IDS[name]) name = 'home';
   const prevView = currentView;
   // 루트 입장 가드 — 미해금 캐릭터의 Ch.1-1 진입을 막고 홈으로 안전 복귀시킨 뒤 입장 확인 모달을 띄운다
@@ -3729,9 +3788,7 @@ function renderAll() {
   else if (currentView === 'collection') renderCollection();
   else if (currentView === 'voice') renderVoice();
   else if (currentView === 'goods') renderGoods();
-  else if (currentView === 'dlc') renderDlc();
-  else if (currentView === 'entry') renderEntry();
-  else if (currentView === 'feedback') renderFeedback();
+  else if (currentView === 'support') renderSupport();
   else if (currentView === 'shop') renderShop();
   maybeShowV2Notice();
 }
@@ -3834,7 +3891,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_14" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_15" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -3920,6 +3977,22 @@ function renderPlay() {
   $('playToolNote').textContent = `🪙 코인 ${m.coins}개 · 💾 세이브 아이템 ${m.inv.save}개 · 🎟 질문권 ${m.inv.question}개 — 인게임 코인은 슬레이트와 분리된 무료 재화예요.`;
 }
 
+/* v2.15 — 몰입 모드: HUD에서 접은 장면 정보(챕터·시간·장소·주파수·상성·코인·슬레이트)를 ≡ 메뉴 상단에 모아 보여 준다 */
+function updateDrawerSceneInfo() {
+  const box = $('drawerSceneInfo'); if (!box) return;
+  const ch = $('chapterChip')?.textContent || '';
+  const tm = $('sceneTimeChip')?.textContent || '';
+  const pl = $('sceneLabel')?.textContent || '';
+  const rf = $('radioFreqChip');
+  const radio = rf && !rf.hidden ? `📻 ${$('rfMhz')?.textContent || '10.0'} MHz · ${$('rfStatus')?.textContent || ''}` : '';
+  const compat = $('compatChip')?.textContent || '';
+  const m = getMeta();
+  box.innerHTML = `
+    ${ch ? `<div class="ds-chapter">${esc(ch)}</div>` : ''}
+    ${(tm || pl) ? `<div class="ds-meta">${esc([tm, pl].filter(Boolean).join(' · '))}</div>` : ''}
+    ${radio ? `<div class="ds-meta">${esc(radio)}</div>` : ''}
+    <div class="ds-meta">${esc(compat)} · 🪙 코인 <b>${m.coins}</b> · 🎟 슬레이트 <b>${state.slates}</b></div>`;
+}
 function renderStory(c) {
   // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
   if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
@@ -3993,6 +4066,7 @@ function renderStory(c) {
   const chip = $('compatChip');
   chip.textContent = m.mbti ? `상성: ${compat.tone} · ${compat.diff}` : '상성 미설정';
   chip.className = `compat-chip compat-${m.mbti ? compat.tone : '미설정'} on-dark`;
+  updateDrawerSceneInfo(); // v2.15 — HUD에서 접은 장면 정보를 ≡ 메뉴 상단에 반영
 
   // 히든 대사 배너
   const hn = $('hiddenNotice');
@@ -4117,6 +4191,19 @@ function renderStory(c) {
   choiceBox.classList.remove('pending');
   if (!p.ended && atLastLine && hasChoices) {
     choiceBox.classList.add('pending');
+    // v2.15 — 선택지 소품 이미지 슬롯(선택적 choiceImg URL). 이미지가 없으면 아무것도 그리지 않아 기존과 동일하다.
+    const choiceImg = choiceImgUrlOf(sc, choices);
+    if (choiceImg) {
+      const fig = document.createElement('figure');
+      fig.className = 'choice-img-slot';
+      const im = document.createElement('img');
+      im.src = choiceImg;
+      im.alt = sc.choiceImgAlt || '선택지 소품 이미지';
+      im.loading = 'lazy';
+      im.onerror = () => { fig.remove(); };
+      fig.appendChild(im);
+      choiceBox.appendChild(fig);
+    }
     choices.forEach(ch => {
       const btn = document.createElement('button');
       let cls = 'choice-btn', sub = '', disabled = false;
@@ -4467,6 +4554,23 @@ function effectiveLines(sc, cid = activeCharId) {
   return resolveToneLines(base, cid);
 }
 /* 선택지 후속 반응(관찰 선택지) — 짧은 대사 줄을 장면처럼 보여 준 뒤 다음 장면으로 */
+/* v2.15 — 선택지 등장 시 내용에 맞는 소품 이미지(선택적 choiceImg URL) 슬롯 사전 지원.
+   - sc.choiceImg: 장면 공통 소품 이미지 / ch.choiceImg: 선택지별 이미지(있으면 첫 항목 사용)
+   - 상대 경로(assets/…) 또는 https:// URL만 허용. 값이 없으면 '' 를 돌려 기존 레이아웃 그대로.
+   - 1팀장 아사님 병렬 제작분(상황별 각도·선택지 소품 이미지)이 오면 데이터에 choiceImg만 넣으면 바로 표시된다. */
+function safeChoiceImgUrl(u) {
+  const s = String(u || '').trim();
+  if (!s || s.includes('..')) return '';
+  if (/^https:\/\//i.test(s)) return s;
+  if (/^(\.\/)?assets\/[A-Za-z0-9._\-/]+$/.test(s)) return s;
+  return '';
+}
+function choiceImgUrlOf(sc, choices) {
+  const fromScene = safeChoiceImgUrl(sc && sc.choiceImg);
+  if (fromScene) return fromScene;
+  for (const ch of (choices || [])) { const u = safeChoiceImgUrl(ch && ch.choiceImg); if (u) return u; }
+  return '';
+}
 function startReact(cid, scId, ch) {
   const reactTier = affectionTierOf(cid);
   const lines = (ch.react || []).filter(Boolean).map(l => ({ who: l.who, text: toneVariantText(l, reactTier), clue: l.clue }));
@@ -4493,7 +4597,7 @@ function vnDraftMotionOk() {
 }
 function typeFinalLine(el, dbox) {
   let i = 0;
-  // 타이핑 속도 — 통합 설정(⚙)의 텍스트 속도 슬라이더로 조절 (기본 10 = 13ms)
+  // 타이핑 속도 — 통합 설정(⚙)의 텍스트 속도 슬라이더로 조절 (v2.15 기본 10 = 33ms = 이전 기준 40% 속도)
   const TYPING_MS = typingIntervalMs();
   vnTyping = setInterval(() => {
     i += 1;
@@ -4686,19 +4790,34 @@ function syncVnControls() {
   const bg = $('btnBgm'), sf = $('btnSfx');
   if (bg) { const on = vnAudio.bgmOn; bg.classList.toggle('on', on); bg.textContent = on ? 'BGM ON' : 'BGM OFF'; bg.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   if (sf) { const on = vnAudio.sfxOn; sf.classList.toggle('on', on); sf.textContent = on ? 'SFX ON' : 'SFX OFF'; sf.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  // v2.15 — ≡ 메뉴(드로어) 안 BGM·SFX 토글도 같은 상태를 표시
+  const pbg = $('playBgmBtn'), psf = $('playSfxBtn');
+  if (pbg) { const on = vnAudio.bgmOn; pbg.classList.toggle('on', on); pbg.textContent = on ? '🎵 BGM ON' : '🎵 BGM OFF'; pbg.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  if (psf) { const on = vnAudio.sfxOn; psf.classList.toggle('on', on); psf.textContent = on ? '🔊 SFX ON' : '🔊 SFX OFF'; psf.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   const j = $('btnJumpChoice'), pj = $('playJumpBtn');
   if (j) { j.classList.toggle('on', vnJumping); j.textContent = vnJumping ? '⏹ 멈추기' : '⏭ 선택지'; j.setAttribute('aria-pressed', vnJumping ? 'true' : 'false'); }
   if (pj) pj.textContent = vnJumping ? '⏹ 점프 멈추기' : '⏭ 다음 선택지까지 점프';
 }
 
+/* v2.15 — 지난 대사 LOG 화자별 퍼스널컬러: 극야=시안/블루 · 쿄돌=웜 골드/오렌지 · 나레이터·주인공=중립 화이트/슬레이트 */
+function logSpeakerKind(h) {
+  const who = String(h.who || '');
+  if (who === '나레이터') return 'narr';
+  if (who === '나') return 'mine';
+  if (who === '극야') return 'geukya';
+  if (who === '쿄돌') return 'kyodol';
+  return (h.charId || 'haru') === 'kyodol' ? 'kyodol' : 'geukya';
+}
 function openVnLog() {
   const list = $('vnLogList'); if (!list) return;
   list.innerHTML = '';
   const rows = vnHistory.filter(h => (h.charId || 'haru') === activeCharId);
   if (!rows.length) list.innerHTML = '<p class="muted" style="padding:16px;">아직 기록된 대사가 없어요.</p>';
   rows.forEach(h => {
+    const kind = logSpeakerKind(h);
     const row = document.createElement('div');
-    row.className = 'log-row' + (h.who === '나레이터' ? ' narr' : h.who === '나' ? ' mine' : '');
+    row.className = `log-row log-${kind}` + (kind === 'narr' ? ' narr' : kind === 'mine' ? ' mine' : '');
+    row.dataset.speaker = kind;
     row.innerHTML = `<span class="log-who">${esc(h.who)}</span><span class="log-text">${esc(h.text)}</span>`;
     list.appendChild(row);
   });
@@ -4759,6 +4878,16 @@ function renderCollection() {
   else if (collectionTab === 'epilogue') renderEpiloguePanel();
 }
 
+/* v2.15 — 해금 전 엔딩 스포일러 차단: 해금 전에는 제목만 노출(핵심 단서 단어는 ??로 마스킹)하고
+   설명·해금 조건·등급 배지는 숨긴다. 해금 후에는 원래 제목·설명·등급이 그대로 보인다. */
+const ENDING_SPOILER_WORDS = ['복숭아', '귤', '청취자 0', '레몬', '알레르기'];
+function endingTitleFor(e, achieved) {
+  if (achieved) return e.name || '';
+  if (e.lockedName) return e.lockedName;
+  let t = String(e.name || '');
+  ENDING_SPOILER_WORDS.forEach(w => { if (t.includes(w)) t = t.split(w).join('??'); });
+  return t;
+}
 function renderEndings() {
   const list = endingsOf(collectionCid());
   const m = getMeta();
@@ -4773,12 +4902,17 @@ function renderEndings() {
   list.forEach(e => {
     const achieved = !!got[e.id];
     const div = document.createElement('div');
-    div.className = 'ending-item' + (achieved ? ' got' : '');
-    div.innerHTML = `
-      <div class="ei-top"><span class="ei-icon">${achieved ? e.icon : '🔒'}</span><span class="badge-type bt-${esc(e.type)}">${esc(e.rank || e.type)}</span></div>
-      <div class="ei-name">${esc(e.name)}</div>
+    div.className = 'ending-item ' + (achieved ? 'got' : 'locked');
+    const title = endingTitleFor(e, achieved);
+    div.innerHTML = achieved ? `
+      <div class="ei-top"><span class="ei-icon">${e.icon}</span><span class="badge-type bt-${esc(e.type)}">${esc(e.rank || e.type)}</span></div>
+      <div class="ei-name">${esc(title)}</div>
       <div class="ei-hint">${esc(e.hint)}</div>
-      <div class="ei-state">${achieved ? `달성 완료 · ${esc(fmtTime(got[e.id]))}` : '미달성'}</div>`;
+      <div class="ei-state">달성 완료 · ${esc(fmtTime(got[e.id]))}</div>` : `
+      <div class="ei-top"><span class="ei-icon">🔒</span></div>
+      <div class="ei-name">${esc(title)}</div>
+      <div class="ei-mask">미해금 · 해금하면 설명이 열려요</div>
+      <div class="ei-state">미달성</div>`;
     grid.appendChild(div);
   });
 }
@@ -4797,15 +4931,24 @@ function renderCards() {
     const cost = CARD_UNLOCK_COST[card.tier] || 1;
     const div = document.createElement('div');
     div.className = 'card-item' + (owned ? ' got' : ' locked');
-    div.innerHTML = `
+    // v2.15 — 미해금 카드는 해금 조건·이름·소장 안내를 완전히 숨기고 등급 배지만 보여 준다 (해금 후에는 원래 정보)
+    div.innerHTML = owned ? `
       <div class="ci-thumb">
         <img class="${esc(card.fx)}" src="${esc(geukyaV(card.src))}" alt="${esc(card.name)}">
         <span class="ci-tier tier-${TIER_KEY[card.tier]}">${esc(card.tier)}</span>
-        ${owned ? '<span class="ci-owned">보유</span>' : `<div class="ci-lock">슬레이트 ${cost}개로 소장</div>`}
+        <span class="ci-owned">보유</span>
       </div>
       <div class="ci-body">
         <div class="ci-name">${esc(card.name)}</div>
         <div class="ci-hint">${esc(card.hint)}</div>
+      </div>` : `
+      <div class="ci-thumb">
+        <img class="${esc(card.fx)}" src="${esc(geukyaV(card.src))}" alt="${esc(card.tier)} 등급 미해금 카드">
+        <span class="ci-tier tier-${TIER_KEY[card.tier]}">${esc(card.tier)}</span>
+        <div class="ci-lock" aria-label="미해금 카드">🔒</div>
+      </div>
+      <div class="ci-body">
+        <div class="ci-name">???</div>
       </div>`;
     div.onclick = () => {
       if (owned) {
@@ -4813,7 +4956,7 @@ function renderCards() {
       } else {
         doSpend({ kind: 'card', itemId: card.id, charId: cid }, {
           title: `${card.tier} 카드 소장`,
-          desc: `「${card.name}」 카드를 슬레이트 ${cost}개(프로토타입 예시값)로 직접 소장해요.\n(플레이 선택·엔딩으로도 해금돼요)`,
+          desc: `미공개 ${card.tier} 카드를 슬레이트 ${cost}개(프로토타입 예시값)로 직접 소장해요.\n(플레이 선택·엔딩으로도 해금돼요)`,
           onDone: (res) => { if (!res.already) { toast(`[${card.tier}] 「${card.name}」 카드 해금!`); renderCards(); } }
         });
       }
@@ -4963,6 +5106,20 @@ function renderDlc() {
   listEl.appendChild(note);
 }
 
+/* ---------- 렌더: 고객센터 (v2.15 — 스트리머 입점안내 + 제보·게시판 통합 미니 탭) ---------- */
+function renderSupport() {
+  const isFb = supportTab === 'feedback';
+  document.querySelectorAll('#supportTabs [data-stab]').forEach(b => {
+    const on = b.dataset.stab === supportTab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const se = $('supportEntry'), sf = $('supportFeedback');
+  if (se) se.style.display = isFb ? 'none' : 'block';
+  if (sf) sf.style.display = isFb ? 'block' : 'none';
+  if (isFb) renderFeedback(); else renderEntry();
+}
+
 /* ---------- 렌더: DJ 입점 안내 ---------- */
 function renderEntry() {
   const m = getMeta();
@@ -5075,7 +5232,7 @@ function subscribeFeedback() {
           updatedAt: Number(v.updatedAt || 0)
         };
       }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      if (currentView === 'feedback') renderFeedback();
+      if (currentView === 'support' && supportTab === 'feedback') renderFeedback();
     }, (e) => console.warn('[miyeonsi] feedback snapshot', e));
   } catch (e) { console.warn('[miyeonsi] feedback subscribe', e); }
 }
@@ -5314,24 +5471,13 @@ async function submitFeedback() {
 }
 
 /* ---------- 이벤트 연결 ---------- */
-$('submitOrderBtn').addEventListener('click', async () => {
-  if (isGuest()) { showLoginGuide(); return; }
-  const dep = $('depositorInput').value.trim();
-  if (!dep) { toast('입금자명을 입력해 주세요.'); return; }
-  if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }
-  const pk = PACKS.find(p => p.id === selectedPackId) || PACKS[1];
-  try {
-    await addDoc(collection(db, 'miyeonsi_orders'), { uid, depositor: dep, count: pk.count, price: pk.price, status: 'pending', createdAt: Date.now() });
-    $('depositorInput').value = '';
-    toast('입금 확인 요청이 접수됐어요!');
-  } catch (e) { console.error(e); toast('요청 중 오류가 났어요.'); }
-});
+$('submitOrderBtn').addEventListener('click', () => { submitChargeRequest($('depositorInput')?.value || ''); });
 
 $('buySaveItemBtn').onclick = () => buyItem('save');
 $('buyQuestionItemBtn').onclick = () => buyItem('question');
 
 $('goHomeBtn').onclick = () => switchView('home');
-$('openShopBtn').onclick = () => openShopGuarded();
+$('openShopBtn').onclick = () => openChargeSheet();
 $('backFromPlayBtn').onclick = () => switchView('home');
 $('backFromShopBtn').onclick = () => switchView(lastView);
 $('resetRouteBtn') && ($('resetRouteBtn').onclick = confirmResetStory);
@@ -5411,9 +5557,12 @@ $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('
 $('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); resumeChoiceTimer(); };
 $('btnBgm').onclick = () => { const on = vnAudio.toggleBgm(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); };
 $('btnSfx').onclick = () => { const on = vnAudio.toggleSfx(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); };
+/* v2.15 — ≡ 메뉴(드로어) 안 BGM·SFX 토글 (하단 컨트롤 바와 같은 동작) */
+$('playBgmBtn')?.addEventListener('click', () => { const on = vnAudio.toggleBgm(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); });
+$('playSfxBtn')?.addEventListener('click', () => { const on = vnAudio.toggleSfx(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); });
 
 /* 메뉴 드로어 — X는 pointerdown에서도 즉시 닫고, 배경(스킬) 탭·Esc로도 닫힌다 */
-function openVnDrawer() { $('vnDrawer')?.classList.add('open'); $('vnDrawerScrim')?.classList.add('open'); pauseChoiceTimer(); }
+function openVnDrawer() { updateDrawerSceneInfo(); $('vnDrawer')?.classList.add('open'); $('vnDrawerScrim')?.classList.add('open'); pauseChoiceTimer(); }
 function closeVnDrawer() { $('vnDrawer')?.classList.remove('open'); $('vnDrawerScrim')?.classList.remove('open'); resumeChoiceTimer(); }
 function toggleVnDrawer() { if ($('vnDrawer')?.classList.contains('open')) closeVnDrawer(); else openVnDrawer(); }
 $('vnMenuBtn').onclick = toggleVnDrawer;
@@ -5481,6 +5630,8 @@ $('heroContinueBtn')?.addEventListener('click', () => {
 });
 
 document.querySelectorAll('.main-tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+/* v2.15 — 고객센터 미니 탭 (스트리머 입점안내 ↔ 제보·게시판) */
+document.querySelectorAll('#supportTabs [data-stab]').forEach(b => b.addEventListener('click', () => { supportTab = b.dataset.stab === 'feedback' ? 'feedback' : 'entry'; renderSupport(); }));
 document.querySelectorAll('[data-ctab]').forEach(b => b.addEventListener('click', () => { collectionTab = b.dataset.ctab; renderCollection(); }));
 
 $('entrySubmitBtn').onclick = () => {
