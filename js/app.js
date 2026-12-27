@@ -72,11 +72,13 @@ let jobTimer = null;
 
 const $ = id => document.getElementById(id);
 /* v2.15 — 탭 대정리: DLC·시즌 삭제 · entry/feedback → 고객센터(viewSupport) 통합 · shop(충전)은 상단 + 시트로 진입 (탭 없음) */
-const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', support: 'viewSupport', shop: 'viewShop' };
+const VIEW_IDS = { home: 'viewHome', story: 'viewStory', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', support: 'viewSupport', shop: 'viewShop' };
 /* v2.16 — #215 홈 상단 4대메뉴: 홈 · 스토리(서브탭 스토리|도감) · 샵(서브탭 보이스 샵|굿즈샵) · 고객센터(내부 탭 입점 안내|제보·게시판).
+   대메뉴 [스토리]를 누르면 서브탭이 보이는 스토리 허브(viewStory)로 열리고, [샵]은 보이스 샵으로 바로 열린다.
    기존 라우팅 이름(play/collection/voice/goods/support)은 그대로 두고, 현재 뷰에서 대메뉴·서브탭을 파생시킨다(하위 호환). */
-const MAIN_TAB_OF_VIEW = { home: 'home', play: 'play', collection: 'play', voice: 'voice', goods: 'voice', support: 'support', shop: '' };
-const SUB_GROUP_OF_VIEW = { play: 'story', collection: 'story', voice: 'shop', goods: 'shop' };
+const MAIN_TAB_OF_VIEW = { home: 'home', story: 'play', play: 'play', collection: 'play', voice: 'voice', goods: 'voice', support: 'support', shop: '' };
+const SUB_GROUP_OF_VIEW = { story: 'story', play: 'story', collection: 'story', voice: 'shop', goods: 'shop' };
+const SUB_TAB_OF_VIEW = { story: 'play', play: 'play', collection: 'collection', voice: 'voice', goods: 'goods' };
 let supportTab = 'entry'; // 고객센터 미니 탭: entry(스트리머 입점안내) | feedback(제보·게시판)
 const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend' };
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
@@ -3721,8 +3723,9 @@ function renderTabs() {
   const sub = $('mainSubtabs');
   if (sub) sub.hidden = !grp;
   document.querySelectorAll('.main-subtab-group').forEach(g => { g.hidden = g.dataset.group !== grp; });
+  const subKey = SUB_TAB_OF_VIEW[currentView] || '';
   document.querySelectorAll('.main-subtab').forEach(b => {
-    const on = !!grp && b.dataset.view === currentView;
+    const on = !!grp && b.dataset.view === subKey;
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
@@ -3806,6 +3809,7 @@ function renderAll() {
   renderTop();
   renderTabs();
   if (currentView === 'home') renderHome();
+  else if (currentView === 'story') renderStoryHub();
   else if (currentView === 'play') renderPlay();
   else if (currentView === 'collection') renderCollection();
   else if (currentView === 'voice') renderVoice();
@@ -3984,6 +3988,40 @@ function renderClearBoard() {
   });
   const note = $('clearTotalNote');
   if (note) note.textContent = totalClears > 0 ? `누적 클리어 ${totalClears}회 · 엔딩 ${totalGot} / ${totalEnds}` : `엔딩 ${totalGot} / ${totalEnds} · 첫 클리어를 기다리는 중`;
+}
+
+/* ---------- v2.16 스토리 허브 (#215) — 4대메뉴 [스토리]의 기본 서브탭 화면 ----------
+   서브탭 [스토리]는 이 허브, [도감]은 viewCollection. 루트별 진행 상태와 이어하기/입장 버튼을 보여 준다. */
+function renderStoryHub() {
+  const grid = $('storyHubGrid'); if (!grid) return;
+  grid.innerHTML = '';
+  state.chars.filter(c => hasStory(c.id)).forEach(c => {
+    const cc = charCopyOf(c);
+    const p = ensureProg(c.id);
+    const story = storyOf(c.id);
+    const scId = story.scenes[p.scene] ? p.scene : story.start;
+    const seq = sceneInfoOf(c.id).seq || [];
+    const idx = Math.max(0, seq.indexOf(scId));
+    const pct = p.ended ? 100 : Math.max(4, Math.min(100, Math.round(((idx + 1) / Math.max(1, seq.length)) * 100)));
+    const tier = getAffectionTier(p.aff);
+    const unlocked = routeUnlocked(c.id);
+    const card = document.createElement('article');
+    card.className = 'story-hub-card' + (activeCharId === c.id ? ' active' : '');
+    card.innerHTML = `
+      <div class="shc-top">
+        <img src="${esc(geukyaV(c.avatar) || DEFAULT_AVATAR)}" alt="${esc(c.name)}">
+        <div><h4>${esc(c.name)}</h4><span>${esc(routeMetaOf(c.id).label)} · ${esc(cc.role || routeMetaOf(c.id).sub)}</span></div>
+      </div>
+      <p class="shc-state">${p.ended ? `엔딩 완료 · ${esc(sceneLabelOf(c.id, scId))}` : `${unlocked ? '진행 중' : '아직 시작 전'} · ${esc(sceneLabelOf(c.id, scId))}`}<br>${p.ended ? `최종 호감도 ${p.aff}` : `호감도 ${p.aff} · ${esc(tier.mark)} ${esc(tier.name)}`}</p>
+      <div class="shc-progress"><i style="width:${pct}%"></i></div>
+      <div class="shc-actions">
+        <button class="btn sm" type="button" data-hub-go="${esc(c.id)}">${unlocked ? (p.ended ? '다시 보기 ▶' : '이어하기 ▶') : `슬레이트 ${c.entryCost ?? 1}개로 입장하기`}</button>
+        <button class="btn sm ghost" type="button" data-hub-collection="${esc(c.id)}">🖼 도감</button>
+      </div>`;
+    card.querySelector('[data-hub-go]').onclick = () => { activeCharId = c.id; startStoryFromHome(); };
+    card.querySelector('[data-hub-collection]').onclick = () => { activeCharId = c.id; collectionCharId = c.id; collectionTab = 'endings'; switchView('collection'); };
+    grid.appendChild(card);
+  });
 }
 
 /* ---------- 렌더: 스토리 플레이 ---------- */
@@ -5694,7 +5732,8 @@ $('heroContinueBtn')?.addEventListener('click', () => {
   else toast('아직 시작 전이에요. 「이야기 시작」을 눌러 주세요.');
 });
 
-document.querySelectorAll('.main-tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+/* v2.16 — 4대메뉴 [스토리](data-view="play")는 서브탭(스토리|도감)이 보이는 스토리 허브로 먼저 연다 */
+document.querySelectorAll('.main-tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view === 'play' ? 'story' : b.dataset.view)));
 /* v2.16 — 4대메뉴 서브탭(스토리|도감 · 보이스 샵|굿즈샵): 해당 뷰로 이동하면 대메뉴·서브탭 활성은 renderTabs()가 맞춘다 */
 document.querySelectorAll('.main-subtab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 /* v2.15 — 고객센터 미니 탭 (스트리머 입점안내 ↔ 제보·게시판) */

@@ -73,6 +73,18 @@
   .main-subtab-group { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,0.6); border: 1px solid rgba(255,255,255,0.92); }
   .main-subtab { min-width: 96px; height: 30px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font-family: inherit; font-weight: 800; font-size: 12.5px; line-height: 1; white-space: nowrap; cursor: pointer; transition: background 0.16s ease, color 0.16s ease; }
   .main-subtab.active { background: #fff; color: var(--sky-deep); box-shadow: 0 3px 10px rgba(37,125,192,0.14); }
+  /* v2.16 스토리 허브 — 4대메뉴 [스토리] 기본 서브탭 화면 */
+  .story-hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 12px; }
+  .story-hub-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 20px; background: rgba(255,255,255,0.9); border: 1.5px solid rgba(255,255,255,0.95); box-shadow: 0 10px 24px rgba(37,125,192,0.1); }
+  .story-hub-card.active { border-color: rgba(92,184,245,0.65); box-shadow: 0 12px 28px rgba(92,184,245,0.22); }
+  .shc-top { display: flex; align-items: center; gap: 10px; }
+  .shc-top img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; object-position: top center; background: var(--sky-soft); }
+  .shc-top h4 { margin: 0; font-family: "Jua", "Pretendard", sans-serif; font-size: 17px; }
+  .shc-top span { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); }
+  .shc-state { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); line-height: 1.5; }
+  .shc-progress { height: 6px; border-radius: 999px; background: rgba(37,125,192,0.12); overflow: hidden; }
+  .shc-progress i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--sky), var(--pink)); }
+  .shc-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 
   .view { display: none; padding: 12px 16px 0; flex: 1; animation: rise 0.24s cubic-bezier(.22,.8,.36,1); }
   .view.active { display: block; }
@@ -626,6 +638,15 @@
       </div>
     </div>
     <div class="footnote">일부 이미지·음성은 AI로 제작된 샘플 에셋입니다 · 음성 해금 기준: 10초당 슬레이트 1개(올림)<br>미결정 수치는 모두 "프로토타입 예시값"으로 표기되어 있어요.</div>
+  </main>
+
+  <!-- v2.16 스토리 허브 (#215) — 4대메뉴 [스토리]의 기본 서브탭 화면(서브탭: 스토리 | 도감). 루트별 진행 상태와 이어하기/입장 버튼 -->
+  <main class="view" id="viewStory">
+    <div class="panel">
+      <h3>스토리 <span class="sample-tag">서브탭 · 스토리 | 도감</span></h3>
+      <p class="muted">이어서 볼 루트를 골라요. 엔딩·카드·에필로그는 위 <strong>도감</strong> 서브탭에서 모아 볼 수 있어요.</p>
+      <div class="story-hub-grid" id="storyHubGrid"></div>
+    </div>
   </main>
 
   <!-- PLAY (v5 시네마틱 VN 풀스크린 스테이지) -->
