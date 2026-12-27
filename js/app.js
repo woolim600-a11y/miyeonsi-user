@@ -149,6 +149,8 @@ const CHAR_EXPR = {
       smirk:     `assets/geukya-smirk.png?v=${GEUKYA_V}`,
       flustered: `assets/geukya-flustered.png?v=${GEUKYA_V}`,
       hidden:    `assets/geukya-hidden.png?v=${GEUKYA_V}`,
+      /* v2.15 — 상황별 각도 일러스트(1팀장 아사 제작): 살짝 고개 숙인/내려다보는 각도 · 시선 회피·생각·긴장 대사에 line.expr로 선택 전환 */
+      angleLookdown: `assets/geukya-lookdown.png?v=${GEUKYA_V}`,
     },
     /* 장면 표정 태그(img) → 6종 매핑 */
     tag: { normal: 'default', smile: 'smirk', blush: 'flustered', serious: 'cold', secret: 'hidden', night: 'hidden', sad: 'cold' },
@@ -175,6 +177,8 @@ const CHAR_EXPR = {
       /* 기존 스토리(img: serious)·POV(pov.js expr: serious)·구 키 호환 — 같은 new strict 컷 */
       serious:   `assets/kyodol-strict.png?v=${KYODOL_V}`,
       angry:     `assets/kyodol-strict.png?v=${KYODOL_V}`,
+      /* v2.15 — 상황별 각도 일러스트(1팀장 아사 제작): 살짝 3/4 측면 각도 · 시선 회피·망설임·생각 대사에 line.expr로 선택 전환 */
+      angle3q:   `assets/kyodol-threequarter.png?v=${KYODOL_V}`,
     },
     tag: { normal: 'default', smile: 'smile', blush: 'blush', serious: 'strict', secret: 'smile', night: 'default', sad: 'pout', pout: 'pout', angry: 'strict', surprised: 'surprised' },
     cues: [
@@ -4562,7 +4566,7 @@ function safeChoiceImgUrl(u) {
   const s = String(u || '').trim();
   if (!s || s.includes('..')) return '';
   if (/^https:\/\//i.test(s)) return s;
-  if (/^(\.\/)?assets\/[A-Za-z0-9._\-/]+$/.test(s)) return s;
+  if (/^(\.\/)?assets\/[A-Za-z0-9._\-/]+(\?[A-Za-z0-9._=\-]+)?$/.test(s)) return s;
   return '';
 }
 function choiceImgUrlOf(sc, choices) {

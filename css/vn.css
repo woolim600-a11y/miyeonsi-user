@@ -1284,3 +1284,10 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   .choice-img-slot img { max-height: 104px; }
   .vn-drawer .drawer-content { gap: 10px; }
 }
+
+/* v2.15 — 상황별 각도 일러스트(선택 키): 살짝 3/4 측면(쿄돌 angle3q) · 고개 숙인/내려다보는(극야 angleLookdown) */
+.vn-stage .sprite.expr-angle3q { filter: saturate(1.02) brightness(1.03) drop-shadow(0 22px 36px rgba(0,0,0,.42)) drop-shadow(0 0 30px rgba(244,164,58,.20)); }
+.vn-stage .sprite.expr-angleLookdown { filter: saturate(.98) contrast(1.04) brightness(.96) drop-shadow(0 22px 38px rgba(0,0,0,.46)) drop-shadow(0 0 30px rgba(92,184,245,.18)); }
+@media (prefers-reduced-motion: reduce) {
+  .vn-stage .sprite.expr-angle3q, .vn-stage .sprite.expr-angleLookdown { filter: none; }
+}
