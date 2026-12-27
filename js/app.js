@@ -2152,11 +2152,14 @@ function fmtTime(ms) {
 function toast(msg) {
   const el = $('toast'); if (!el) return;
   const m = String(msg ?? '');
-  // v2.15 — 관찰 단서 획득 토스트는 스토리 화면 상단(HUD 바로 아래)에 띄워 캐릭터 얼굴·선택지·대사창을 가리지 않는다
-  el.classList.toggle('clue-toast', /^📓\s*관찰 단서/.test(m));
+  const isClue = /^📓\s*관찰 단서/.test(m);
+  // v2.15 — 관찰 단서 획득 카드는 화면 중앙~중상단(반투명 카드 · 자동 페이드 3.2초 · 탭/클릭으로 바로 닫기)
+  el.classList.toggle('clue-toast', isClue);
   el.textContent = m; el.classList.add('show');
-  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), isClue ? 3200 : 2400);
 }
+/* v2.15 — 관찰 단서 카드 탭/클릭으로 바로 닫기 */
+$('toast')?.addEventListener('click', () => { const el = $('toast'); if (!el) return; clearTimeout(toast._t); toast._t = null; el.classList.remove('show'); });
 /* v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리한다 (저장·해금 토스트가 다른 탭에 남지 않도록) */
 function clearToast() {
   const el = $('toast'); if (!el) return;

@@ -1291,3 +1291,26 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 @media (prefers-reduced-motion: reduce) {
   .vn-stage .sprite.expr-angle3q, .vn-stage .sprite.expr-angleLookdown { filter: none; }
 }
+
+/* ============================================================
+   v2.15 — ② 캐릭터 접지감 보완 (회의록 #215 「유령처럼 떠 보임」 지적)
+   - 스탠딩 하단을 대사창 뒤로 살짝 내리고(위치) 크기를 키워(스케일) 배경에 자연스럽게 안착
+   - 발밑 접지 그림자(::after 타원) + 하단 페이드 그라데이션으로 배경 안에 묻히도록 조정 (은은하게)
+   ============================================================ */
+.vn-stage .sprite-wrap {
+  padding-bottom: 148px;
+  background: linear-gradient(180deg, rgba(4, 8, 18, 0) 58%, rgba(4, 8, 18, 0.18) 82%, rgba(4, 8, 18, 0.46) 100%);
+}
+.vn-stage .sprite-wrap::after {
+  content: ""; position: absolute; left: 50%; bottom: 132px; width: min(46vw, 440px); height: 54px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 46%, rgba(2, 6, 14, 0.62) 0%, rgba(2, 6, 14, 0.34) 42%, rgba(2, 6, 14, 0) 74%);
+  filter: blur(3px); pointer-events: none; z-index: 0;
+}
+.vn-stage .sprite-wrap .sprite { z-index: 1; }
+.vn-stage .sprite { max-height: min(68vh, 590px); }
+@media (max-width: 480px) {
+  .vn-stage .sprite-wrap { padding-bottom: 150px; }
+  .vn-stage .sprite { max-height: 56vh; max-width: 92%; }
+  .vn-stage .sprite-wrap::after { bottom: 116px; width: min(78vw, 330px); height: 42px; }
+}
