@@ -91,6 +91,8 @@
   .sec-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 4px 10px; }
   .sec-title h2 { font-family: "Jua", "Pretendard", sans-serif; font-size: 18.5px; margin: 0; }
   .sec-title span { font-size: 11.5px; color: var(--ink-soft); font-weight: 700; }
+  .clear-total-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; line-height: 1.35; }
+  .sec-title .clear-total-sub { font-size: 10px; font-weight: 700; color: #8597b0; letter-spacing: -0.01em; white-space: nowrap; }
 
   .panel { background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1.5px solid var(--line); border-radius: 24px; padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 14px; }
   .panel h3 { font-family: "Jua", "Pretendard", sans-serif; font-size: 17.5px; margin: 0 0 4px; }
@@ -459,7 +461,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_10">
+<link rel="stylesheet" href="css/vn.css?v=v2_11">
 </head>
 <body>
 <div class="app">
@@ -516,7 +518,7 @@
       </div>
     </section>
 
-    <div class="sec-title"><h2>🏆 클리어 누적</h2><span id="clearTotalNote">엔딩 0 / 16 · 첫 클리어를 기다리는 중</span></div>
+    <div class="sec-title"><h2>🏆 클리어 누적</h2><span class="clear-total-wrap"><span id="clearTotalNote">엔딩 0 / 16 · 첫 클리어를 기다리는 중</span><small class="clear-total-sub" id="clearTotalSub">(루트 16 + 히든 에필로그 1)</small></span></div>
     <div class="clear-grid" id="clearGrid"></div>
 
     <div class="sec-title"><h2>나의 MBTI · 상성</h2><span id="mbtiCharNote">극야의 MBTI는 ENFP</span></div>
@@ -1110,7 +1112,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_10"></script>
-<script type="module" src="js/app.js?v=v2_10"></script>
+<script type="module" src="js/audio.js?v=v2_11"></script>
+<script type="module" src="js/app.js?v=v2_11"></script>
 </body>
 </html>

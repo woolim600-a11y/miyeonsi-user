@@ -804,6 +804,16 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .save-slot-row .ss-label { flex: 1 1 100%; font-weight: 800; font-size: 12.5px; }
 .save-slot-row .ss-meta { flex: 1 1 auto; font-weight: 700; color: #d1487c; }
 .save-slot-row .ss-empty { flex: 1; color: #8a99b0; font-weight: 700; }
+/* v2.11 슬롯 캐릭터 상태 메모 (ERROR143) — 캐릭터 말투·호감도 5단계 색 */
+.save-slot-row .ss-memo { flex: 1 1 100%; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-top: 1px; padding-top: 6px; border-top: 1px dashed #dce8f5; font-size: 11.5px; line-height: 1.5; }
+.save-slot-row .ss-memo-who { flex: 0 0 auto; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap; background: #eef4fb; color: #3c6f9e; }
+.save-slot-row .ss-memo-text { font-weight: 700; color: #33445e; word-break: keep-all; }
+.save-slot-row .ss-memo[data-tier="1"] .ss-memo-who { background: #edf2f8; color: #5c7590; }
+.save-slot-row .ss-memo[data-tier="2"] .ss-memo-who { background: #f1f4fb; color: #64779a; }
+.save-slot-row .ss-memo[data-tier="3"] .ss-memo-who { background: #e6f4ff; color: #2f78ad; }
+.save-slot-row .ss-memo[data-tier="4"] .ss-memo-who { background: #fff4e3; color: #a06b18; }
+.save-slot-row .ss-memo[data-tier="5"] .ss-memo-who { background: #ffe8f1; color: #c2407a; }
+.save-slot-row .ss-memo[data-tier="5"] .ss-memo-text { color: #b0306a; }
 .save-io-row { margin-top: 10px; text-align: left; }
 .save-io-note { font-size: 11px; font-weight: 700; color: #63738c; }
 .save-import-input { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }

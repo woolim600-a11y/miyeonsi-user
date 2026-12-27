@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_10";
-import { HARU_STORY } from "./story-haru.js?v=v2_10";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_10";
-import { vnAudio } from "./audio.js?v=v2_10";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_10";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_10";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_10";
+} from "./defaults.js?v=v2_11";
+import { HARU_STORY } from "./story-haru.js?v=v2_11";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_11";
+import { vnAudio } from "./audio.js?v=v2_11";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_11";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_11";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_11";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -1508,9 +1508,35 @@ function sceneLabelOf(cid, sceneId) {
   const meta = sceneInfoOf(cid).meta[sceneId];
   return `${meta?.label || sc.ch || ''}${sc.title ? ` · ${sc.title}` : ''}`;
 }
+/* ---------- v2.11 세이브·로드 슬롯 캐릭터 상태 메모 (백로그 #85 · ERROR143) ----------
+   저장된 슬롯 카드에 그 캐릭터(극야=반말 · 쿄돌=해요체)와 호감도 5단계(getAffectionTier)에 맞는
+   짧은 상태 메모 1줄을 보여 준다. 저장 데이터 스키마는 바꾸지 않고(하위 호환 100%) 표시할 때만 계산한다. */
+const SLOT_STATE_MEMO = {
+  kyodol: {
+    1: '아직 조심스러운 기록이에요.',
+    2: '조금씩 기억이 쌓이고 있어요.',
+    3: '궁금한 이야기가 남은 분기예요.',
+    4: '다정한 시간이 담긴 기록이에요.',
+    5: '가장 아껴 두고 싶은 순간이에요.'
+  },
+  haru: {
+    1: '굳이 기억할 필요는 없겠지만.',
+    2: '아직 낯선 흔적.',
+    3: '조금 궁금해졌던 순간이야.',
+    4: '이 분기, 나쁘지 않았어.',
+    5: '이 기록만큼은 지우지 마.'
+  }
+};
+const SLOT_STATE_CHAR = { haru: '극야', kyodol: '쿄돌' };
+function slotStateMemoOf(cid, s) {
+  const key = cid === 'kyodol' ? 'kyodol' : 'haru';
+  const tier = getAffectionTier(restoreAffValue(s && s.aff));
+  return { charId: key, charName: SLOT_STATE_CHAR[key], tier, text: SLOT_STATE_MEMO[key][tier.level] || '' };
+}
 function saveSlotRowHtml(cid, slot, s) {
   if (!s) return `<div class="save-slot-row"><span class="ss-no">슬롯 ${slot}</span><span class="ss-empty">비어 있음</span></div>`;
-  return `<div class="save-slot-row filled"><span class="ss-no">슬롯 ${slot}</span><span class="ss-label">${esc(sceneLabelOf(cid, s.scene))}</span><span class="ss-meta">♥ ${esc(s.aff)} · ${esc(fmtShortDate(s.at))}</span></div>`;
+  const memo = slotStateMemoOf(cid, s);
+  return `<div class="save-slot-row filled" data-char="${esc(memo.charId)}" data-tier="${memo.tier.level}"><span class="ss-no">슬롯 ${slot}</span><span class="ss-label">${esc(sceneLabelOf(cid, s.scene))}</span><span class="ss-meta">♥ ${esc(s.aff)} · ${esc(fmtShortDate(s.at))}</span><span class="ss-memo" data-tier="${memo.tier.level}"><span class="ss-memo-who">💬 ${esc(memo.charName)} · ${esc(memo.tier.mark)} ${esc(memo.tier.name)}</span><span class="ss-memo-text">“${esc(memo.text)}”</span></span></div>`;
 }
 const SAVE_EXPORT_APP = 'miyeonsi-save';
 // v2 서사 전용 세이브 JSON — version은 숫자 2만 엄격 허용
