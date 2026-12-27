@@ -376,7 +376,7 @@
   background: rgba(10,18,38,.74); border: 1px solid rgba(143,208,255,.58); color: #eaf4ff;
   box-shadow: 0 8px 22px rgba(0,0,0,.32), 0 0 22px rgba(120,190,255,.32);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  animation: crystalPop 2.2s cubic-bezier(.22,.8,.36,1) both;
+  animation: crystalPop .55s cubic-bezier(.22,.8,.36,1) both;
 }
 .choice-crystal.char-kyodol { border-color: rgba(246,196,83,.62); box-shadow: 0 8px 22px rgba(0,0,0,.32), 0 0 22px rgba(246,196,83,.34); }
 .choice-crystal .cc-gem { font-size: 22px; line-height: 1; color: #9bd4ff; text-shadow: 0 0 14px rgba(120,190,255,.9); }
@@ -387,10 +387,8 @@
 .choice-crystal.char-kyodol .cc-text small { color: #d9c08a; }
 @keyframes crystalPop {
   0% { opacity: 0; transform: translateY(-6px) scale(.82) rotate(-8deg); }
-  12% { opacity: 1; transform: translateY(0) scale(1.08) rotate(0deg); }
-  24% { transform: scale(.98); }
-  78% { opacity: 1; transform: translateY(0) scale(1); }
-  100% { opacity: 0; transform: translateY(-8px) scale(.96); }
+  55% { opacity: 1; transform: translateY(0) scale(1.08) rotate(0deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
 }
 /* ---------- v2.12 호감도 온도 전환 배너 ---------- */
 .tier-shift-banner {
