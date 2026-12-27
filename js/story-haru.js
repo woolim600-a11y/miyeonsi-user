@@ -24,6 +24,8 @@ export const HARU_STORY = {
       bg: 'campus', mood: 'night', img: 'normal',
       /* v2.15 — 선택지 소품컷(1팀장 아사 제작 · choiceImg 슬롯) */
       choiceImg: 'assets/prop-geukya-g1-mic.png', choiceImgAlt: '스탠드 마이크와 대본이 놓인 심야 스튜디오 책상',
+      /* v2.16 — 사진 프레임 캡션(#215) */
+      choiceImgCaption: '스튜디오의 스탠드 마이크',
       lines: [
         { who: '나레이터', text: '사월 넷째 주 월요일. 야자 끝난 밤 9시 30분. 교사들이 하나둘 불을 끄는 복도 끝, 방송부실 문틈으로만 빛이 새고 있었다.' },
         { who: '나레이터', text: '전학 온 지 보름. 「방송부 보조」를 맡으라는 쪽지 한 장이 오늘 아침 책상 위에 놓여 있었던 게 시작이었다.' },
@@ -93,6 +95,8 @@ export const HARU_STORY = {
       bg: 'campus', mood: 'night', img: 'normal',
       /* v2.15 — 선택지 소품컷(1팀장 아사 제작 · choiceImg 슬롯) */
       choiceImg: 'assets/prop-geukya-g1-mic.png', choiceImgAlt: '스탠드 마이크와 대본이 놓인 심야 스튜디오 책상',
+      /* v2.16 — 사진 프레임 캡션(#215) */
+      choiceImgCaption: '스튜디오의 스탠드 마이크',
       lines: [
         { who: '나레이터', text: '극야가 위쪽 헤드폰의 오른쪽부터 귀에 끼우고, 반대쪽을 든 채 나를 보았다.' },
         { who: '극야', text: '마이크 테스트. 아무 말이나 해 봐.' },

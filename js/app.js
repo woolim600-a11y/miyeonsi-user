@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_15";
-import { HARU_STORY } from "./story-haru.js?v=v2_15";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_15";
-import { vnAudio } from "./audio.js?v=v2_15";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_15";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_15";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_15";
+} from "./defaults.js?v=v2_16";
+import { HARU_STORY } from "./story-haru.js?v=v2_16";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_16";
+import { vnAudio } from "./audio.js?v=v2_16";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_16";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_16";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_16";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -73,6 +73,10 @@ let jobTimer = null;
 const $ = id => document.getElementById(id);
 /* v2.15 — 탭 대정리: DLC·시즌 삭제 · entry/feedback → 고객센터(viewSupport) 통합 · shop(충전)은 상단 + 시트로 진입 (탭 없음) */
 const VIEW_IDS = { home: 'viewHome', play: 'viewPlay', collection: 'viewCollection', voice: 'viewVoice', goods: 'viewGoods', support: 'viewSupport', shop: 'viewShop' };
+/* v2.16 — #215 홈 상단 4대메뉴: 홈 · 스토리(서브탭 스토리|도감) · 샵(서브탭 보이스 샵|굿즈샵) · 고객센터(내부 탭 입점 안내|제보·게시판).
+   기존 라우팅 이름(play/collection/voice/goods/support)은 그대로 두고, 현재 뷰에서 대메뉴·서브탭을 파생시킨다(하위 호환). */
+const MAIN_TAB_OF_VIEW = { home: 'home', play: 'play', collection: 'play', voice: 'voice', goods: 'voice', support: 'support', shop: '' };
+const SUB_GROUP_OF_VIEW = { play: 'story', collection: 'story', voice: 'shop', goods: 'shop' };
 let supportTab = 'entry'; // 고객센터 미니 탭: entry(스트리머 입점안내) | feedback(제보·게시판)
 const TIER_KEY = { '노말': 'normal', '에픽': 'epic', '레전더리': 'legend' };
 const TYPE_KEY = { '배드': 'bad', '히든': 'hidden', '노말': 'normal', '맥스': 'max' };
@@ -3710,7 +3714,18 @@ function renderTop() {
 }
 
 function renderTabs() {
-  document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('active', b.dataset.view === currentView));
+  // v2.16 — 4대메뉴 활성 + 그룹별 서브탭(스토리|도감 · 보이스 샵|굿즈샵) 표시/활성
+  const tab = MAIN_TAB_OF_VIEW[currentView] || '';
+  document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('active', !!tab && b.dataset.view === tab));
+  const grp = SUB_GROUP_OF_VIEW[currentView] || '';
+  const sub = $('mainSubtabs');
+  if (sub) sub.hidden = !grp;
+  document.querySelectorAll('.main-subtab-group').forEach(g => { g.hidden = g.dataset.group !== grp; });
+  document.querySelectorAll('.main-subtab').forEach(b => {
+    const on = !!grp && b.dataset.view === currentView;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
 }
 /* ---------- v2.13 루트 입장 상태 — 이미 플레이한 루트는 슬레이트를 다시 묻지 않는다 ----------
    '입장 완료'(unlocks.routes)이거나 진행·열람·세이브 기록이 남아 있는 루트는 이미 열린 루트로 본다.
@@ -3898,7 +3913,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_15" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_16" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4000,9 +4015,41 @@ function updateDrawerSceneInfo() {
     ${radio ? `<div class="ds-meta">${esc(radio)}</div>` : ''}
     <div class="ds-meta">${esc(compat)} · 🪙 코인 <b>${m.coins}</b> · 🎟 슬레이트 <b>${state.slates}</b></div>`;
 }
+/* ---------- v2.16 — 캐릭터 퍼스널컬러 화면 전체 톤 (#215) ----------
+   극야(haru)=시안·블루 #5cb8f5 계열 · 쿄돌(kyodol)=웜 골드·단풍 #f4a43a 계열.
+   --accent · --accent-soft · --accent-glow · --box-border 를 #viewPlay에 덮어써
+   대사창 테두리·화자 배지·호감도 게이지·선택지 hover/강조·드로어 포인트가 함께 바뀜. */
+const PERSONA_ACCENT = {
+  haru:   { accent: '#5cb8f5', accent2: '#a6dcff', accentText: '#a8dcff', soft: 'rgba(92, 184, 245, 0.22)', glow: 'rgba(92, 184, 245, 0.42)', border: 'rgba(120, 200, 255, 0.62)' },
+  kyodol: { accent: '#f4a43a', accent2: '#ffd28a', accentText: '#ffd28a', soft: 'rgba(244, 164, 58, 0.22)', glow: 'rgba(244, 164, 58, 0.42)', border: 'rgba(255, 196, 120, 0.62)' }
+};
+/* 화자의 퍼스널컬러 캐릭터: 극야/쿄돌 이름이 오면 그 캐릭터, '나'·'나레이터'·버 값이면 현재 루트 */
+function personaAccentChar(who, routeId) {
+  const w = String(who || '').trim();
+  const haruName = getChar('haru')?.name || '극야';
+  const kyoName = getChar('kyodol')?.name || '쿄돌';
+  if (w && w === haruName) return 'haru';
+  if (w && w === kyoName) return 'kyodol';
+  return PERSONA_ACCENT[routeId] ? routeId : 'haru';
+}
+function applyPersonaAccent(charId) {
+  const root = $('viewPlay'); if (!root) return;
+  const key = PERSONA_ACCENT[charId] ? charId : 'haru';
+  const a = PERSONA_ACCENT[key];
+  root.style.setProperty('--accent', a.accent);
+  root.style.setProperty('--accent-2', a.accent2);
+  root.style.setProperty('--accent-text', a.accentText);
+  root.style.setProperty('--accent-soft', a.soft);
+  root.style.setProperty('--accent-glow', a.glow);
+  root.style.setProperty('--box-border', a.border);
+  root.dataset.persona = key;
+  const stage = $('stageBox'); if (stage) stage.dataset.persona = key;
+}
+
 function renderStory(c) {
   // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
   if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
+  applyPersonaAccent(c.id); // v2.16 — 루트 기본 퍼스널컬러 (아래에서 화자에 맞춰 다시 덮어쓴다)
   const endEl = $('endingContainer');
   $('vnSprite').alt = c.name || '';
   if (!hasStory(c.id)) {
@@ -4175,6 +4222,7 @@ function renderStory(c) {
   const li = Math.min(Math.max(0, rawLi), Math.max(0, lines.length - 1));
   const line = lines[li] || { who: c.name, text: sc.text || '' };
   applyCharExpr(c.id, exprForLine(c.id, sc, line));
+  applyPersonaAccent(sil ? c.id : personaAccentChar(line.who, c.id)); // v2.16 — 현재 루트/화자 퍼스널컬러로 화면 전체 톤 전환
   // 관찰 단서 수집 — 그 줄을 실제로 읽었을 때 기록된다 (자동 단서)
   if (!sil && line.clue) acquireClue(c.id, line.clue, p);
   $('speakerName').textContent = (sil ? (sil.kind === 'silence' ? '⏱ 침묵 · ' : '') : '') + (line.who || c.name);
@@ -4196,11 +4244,15 @@ function renderStory(c) {
   const choiceBox = $('vnChoices');
   choiceBox.innerHTML = '';
   choiceBox.classList.remove('pending');
+  // v2.16 — 선택지 소품 사진 프레임 레이어(장면 전환 시 이전 프레임 정리)
+  const propLayer = $('vnPropLayer');
+  if (propLayer) propLayer.innerHTML = '';
   if (!p.ended && atLastLine && hasChoices) {
     choiceBox.classList.add('pending');
     // v2.15 — 선택지 소품 이미지 슬롯(선택적 choiceImg URL). 이미지가 없으면 아무것도 그리지 않아 기존과 동일하다.
+    // v2.16 — 가로 밴드 크롭 제거(#215): 16:9 원본 구도를 그대로 살린 폴라로이드 사진 프레임 카드로 띄운다.
     const choiceImg = choiceImgUrlOf(sc, choices);
-    if (choiceImg) {
+    if (choiceImg && propLayer) {
       const fig = document.createElement('figure');
       fig.className = 'choice-img-slot';
       const im = document.createElement('img');
@@ -4209,7 +4261,13 @@ function renderStory(c) {
       im.loading = 'lazy';
       im.onerror = () => { fig.remove(); };
       fig.appendChild(im);
-      choiceBox.appendChild(fig);
+      if (sc.choiceImgCaption) {
+        const cap = document.createElement('figcaption');
+        cap.className = 'cis-caption';
+        cap.textContent = sc.choiceImgCaption;
+        fig.appendChild(cap);
+      }
+      propLayer.appendChild(fig);
     }
     choices.forEach(ch => {
       const btn = document.createElement('button');
@@ -5637,6 +5695,8 @@ $('heroContinueBtn')?.addEventListener('click', () => {
 });
 
 document.querySelectorAll('.main-tab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+/* v2.16 — 4대메뉴 서브탭(스토리|도감 · 보이스 샵|굿즈샵): 해당 뷰로 이동하면 대메뉴·서브탭 활성은 renderTabs()가 맞춘다 */
+document.querySelectorAll('.main-subtab').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
 /* v2.15 — 고객센터 미니 탭 (스트리머 입점안내 ↔ 제보·게시판) */
 document.querySelectorAll('#supportTabs [data-stab]').forEach(b => b.addEventListener('click', () => { supportTab = b.dataset.stab === 'feedback' ? 'feedback' : 'entry'; renderSupport(); }));
 document.querySelectorAll('[data-ctab]').forEach(b => b.addEventListener('click', () => { collectionTab = b.dataset.ctab; renderCollection(); }));

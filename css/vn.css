@@ -1277,11 +1277,8 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 .log-row.log-mine .log-who, .log-row.mine .log-who { color: #f1f5f9; }
 .log-row.log-mine .log-text, .log-row.mine .log-text { color: #f8fafc; }
 
-/* 선택지 소품 이미지 슬롯 (선택적 choiceImg — 이미지가 있을 때만 렌더, 없으면 기존 레이아웃 그대로) */
-.choice-img-slot { margin: 0 0 2px; padding: 0; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.4); background: rgba(10,20,40,.5); box-shadow: 0 10px 26px rgba(0,0,0,.3); }
-.choice-img-slot img { display: block; width: 100%; max-height: 150px; object-fit: cover; object-position: center; }
+/* v2.16 — 선택지 소품 이미지는 크롭 없이 사진 프레임 카드로 띄운다 → 아래 v2.16 블록 참조 */
 @media (max-width: 480px) {
-  .choice-img-slot img { max-height: 104px; }
   .vn-drawer .drawer-content { gap: 10px; }
 }
 
@@ -1313,4 +1310,125 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   .vn-stage .sprite-wrap { padding-bottom: 150px; }
   .vn-stage .sprite { max-height: 56vh; max-width: 92%; }
   .vn-stage .sprite-wrap::after { bottom: 116px; width: min(78vw, 330px); height: 42px; }
+}
+
+/* ============================================================
+   v2.16 — ① 선택지 소품 사진 프레임 (#215): 16:9 원본 무크롭 폴라로이드 카드
+   - 가로 납작 밴드 크롭(760×152 / 374×106)을 제거하고, 원본 비율(16:9)과 피사체를 자르지 않는다
+   - 흐름 밖 오버레이 레이어(#vnPropLayer)에 띄워 선택지 버튼·대사창을 밀거나 가리지 않는다
+   - 데스크톱(≥1400px): 왼쪽 여백에 살짝 기울여 핀으로 꽂은 듯 · 그 미만·모바일: 무대 위쪽(캐릭터 머리 위) 중앙
+   ============================================================ */
+.vn-prop-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.vn-prop-layer:empty { display: none; }
+.choice-img-slot {
+  position: absolute; left: clamp(18px, 2.4vw, 44px); top: 50%;
+  width: min(320px, 21vw); margin: 0; padding: 8px 8px 0;
+  background: linear-gradient(160deg, #fffdf7 0%, #f4ecdc 100%);
+  border-radius: 8px;
+  box-shadow: 0 20px 44px rgba(0,0,0,.48), 0 3px 8px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.75);
+  transform: translateY(-50%) rotate(-2.4deg);
+  animation: photoFrameIn .5s cubic-bezier(.22,.8,.36,1) both;
+}
+.choice-img-slot::before {
+  content: ""; position: absolute; left: 50%; top: -10px; width: 66px; height: 20px;
+  transform: translateX(-50%) rotate(-2deg);
+  background: rgba(255, 236, 178, 0.78); box-shadow: 0 2px 5px rgba(0,0,0,.22);
+  border-radius: 2px;
+}
+.choice-img-slot img {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
+  object-fit: contain; border-radius: 4px; background: #0e1a30;
+}
+.choice-img-slot .cis-caption {
+  padding: 8px 4px 9px; text-align: center; font-family: "Jua", "Pretendard", sans-serif;
+  font-size: 12.5px; letter-spacing: .01em; color: #6b5a3e; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@keyframes photoFrameIn {
+  0% { opacity: 0; transform: translateY(-46%) rotate(-6deg) scale(.9); }
+  100% { opacity: 1; transform: translateY(-50%) rotate(-2.4deg) scale(1); }
+}
+@keyframes photoFrameInTop {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-8px) rotate(-5deg) scale(.9); }
+  100% { opacity: 1; transform: translateX(-50%) rotate(-2deg) scale(1); }
+}
+@media (max-width: 1399px) {
+  .choice-img-slot {
+    left: 50%; top: 70px; width: min(220px, 32vw);
+    transform: translateX(-50%) rotate(-2deg);
+    animation: photoFrameInTop .5s cubic-bezier(.22,.8,.36,1) both;
+  }
+}
+@media (max-width: 480px) {
+  .choice-img-slot { top: 66px; width: min(196px, 50vw); padding: 6px 6px 0; border-radius: 7px; }
+  .choice-img-slot::before { width: 52px; height: 16px; top: -8px; }
+  .choice-img-slot .cis-caption { padding: 5px 2px 6px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-img-slot { animation: none; }
+}
+
+/* ============================================================
+   v2.16 — ② 캐릭터 퍼스널컬러 화면 전체 톤 (#215)
+   극야(haru) = 시안·블루 #5cb8f5 계열 · 쿄돌(kyodol) = 웜 골드·단풍 #f4a43a 계열
+   JS(applyPersonaAccent)가 #viewPlay에 --accent · --accent-soft · --accent-glow · --box-border를 덮어쓴다.
+   대사창 테두리 · 화자 배지 · 호감도 게이지 · 선택지 hover/강조 · 드로어 포인트가 함께 전환된다.
+   ============================================================ */
+#viewPlay {
+  --accent: #5cb8f5;
+  --accent-2: #a6dcff;
+  --accent-text: #a8dcff;
+  --accent-soft: rgba(92, 184, 245, 0.22);
+  --accent-glow: rgba(92, 184, 245, 0.42);
+  --box-border: rgba(120, 200, 255, 0.62);
+}
+#viewPlay[data-persona="kyodol"] {
+  --accent: #f4a43a;
+  --accent-2: #ffd28a;
+  --accent-text: #ffd28a;
+  --accent-soft: rgba(244, 164, 58, 0.22);
+  --accent-glow: rgba(244, 164, 58, 0.42);
+  --box-border: rgba(255, 196, 120, 0.62);
+}
+
+/* 대사창 테두리 · 스피커 배지 · 진행바 · 다음 힌트 */
+.vn-stage .dialogue { border-color: var(--box-border); box-shadow: 0 18px 46px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.16), 0 0 26px var(--accent-glow); transition: border-color .55s ease, box-shadow .55s ease; }
+.vn-stage .dialogue::before { background: linear-gradient(135deg, var(--accent), rgba(255,255,255,.05) 40%, var(--accent-2)); opacity: .55; }
+.vn-stage .dialogue .speaker { background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 6px 16px var(--accent-glow); transition: background .5s ease, box-shadow .5s ease; }
+.vn-stage .dialogue .next-hint { color: var(--accent-text); }
+.vn-stage .dialogue .scene-progress .sp-fill { background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 10px var(--accent-glow); }
+.vn-stage .dialogue.typing .line-text::after { background: var(--accent-text); }
+
+/* 호감도 게이지 — 5단계 온도 규칙 위에 퍼스널컬러를 덮어쓴다 (경계·낯섦 구간은 저채도로 유지) */
+.vn-stage .aff-chip { border-color: var(--box-border); }
+.vn-stage .aff-chip .heart { color: var(--accent-2); }
+.vn-stage .aff-chip .aff-track { box-shadow: inset 0 0 0 1px var(--accent-soft); }
+.vn-stage .aff-chip .aff-bar,
+.vn-stage .aff-chip[data-aff-tier="1"] .aff-bar,
+.vn-stage .aff-chip[data-aff-tier="2"] .aff-bar { background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+.vn-stage .aff-chip[data-aff-tier="1"] .aff-bar,
+.vn-stage .aff-chip[data-aff-tier="2"] .aff-bar { filter: saturate(.4) brightness(.82); }
+.vn-stage .aff-chip[data-aff-tier="3"] .aff-bar { background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+.vn-stage .aff-chip[data-aff-tier="4"] .aff-bar { background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+.vn-stage .aff-chip[data-aff-tier="5"] .aff-bar { background: linear-gradient(90deg, var(--accent-2), var(--accent), var(--accent-2)); box-shadow: 0 0 8px var(--accent-glow); }
+
+/* 선택지 hover / 강조 */
+.vn-stage .choice-btn { border-color: var(--box-border); }
+.vn-stage .choice-btn > span:last-child { color: var(--accent); }
+.vn-stage .choice-btn:hover { border-color: var(--accent); box-shadow: 0 14px 32px rgba(0,0,0,.34), 0 0 0 1.5px var(--accent), 0 0 24px var(--accent-glow); }
+.vn-stage .choice-btn.locked { border-color: rgba(255,255,255,.35); }
+.vn-stage .choice-btn.locked > span:last-child { color: inherit; }
+.vn-stage .choice-btn.gold { border-color: var(--box-border); }
+.vn-stage .choice-btn.special { border-color: var(--accent); }
+
+/* 드로어(≡ 메뉴) 포인트 */
+.vn-stage .vn-icon-btn:hover { border-color: var(--accent); box-shadow: 0 0 14px var(--accent-glow); }
+.vn-drawer { border-left-color: var(--box-border); }
+.vn-drawer.open { box-shadow: -20px 0 50px rgba(0,0,0,.4), 0 0 30px var(--accent-glow); }
+.vn-drawer .drawer-section-label { color: var(--accent-text); }
+.vn-drawer .drawer-scene { border-color: var(--box-border); }
+.vn-drawer .drawer-scene .ds-chapter { color: var(--accent-text); }
+.vn-drawer .btn.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #10203a; border-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .vn-stage .dialogue, .vn-stage .dialogue .speaker { transition: none; }
 }

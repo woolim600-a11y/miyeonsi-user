@@ -81,6 +81,8 @@ export const KYODOL_STORY = {
       bg: 'library', mood: 'noon', img: 'smile',
       /* v2.15 — 선택지 소품컷(1팀장 아사 제작 · choiceImg 슬롯) */
       choiceImg: 'assets/prop-kyodol-k1-3-coffee.png', choiceImgAlt: '노을빛 창가 책상 위 유리 커피포트와 설탕통, 커피잔',
+      /* v2.16 — 사진 프레임 캡션(#215) */
+      choiceImgCaption: '창가의 커피와 설탕통',
       lines: [
         { who: '나레이터', text: '기록을 마치자 쿄돌이 대출대 옆 작은 전기포트에 물을 올렸다. 도서관 한쪽에 커피 냄새가 번졌다.' },
         { who: '쿄돌', text: '도우미에게는 커피 한 잔이 나옵니다. 이게 이 도서관의 유일한 복지예요.' },

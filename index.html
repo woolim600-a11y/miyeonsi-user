@@ -62,11 +62,17 @@
   .user-name { font-size: 12.5px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
   .logout-btn { border: 0; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--sky-soft); color: var(--sky-deep); font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 
-  /* 상단 메인 메뉴 — 2줄(1줄 5개 · 2줄 4개) 중앙 정렬, 가로 스크롤 없음 */
+  /* v2.16 — 4대메뉴(#215): 홈 · 스토리 · 샵 · 고객센터 한 줄 균등 정렬 + 그룹별 서브탭 */
   .main-tabs { display: flex; flex-direction: column; gap: 6px; padding: 9px 12px 5px; overflow: visible; }
-  .main-tabs-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px; }
-  .main-tab { flex: 0 0 auto; height: 34px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.9); background: rgba(255,255,255,0.78); color: var(--ink-soft); font-weight: 800; font-size: 12.5px; line-height: 1; white-space: nowrap; cursor: pointer; font-family: inherit; transition: background 0.16s ease, color 0.16s ease; }
+  .main-tabs-row { display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 8px; }
+  .main-tab { flex: 1 1 0; min-width: 0; max-width: 168px; height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.9); background: rgba(255,255,255,0.78); color: var(--ink-soft); font-weight: 800; font-size: 13.5px; line-height: 1; white-space: nowrap; cursor: pointer; font-family: inherit; transition: background 0.16s ease, color 0.16s ease; }
   .main-tab.active { background: linear-gradient(135deg, var(--sky), var(--pink)); color: #fff; border-color: transparent; box-shadow: 0 6px 14px rgba(92,184,245,0.25); }
+  .main-tab:focus-visible, .main-subtab:focus-visible { outline: 2px solid var(--sky-deep); outline-offset: 2px; }
+  .main-subtabs { display: flex; justify-content: center; }
+  .main-subtabs[hidden], .main-subtab-group[hidden] { display: none; }
+  .main-subtab-group { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,0.6); border: 1px solid rgba(255,255,255,0.92); }
+  .main-subtab { min-width: 96px; height: 30px; padding: 0 15px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font-family: inherit; font-weight: 800; font-size: 12.5px; line-height: 1; white-space: nowrap; cursor: pointer; transition: background 0.16s ease, color 0.16s ease; }
+  .main-subtab.active { background: #fff; color: var(--sky-deep); box-shadow: 0 3px 10px rgba(37,125,192,0.14); }
 
   .view { display: none; padding: 12px 16px 0; flex: 1; animation: rise 0.24s cubic-bezier(.22,.8,.36,1); }
   .view.active { display: block; }
@@ -383,20 +389,21 @@
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   /* v2.15 — 관찰 단서 획득 카드: 회의록 결정 #5대로 화면 중앙~중상단(눈에 잘 띄는 곳)에 반투명 카드로 띄우고
      캐릭터 얼굴(머리 위)은 가리지 않는다 · 자동 페이드 + 탭/클릭으로 바로 닫기 */
+  /* v2.16 — #215 결정 #5: 관찰 단서 카드는 화면 시선 정중앙(50% / 50%)에 반투명 글래스 카드로 띄운다 (자동 페이드 3.2s · 탭/클릭 닫기 유지) */
   .toast.clue-toast {
-    top: calc(150px + var(--safe-t)); bottom: auto;
-    transform: translateX(-50%) translateY(-10px) scale(.97);
-    max-width: min(86vw, 390px); padding: 10px 18px; border-radius: 16px;
+    top: 50%; bottom: auto;
+    transform: translate(-50%, -50%) translateY(10px) scale(.96);
+    max-width: min(86vw, 390px); padding: 12px 20px; border-radius: 16px;
     font-size: 13px; font-weight: 800; line-height: 1.45; white-space: normal; text-align: center; word-break: keep-all;
-    background: rgba(10, 22, 44, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(143, 208, 255, 0.55);
+    background: rgba(10, 22, 44, 0.78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(143, 208, 255, 0.62);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     transition: opacity 0.5s ease, transform 0.5s ease;
   }
-  .toast.clue-toast.show { transform: translateX(-50%) translateY(0) scale(1); pointer-events: auto; cursor: pointer; }
+  .toast.clue-toast.show { transform: translate(-50%, -50%) scale(1); pointer-events: auto; cursor: pointer; }
   .toast.clue-toast:empty { display: none; }
   @media (max-width: 480px) {
-    .toast.clue-toast { top: calc(140px + var(--safe-t)); max-width: min(90vw, 330px); font-size: 12px; padding: 9px 14px; border-radius: 14px; }
+    .toast.clue-toast { max-width: min(90vw, 330px); font-size: 12.5px; padding: 11px 16px; border-radius: 14px; }
   }
   /* v2.15 — 몰입 모드: 상단 HUD 보조 칩(챕터·속마음·관계·코인 등)은 ≡ 메뉴로 접고, 숨김 래퍼 안의 요소는 숨긴다 */
   .hud-extra[hidden] { display: none !important; }
@@ -507,18 +514,20 @@
     .auth-pill { padding: 0 9px; font-size: 12px; }
     .user-chip { max-width: 128px; } .user-name { max-width: 52px; }
     .main-tabs { padding: 8px 8px 4px; gap: 5px; }
-    .main-tabs-row { gap: 4px; }
-    .main-tab { height: 32px; padding: 0 9px; font-size: 12px; }
+    .main-tabs-row { gap: 6px; }
+    .main-tab { height: 36px; padding: 0 8px; font-size: 13px; }
+    .main-subtab { min-width: 86px; height: 30px; padding: 0 12px; font-size: 12px; }
   }
   @media (max-width: 360px) {
-    .main-tabs-row { gap: 3px; }
-    .main-tab { padding: 0 7px; font-size: 11px; }
+    .main-tabs-row { gap: 4px; }
+    .main-tab { height: 34px; padding: 0 6px; font-size: 12px; }
+    .main-subtab { min-width: 76px; padding: 0 10px; font-size: 11.5px; }
   }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_15">
+<link rel="stylesheet" href="css/vn.css?v=v2_16">
 </head>
 <body>
 <div class="app">
@@ -539,15 +548,23 @@
     </div>
   </header>
 
-  <!-- v2.15 — 탭 대정리: DLC·시즌 삭제 · 충전은 슬레이트 옆 + 버튼 시트로 · 입점 안내+제보·게시판 → 고객센터 통합 -->
+  <!-- v2.16 — 홈 상단 4대메뉴(#215): 홈 · 스토리(서브탭 스토리|도감) · 샵(서브탭 보이스 샵|굿즈샵) · 고객센터(내부 서브탭 입점 안내|제보·게시판) -->
   <nav class="main-tabs" id="mainTabs" aria-label="주요 메뉴">
     <div class="main-tabs-row">
       <button class="main-tab active" data-view="home">홈</button>
       <button class="main-tab" data-view="play">스토리</button>
-      <button class="main-tab" data-view="collection">도감</button>
-      <button class="main-tab" data-view="voice">보이스 샵</button>
-      <button class="main-tab" data-view="goods">굿즈샵</button>
+      <button class="main-tab" data-view="voice">샵</button>
       <button class="main-tab" data-view="support">고객센터</button>
+    </div>
+    <div class="main-subtabs" id="mainSubtabs" role="tablist" aria-label="하위 메뉴" hidden>
+      <div class="main-subtab-group" data-group="story" hidden>
+        <button class="main-subtab" type="button" data-view="play" role="tab" aria-selected="false">스토리</button>
+        <button class="main-subtab" type="button" data-view="collection" role="tab" aria-selected="false">도감</button>
+      </div>
+      <div class="main-subtab-group" data-group="shop" hidden>
+        <button class="main-subtab" type="button" data-view="voice" role="tab" aria-selected="false">보이스 샵</button>
+        <button class="main-subtab" type="button" data-view="goods" role="tab" aria-selected="false">굿즈샵</button>
+      </div>
     </div>
   </nav>
 
@@ -661,6 +678,8 @@
       <div class="aff-float-layer" id="affFloatLayer" aria-hidden="true"></div>
       <!-- v2.12 선택 결과 크리스탈 (Right Choice Indicator) — TRUE에 한 걸음 가까워지는 선택 직후 우측 상단에 반짝인다 -->
       <div class="choice-crystal-layer" id="choiceCrystalLayer"></div>
+      <!-- v2.16 선택지 소품 사진 프레임(#215) — 16:9 원본을 자르지 않은 폴라로이드 카드가 선택지 옆에 뜬다 -->
+      <div class="vn-prop-layer" id="vnPropLayer" aria-hidden="true"></div>
 
       <div id="endingContainer" style="display:none;"></div>
 
@@ -1204,7 +1223,7 @@
 <div class="toast" id="toast"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
 
-<script type="module" src="js/audio.js?v=v2_15"></script>
-<script type="module" src="js/app.js?v=v2_15"></script>
+<script type="module" src="js/audio.js?v=v2_16"></script>
+<script type="module" src="js/app.js?v=v2_16"></script>
 </body>
 </html>
