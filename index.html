@@ -539,7 +539,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_18">
+<link rel="stylesheet" href="css/vn.css?v=v2_19">
 </head>
 <body>
 <div class="app">
@@ -692,13 +692,13 @@
             <span class="hud-chip coin-chip">🪙 <b id="vnCoinHud">0</b></span>
             <button class="vn-icon-btn" id="vnSettingsTopBtn" aria-label="설정" title="설정">⚙</button>
           </div>
-          <button class="vn-icon-btn" id="vnMenuBtn" aria-label="메뉴" aria-controls="vnDrawer" title="메뉴 · 챕터 맵 · 속마음 · 관계·상태 · 설정">☰</button>
+          <button class="vn-icon-btn" id="vnMenuBtn" aria-label="메뉴" aria-controls="vnDrawer" aria-expanded="false" title="메뉴 · 챕터 맵 · 속마음 · 관계·상태 · 설정">☰</button>
         </div>
       </div>
 
-      <!-- v2.18 — 장면 전환 전면 카드(15차 이식): 새 장면에 들어올 때 시간·장소를 퍼스널컬러 톤으로 1.3초 짧게 보여 준다 -->
+      <!-- v2.18 — 장면 전환 전면 카드(15차 이식): 새 장면에 들어올 때 시간·장소를 퍼스널컬러 톤으로 1.3초 짧게 보여 준다. v2.19 — 스토리 진행으로 들어온 새 장면에서만 표시(이어하기·불러오기·새로고침 재개에서는 억제) -->
       <div class="scene-transition" id="sceneTransition" aria-hidden="true"></div>
-      <!-- v2.18 — 랜덤 히든 대사 배너(15차 지적 #3): 하단 대사·선택지 터치 영역과 분리해 상단 HUD 아래에 절대 배치 -->
+      <!-- v2.18 — 랜덤 히든 대사 배너(15차 지적 #3): 하단 대사·선택지 터치 영역과 분리해 상단 HUD 아래에 절대 배치. v2.19 — z-index 9로 장면 전환 카드(z8)보다 위에 두어 동시 발생 시 가려지지 않는다 -->
       <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
 
       <div class="sprite-wrap"><img class="sprite vn-sprite--alpha" id="vnSprite" src="assets/geukya-default.png?v=geukya5" alt="극야"></div>
@@ -744,7 +744,8 @@
       <button class="vn-unhide" id="btnUnhide" aria-label="UI 다시 보기">▣</button>
 
       <div class="vn-drawer-scrim" id="vnDrawerScrim" aria-hidden="true"></div>
-      <aside class="vn-drawer" id="vnDrawer" aria-label="스토리 메뉴">
+      <!-- v2.19 — 닫힌 드로어는 aria-hidden="true" + inert: 키보드 Tab·스크린리더가 내부 버튼으로 새지 않는다 (열림 시 JS가 해제) -->
+      <aside class="vn-drawer" id="vnDrawer" aria-label="스토리 메뉴" aria-hidden="true" inert>
         <div class="drawer-head"><strong id="playCharHeader">극야</strong><button class="vn-icon-btn" id="vnDrawerClose" aria-label="닫기">✕</button></div>
         <!-- v2.15 — HUD에서 접은 현재 장면 정보(챕터·시간·장소·주파수·상성·코인)를 메뉴 안에 정리 -->
         <div class="drawer-scene" id="drawerSceneInfo"></div>
@@ -1251,7 +1252,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-hidden="true" tabindex="-1" hidden>
 
-<script type="module" src="js/audio.js?v=v2_18"></script>
-<script type="module" src="js/app.js?v=v2_18"></script>
+<script type="module" src="js/audio.js?v=v2_19"></script>
+<script type="module" src="js/app.js?v=v2_19"></script>
 </body>
 </html>

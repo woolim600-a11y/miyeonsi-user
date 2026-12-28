@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_18";
-import { HARU_STORY } from "./story-haru.js?v=v2_18";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_18";
-import { vnAudio } from "./audio.js?v=v2_18";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_18";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_18";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_18";
+} from "./defaults.js?v=v2_19";
+import { HARU_STORY } from "./story-haru.js?v=v2_19";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_19";
+import { vnAudio } from "./audio.js?v=v2_19";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_19";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_19";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_19";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -290,10 +290,14 @@ function applySceneTimeChip(sc) {
 /* ---------- v2.18 — 장면 전환 전면 카드(15차 이식 아이디어) + 히든 대사 배너 상단 배치(15차 지적) ----------
    - showSceneTransition: 새 장면에 들어올 때 '시간·장소'를 #215 퍼스널컬러 톤의 전면 카드로 1.3초 짧게 보여 준다.
      포인터를 막지 않는 장식 레이어(pointer-events:none · aria-hidden)라 대사 진행·선택지 터치에 영향이 없다.
-   - positionHiddenNotice: 랜덤 히든 대사 배너를 하단 대사·선택지 터치 영역에서 떼어 상단 HUD 바로 아래에 앉힌다. */
-let sceneCardKey = '', sceneCardTimer = null;
+   - positionHiddenNotice: 랜덤 히든 대사 배너를 하단 대사·선택지 터치 영역에서 떼어 상단 HUD 바로 아래에 앉힌다.
+   - v2.19 — 장면 전환 카드는 '스토리 진행으로 새 장면에 들어올 때'만 띄운다. goScene()을 통한 실제 진행(다음 줄→다음 장면·
+     선택지 결과·침묵 반응 후)에서만 sceneCardAllow를 세우고, 저장 슬롯 불러오기·이어하기 복귀·새로고침 후 재개·챕터 맵
+     이동(opts.card=false)·프롤로그 스킵(opts.card=false)·되감기에서는 억제한다. renderStory가 허용 플래그를 한 번만 소비한다. */
+let sceneCardKey = '', sceneCardTimer = null, sceneCardAllow = false;
 function hideSceneTransition() {
   clearTimeout(sceneCardTimer); sceneCardTimer = null;
+  sceneCardAllow = false; // v2.19 — 화면 이탈·불러오기·초기화 시 대기 중인 허용 플래그도 함께 내린다
   const el = $('sceneTransition'); if (!el) return;
   el.classList.remove('show'); el.innerHTML = '';
 }
@@ -786,7 +790,7 @@ function jumpToChapter(cid, sceneId, chKey) {
   clearLastChoice(cid); // 다른 지점으로 이동했으면 직전 선택지 되감기 기준점도 비운다
   dismissChoiceFeedback(); // v2.12 — 장면을 건너뛰면 선택 피드백도 정리
   const c = getChar(cid);
-  goScene(cid, sceneId);
+  goScene(cid, sceneId, { card: false }); // v2.19 — 챕터 맵 점프는 전환 카드 없이 바로 연다
   toast(`${c?.name || ''} · ${chKey} 첫 장면으로 이동했어요.`);
 }
 
@@ -1551,7 +1555,7 @@ function skipPrologue() {
           if (pp.ended) return;
           clearLastChoice(cid);
           dismissChoiceFeedback(); // v2.12
-          goScene(cid, target);
+          goScene(cid, target, { card: false }); // v2.19 — 프롤로그 스킵도 전환 카드 없이 바로 연다
           markSceneSeen(cid, target);
           const added = grantPrologueAutoClues(cid);
           toast(`프롤로그를 건너뛰고 ${c.name} · ${info?.label || ''}로 이동했어요.${added ? ` · 관찰 단서 ${added}개 기록` : ''}`);
@@ -3257,9 +3261,11 @@ function confirmResetStory() {
   });
 }
 
-function goScene(cid, sceneId) {
+function goScene(cid, sceneId, opts) {
   clearChoiceTimer();
   vnSilence = null;
+  // v2.19 — 스토리 진행으로 새 장면에 들어갈 때만 장면 전환 카드를 허용 (챕터 맵 이동·프롤로그 스킵은 opts.card=false)
+  sceneCardAllow = !(opts && opts.card === false);
   const p = ensureProg(cid);
   const story = storyOf(cid);
   let sid = sceneId;
@@ -4005,7 +4011,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_18" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_19" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4231,10 +4237,14 @@ function renderStory(c) {
   if (spLabel) spLabel.textContent = `${sm.index || 1} / ${sm.total || sInfo.seq.length}`;
   $('sceneLabel').textContent = sc.place || '';
   // v2.18 — 새 장면에 들어올 때 시간·장소 전면 전환 카드(같은 장면 안의 줄 넘김에서는 다시 띄우지 않는다)
+  // v2.19 — 스토리 진행(sceneCardAllow)으로 들어온 새 장면에서만 1.3초 카드를 띄우고, 불러오기·이어하기·새로고침 재개·
+  //         챕터 점프·되감기에서는 즉시 장면이 열리게 카드를 억제한다. 허용 플래그는 한 번만 소비한다.
   const stKey = `${c.id}:${scId}`;
+  const allowSceneCard = sceneCardAllow;
+  sceneCardAllow = false;
   if (stKey !== sceneCardKey) {
     sceneCardKey = stKey;
-    if (!p.ended) showSceneTransition(c.id, sc);
+    if (allowSceneCard && !p.ended) showSceneTransition(c.id, sc);
   }
   $('affinityFill').style.width = `${Math.max(0, Math.min(100, p.aff))}%`;
   $('affinityText').textContent = p.aff;
@@ -5053,6 +5063,8 @@ function resetVnTransient() {
   povReaderIdx = -1;
   $('vnDrawer')?.classList.remove('open');
   $('vnDrawerScrim')?.classList.remove('open');
+  setVnDrawerA11y(false); // v2.19 — 화면 이탈·초기화 시에도 닫힘 접근성 상태(aria-hidden·inert)를 다시 적용
+  vnDrawerReturnFocus = null;
   $('stageBox')?.classList.remove('ui-hidden');
   syncVnControls();
 }
@@ -5766,8 +5778,47 @@ $('playBgmBtn')?.addEventListener('click', () => { const on = vnAudio.toggleBgm(
 $('playSfxBtn')?.addEventListener('click', () => { const on = vnAudio.toggleSfx(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); });
 
 /* 메뉴 드로어 — X는 pointerdown에서도 즉시 닫고, 배경(스킬) 탭·Esc로도 닫힌다 */
-function openVnDrawer() { updateDrawerSceneInfo(); $('vnDrawer')?.classList.add('open'); $('vnDrawerScrim')?.classList.add('open'); pauseChoiceTimer(); }
-function closeVnDrawer() { $('vnDrawer')?.classList.remove('open'); $('vnDrawerScrim')?.classList.remove('open'); resumeChoiceTimer(); }
+/* v2.19 — 닫힌 드로어 접근성·포커스 완전 차단 (16차 점검):
+   닫힘 상태에서 aria-hidden="true" + inert → 키보드 Tab·스크린리더·포인터가 드로어 내부 버튼으로 새지 않는다.
+   열면 두 속성을 해제하고 닫기 버튼으로 포커스를 옮기며, 닫으면 다시 적용하고 드로어 안에 있던 포커스를
+   열 때 기억한 요소(대개 ☰ 메뉴 버튼)로 안전하게 복귀시킨다. */
+let vnDrawerReturnFocus = null;
+function setVnDrawerA11y(open) {
+  const d = $('vnDrawer'); if (!d) return;
+  if (open) { d.removeAttribute('inert'); d.removeAttribute('aria-hidden'); }
+  else { d.setAttribute('inert', ''); d.setAttribute('aria-hidden', 'true'); }
+  const btn = $('vnMenuBtn');
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function focusQuietly(el) {
+  if (!el || typeof el.focus !== 'function') return false;
+  try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { return false; } }
+  return document.activeElement === el;
+}
+function openVnDrawer() {
+  const d = $('vnDrawer'), s = $('vnDrawerScrim'); if (!d) return;
+  updateDrawerSceneInfo();
+  const a = document.activeElement;
+  vnDrawerReturnFocus = (a && a !== document.body && !d.contains(a)) ? a : null;
+  d.classList.add('open'); s?.classList.add('open');
+  setVnDrawerA11y(true);
+  pauseChoiceTimer();
+  focusQuietly($('vnDrawerClose')); // 열린 드로어 첫 컨트롤(✕ 닫기)로 포커스 이동
+}
+function closeVnDrawer(opts) {
+  const d = $('vnDrawer'), s = $('vnDrawerScrim'); if (!d) return;
+  const wasOpen = d.classList.contains('open');
+  const hadFocusInside = d.contains(document.activeElement);
+  const backEl = (vnDrawerReturnFocus && vnDrawerReturnFocus.isConnected) ? vnDrawerReturnFocus : null;
+  d.classList.remove('open'); s?.classList.remove('open');
+  setVnDrawerA11y(false);
+  vnDrawerReturnFocus = null;
+  // 포커스 복귀: 실제로 열려 있었고(닫기 동작) 드로어 안에 포커스가 있었거나 복귀 대상이 있으면 되돌린다. 화면 이탈(opts.restoreFocus=false)이나 닫힌 상태 호출은 건드리지 않는다.
+  if (wasOpen && !(opts && opts.restoreFocus === false) && (hadFocusInside || backEl)) {
+    focusQuietly(backEl || $('vnMenuBtn'));
+  }
+  resumeChoiceTimer();
+}
 function toggleVnDrawer() { if ($('vnDrawer')?.classList.contains('open')) closeVnDrawer(); else openVnDrawer(); }
 $('vnMenuBtn').onclick = toggleVnDrawer;
 $('vnDrawerClose').onclick = (e) => { e.preventDefault(); e.stopPropagation(); closeVnDrawer(); };

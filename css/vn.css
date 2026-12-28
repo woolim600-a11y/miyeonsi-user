@@ -258,9 +258,10 @@
 .vn-bottom > * { width: 100%; max-width: 760px; }
 
 /* v2.18 — 랜덤 히든 대사 배너(15차 지적): 하단 대사·선택지 터치 영역과 겹치지 않도록 스테이지 상단 HUD 아래에 절대 배치.
-   배너 박스는 터치를 통과(pointer-events:none)하고 [슬레이트 해금] 버튼만 터치를 받는다. */
+   배너 박스는 터치를 통과(pointer-events:none)하고 [슬레이트 해금] 버튼만 터치를 받는다.
+   v2.19 — z-index 5 → 9: 장면 전환 카드(z8)·팝 칩(z7)·HUD(z6)보다 위(드로어 스크림 z11 아래). */
 .hidden-banner {
-  position: absolute; left: 0; right: 0; top: 76px; z-index: 5; margin: 0 auto;
+  position: absolute; left: 0; right: 0; top: 76px; z-index: 9; margin: 0 auto;
   width: min(calc(100vw - 24px), 560px);
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 13px; border-radius: 16px;
