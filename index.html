@@ -539,7 +539,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_20">
+<link rel="stylesheet" href="css/vn.css?v=v2_21">
 </head>
 <body>
 <div class="app">
@@ -559,6 +559,20 @@
       </button>
     </div>
   </header>
+  <!-- v2.21 — 첫 페인트 슬레이트 일관성: 마지막으로 표시한 슬레이트 수(miyeonsi_last_slates_v1)를 모듈 로드 전에 바로 반영한다.
+       캐시가 없으면 기본값 99(신규 유저 지급값) 그대로. 서버 문서가 오면 app.js가 같은 값으로 맞춘다. -->
+  <script>
+    (function () {
+      try {
+        var v = localStorage.getItem('miyeonsi_last_slates_v1');
+        var el = document.getElementById('slateBalance');
+        if (v !== null && v !== '' && el) {
+          var n = Number(v);
+          if (isFinite(n) && n >= 0 && n <= 9999) el.textContent = String(Math.floor(n));
+        }
+      } catch (e) {}
+    })();
+  </script>
 
   <!-- v2.16 — 홈 상단 4대메뉴(#215): 홈 · 스토리(서브탭 스토리|도감) · 샵(서브탭 보이스 샵|굿즈샵) · 고객센터(내부 서브탭 입점 안내|제보·게시판) -->
   <nav class="main-tabs" id="mainTabs" aria-label="주요 메뉴">
@@ -720,6 +734,8 @@
           <div class="ct-track" aria-hidden="true"><div class="ct-fill" id="choiceTimerFill"></div></div>
           <span class="ct-sec" id="choiceTimerSec">7.0초</span>
         </div>
+        <!-- v2.21 — 말의 방향 범례(선택지 말풍선 바로 위 아주 작은 한 줄) · 정답·호감도 힌트가 아니라 어조 구분 -->
+        <div class="choice-legend" id="choiceLegend" role="note" aria-label="말의 방향 범례" hidden></div>
         <div class="choices" id="vnChoices"></div>
         <div class="dialogue" id="dialogueBox">
           <div class="scene-progress" aria-hidden="true"><span class="sp-fill" id="sceneProgressFill"></span></div>
@@ -1252,7 +1268,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-hidden="true" tabindex="-1" hidden>
 
-<script type="module" src="js/audio.js?v=v2_20"></script>
-<script type="module" src="js/app.js?v=v2_20"></script>
+<script type="module" src="js/audio.js?v=v2_21"></script>
+<script type="module" src="js/app.js?v=v2_21"></script>
 </body>
 </html>

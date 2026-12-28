@@ -22,13 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_20";
-import { HARU_STORY } from "./story-haru.js?v=v2_20";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_20";
-import { vnAudio } from "./audio.js?v=v2_20";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_20";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_20";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_20";
+} from "./defaults.js?v=v2_21";
+import { HARU_STORY } from "./story-haru.js?v=v2_21";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_21";
+import { vnAudio } from "./audio.js?v=v2_21";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_21";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_21";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_21";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_21";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -2622,6 +2623,7 @@ function applyUserDocSnapshot(d, userUid) {
   // 로컬에서 더 최신 updatedAt으로 저장한 뒤 도착한 과거 스냅샷 에코는 무시 (연속 저장 레이스 방지)
   if (Number(d.updatedAt || 0) < lastLocalUpdatedAt) return false;
   state.slates = Number(d.slates || 0);
+  cacheSlates(state.slates); // v2.21 — 다음 첫 페인트가 같은 숫자를 바로 보여 주도록 마지막 확인값 캐시
   state.unlocks = d.unlocks || emptyUnlocks();
   state.progress = d.progress || {};
   userHydrated = true;
@@ -3263,6 +3265,7 @@ function confirmResetStory() {
 
 function goScene(cid, sceneId, opts) {
   clearChoiceTimer();
+  clearChoiceBeat(); // v2.21 — 선택 직후 침묵 컷이 남아 있으면 장면 이동 시 정리
   vnSilence = null;
   // v2.19 — 스토리 진행으로 새 장면에 들어갈 때만 장면 전환 카드를 허용 (챕터 맵 이동·프롤로그 스킵은 opts.card=false)
   sceneCardAllow = !(opts && opts.card === false);
@@ -3415,6 +3418,7 @@ function restoreLastChoice(cid) {
 
 function handleChoice(c, sc, scId, ch) {
   clearChoiceTimer();
+  clearChoiceBeat(); // v2.21 — 선택 직후 침묵 컷 상태 정리
   vnSilence = null;
   dismissChoiceFeedback(); // v2.12 — 직전 선택의 크리스탈·온도 배너는 새 선택에서 걷어 낸다
   markCurrentLineRead(); // v2.9 — 선택지로 장면을 마치므로 마지막 줄을 읽음으로 기록
@@ -3784,12 +3788,33 @@ function startWorkJob() {
 }
 
 /* ---------- 렌더: 공통 ---------- */
+/* v2.21 — 홈 헤더 슬레이트 첫 페인트 깜박임 해소(18차 라이브 관찰: 86 → 96):
+   마지막으로 확인한 슬레이트 수를 localStorage에 캐시해 두고, 사용자 문서를 받기 전 첫 렌더와 인증 전환
+   (resetUserState)에서는 0이나 다른 기본값으로 덮어쓰지 않고 캐시값을 그대로 유지한다.
+   서버 문서가 도착하면 applyUserDocSnapshot이 서버 값으로 갱신하고 캐시를 다시 쓴다.
+   index.html 헤더에도 같은 키를 읽는 인라인 스크립트가 있어 모듈 로드 전 첫 페인트부터 같은 숫자가 보인다. */
+const SLATES_CACHE_KEY = 'miyeonsi_last_slates_v1';
+function readCachedSlates() {
+  try {
+    const raw = localStorage.getItem(SLATES_CACHE_KEY);
+    if (raw == null || raw === '') return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 9999) return null;
+    return Math.floor(n);
+  } catch (e) { return null; }
+}
+function cacheSlates(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v < 0 || v > 9999) return;
+  try { localStorage.setItem(SLATES_CACHE_KEY, String(Math.floor(v))); } catch (e) { /* noop */ }
+}
 function renderTop() {
   const t = safeTitle(state.settings?.title);
   $('headerTitle').textContent = t;
   const ht = $('heroTitle'); if (ht) ht.textContent = t;
   document.title = t;
   $('slateBalance').textContent = state.slates;
+  cacheSlates(state.slates); // v2.21 — 화면에 보인 값과 캐시를 항상 같게 유지
   const m = getMeta();
   $('coinBalance').textContent = m.coins;
   const vc = $('vnCoinHud'); if (vc) vc.textContent = m.coins;
@@ -4011,7 +4036,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_20" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_21" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4355,6 +4380,31 @@ function renderStory(c) {
     endEl.innerHTML = '';
   }
 
+  // v2.21 — 선택 직후 한 박자 침묵 컷 「…」: 반응(react) 줄로 넘어가기 전 0.42초 동안 대사창에 침묵 컷 한 줄만 보여 준다.
+  // 표정은 이미 첫 반응 줄 표정으로 바뀌고 0.52초 리액션 컷이 같은 박자에 돈다(대사창 클릭·SKIP이면 바로 통과).
+  const beat = (!p.ended && vnChoiceBeat && vnChoiceBeat.cid === c.id && vnChoiceBeat.scId === scId) ? vnChoiceBeat : null;
+  if (vnChoiceBeat && !beat) clearChoiceBeat();
+  if (beat) {
+    const bdbox = $('dialogueBox');
+    applyCharExpr(c.id, beat.expr || exprForLine(c.id, sc, { who: c.name, text: beat.text }));
+    applyPersonaAccent(c.id);
+    bdbox.dataset.who = '';
+    bdbox.className = 'dialogue is-narrator is-cut is-beat';
+    $('speakerName').textContent = '';
+    $('dialogueText').textContent = beat.text || '…';
+    const bnext = $('dialogueNext'); if (bnext) bnext.style.display = 'none';
+    const bchoices = $('vnChoices'); if (bchoices) { bchoices.innerHTML = ''; bchoices.classList.remove('pending'); }
+    const bprops = $('vnPropLayer'); if (bprops) bprops.innerHTML = '';
+    const blegend = $('choiceLegend'); if (blegend) { blegend.hidden = true; blegend.innerHTML = ''; }
+    stopDraftTyping();
+    if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+    vnTypingDone = true; vnFullText = beat.text || '…';
+    clearTimeout(vnAutoTimer);
+    clearChoiceTimer();
+    bdbox.onclick = () => { finishChoiceBeat(); };
+    return;
+  }
+
   // 무응답(침묵) 반응 진행 중이면 이 장면의 대사·선택지 대신 전용 침묵 반응 줄을 보여 준다
   const sil = (vnSilence && vnSilence.cid === c.id && vnSilence.scId === scId) ? vnSilence : null;
   if (vnSilence && !sil) vnSilence = null;
@@ -4380,7 +4430,7 @@ function renderStory(c) {
   dbox.classList.toggle('is-silence', !!sil && sil.kind !== 'react');
   // v2.17 — "한 줄 컷" 내레이션(14차 이식 아이디어): line.cut 또는 6자 이하 나레이터 한 줄(「톡.」 등)
   dbox.classList.toggle('is-cut', (!sil || sil.kind === 'react') && isCutLine(line));
-  dbox.classList.remove('is-drafting');
+  dbox.classList.remove('is-drafting', 'is-beat');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
   const hasChoices = !sil && choices.length > 0;
@@ -4392,6 +4442,9 @@ function renderStory(c) {
   const choiceBox = $('vnChoices');
   choiceBox.innerHTML = '';
   choiceBox.classList.remove('pending');
+  // v2.21 — 선택지 말의 방향 범례(선택지가 없을 때는 숨김)
+  const legendBox = $('choiceLegend');
+  if (legendBox) { legendBox.hidden = true; legendBox.innerHTML = ''; }
   // v2.16 — 선택지 소품 사진 프레임 레이어(장면 전환 시 이전 프레임 정리)
   const propLayer = $('vnPropLayer');
   if (propLayer) propLayer.innerHTML = '';
@@ -4443,11 +4496,25 @@ function renderStory(c) {
       }
       if (disabled) cls += ' locked';
       btn.className = cls;
+      // v2.21 — 말의 방향(다정·공감 / 장난·도발 / 관찰·단서 / 침묵·신중) 포인트 컬러. 정답·호감도 힌트가 아니다.
+      const dirKey = choiceDirOf(ch);
+      if (dirKey) { btn.dataset.dir = dirKey; btn.title = `말의 방향 · ${CHOICE_DIRS[dirKey].label}`; }
       btn.innerHTML = `<span>${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}</span><span>${disabled ? '🔒' : '›'}</span>`;
       btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } clearChoiceTimer(); vnAudio.playSfx('choice'); handleChoice(c, sc, scId, ch); };
       btn.addEventListener('pointerenter', () => { if (!disabled) vnAudio.playSfx('hover'); });
       choiceBox.appendChild(btn);
     });
+    // v2.21 — 말의 방향 범례: 이 화면 선택지에 실제로 등장한 방향 색은 밝게, 안 쓰는 방향은 흐리게 보여 준다
+    if (legendBox) {
+      const present = choiceDirsOf(choices);
+      if (present.length) {
+        legendBox.innerHTML = `<span class="cl-title">말의 방향</span>` + CHOICE_DIR_ORDER.map(k => {
+          const d = CHOICE_DIRS[k];
+          return `<span class="cl-item${present.includes(k) ? ' on' : ''}" data-dir="${k}"><i aria-hidden="true"></i>${esc(d.label)}</span>`;
+        }).join('');
+        legendBox.hidden = false;
+      }
+    }
   }
 
   // 하이라이트 장면 선택지 타이머 — 장면 데이터에 timer(초)가 있는 장면만 · 일반 선택지는 타이머 없음 · ⚙ 설정 OFF면 해제
@@ -4718,6 +4785,7 @@ function jumpToNextChoice() {
     return;
   }
   clearTimeout(vnAutoTimer);
+  if (vnChoiceBeat) finishChoiceBeat(); // v2.21 — 침묵 컷 중 점프를 누르면 지연 없이 바로 진행
   vnJumping = true;
   vnJumpSteps = 0;
   syncVnControls();
@@ -4800,6 +4868,32 @@ function clearReactCut() {
   clearTimeout(reactCutTimer); reactCutTimer = null;
   $('vnSprite')?.classList.remove('react-cut');
 }
+/* v2.21 — 선택 직후 한 박자 침묵 컷 「…」 (18차 딥 실플레이 이식):
+   핵심/감정선 선택지(반응 react 선택지 31개)를 고르면 대사창이 곰장 긴 반응 줄로 넘어가지 않고
+   약 0.42초(0.35~0.5초 범위) 동안 「…」 한 줄을 보여 주며 한 박자 숨을 고른다.
+   - 표정은 이미 첫 반응 줄 표정으로 바뀌고 v2.20 리액션 컷(0.52초)이 같은 박자에 돌아 둘이 충돌하지 않는다.
+   - 대사창 클릭·SKIP·⏭ 점프·prefers-reduced-motion에서는 지연 없이 즉시 통과한다.
+   - 반응 줄이 없는 일반 선택지·시스템 선택지(기억 체크·질문권·엔딩)에는 쓰지 않는다. */
+const CHOICE_BEAT_MS = 420;
+let vnChoiceBeat = null, vnChoiceBeatTimer = null, vnChoiceBeatToken = 0;
+function choiceBeatAllowed(ch) {
+  if (!ch || !Array.isArray(ch.react) || !ch.react.length) return false;
+  if (vnSkip || vnJumping) return false;
+  if (!vnDraftMotionOk()) return false; // prefers-reduced-motion
+  return true;
+}
+function clearChoiceBeat() {
+  clearTimeout(vnChoiceBeatTimer); vnChoiceBeatTimer = null;
+  vnChoiceBeatToken += 1;
+  vnChoiceBeat = null;
+}
+function finishChoiceBeat() {
+  if (!vnChoiceBeat) return;
+  clearTimeout(vnChoiceBeatTimer); vnChoiceBeatTimer = null;
+  vnChoiceBeatToken += 1;
+  vnChoiceBeat = null;
+  if (currentView === 'play') renderPlay();
+}
 function startReact(cid, scId, ch) {
   const reactTier = affectionTierOf(cid);
   // v2.17 — 반응 줄의 expr(선택 직후 교복 표정 즉시 전환) · cut(한 줄 컷 내레이션)을 그대로 넘긴다
@@ -4808,6 +4902,21 @@ function startReact(cid, scId, ch) {
   vnSilence = { cid, scId, kind: 'react', lines, idx: 0, next: ch.next, aff: 0 };
   vnAudio.playSfx('advance');
   saveProgress();
+  if (choiceBeatAllowed(ch)) {
+    // v2.21 — 침묵 컷: 대사창 「…」 + 표정 전환 + 0.52초 리액션 컷을 같은 박자에 시작하고 0.42초 뒤 첫 반응 줄
+    clearChoiceBeat();
+    vnChoiceBeat = { cid, scId, expr: reactExprAt(lines, 0) || (lines[0] && lines[0].expr) || '', text: '…' };
+    renderPlay();
+    playReactCut(); // v2.20 — 표정 전환 직후 0.52초 리액션 컷(스케일/바운스)
+    const beatToken = vnChoiceBeatToken;
+    vnChoiceBeatTimer = setTimeout(() => {
+      if (beatToken !== vnChoiceBeatToken) return;
+      vnChoiceBeatTimer = null; vnChoiceBeat = null;
+      if (currentView === 'play') renderPlay();
+    }, CHOICE_BEAT_MS);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   renderPlay();
   playReactCut(); // v2.20 — 표정 전환 직후 0.52초 리액션 컷(스케일/바운스)
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4985,6 +5094,8 @@ function advanceStory() {
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
   // 타이핑 중에는 클릭/탭/스페이스로 즉시 완성하지 않음 — 자연 완료를 기다렸다가 다음 줄로
   if (!vnTypingDone) return;
+  // v2.21 — 한 박자 침묵 컷 「…」 중에 한 번 더 클릭/키를 누르면 기다리지 않고 바로 첫 반응 줄로 통과
+  if (vnChoiceBeat) { finishChoiceBeat(); return; }
   // v2.12 — 선택 결과 크리스탈·온도 전환 배너는 다음 대사로 넘어갈 때 사라진다
   dismissChoiceFeedback();
   // 무응답(침묵) 반응 — 전용 대사를 차례로 넘긴 뒤 원래 다음 장면으로 이어 간다
@@ -5065,6 +5176,7 @@ function resetVnTransient() {
   clearTimeout(vnAutoTimer);
   clearChoiceTimer();
   dismissChoiceFeedback(); // v2.12 — 화면 이탈·불러오기·초기화 시 선택 피드백도 정리
+  clearChoiceBeat(); // v2.21 — 화면 이탈·불러오기·초기화 시 침묵 컷 타이머도 정리
   clearReactCut(); // v2.20 — 화면 이탈·불러오기·초기화 시 리액션 컷 클래스도 정리
   hideSceneTransition(); // v2.18 — 화면 이탈·불러오기·초기화 시 장면 전환 카드도 정리
   vnJumping = false;
@@ -5730,6 +5842,7 @@ $('btnAuto').onclick = () => {
 $('btnSkip').onclick = () => {
   if (vnJumping) stopVnJump();
   vnSkip = !vnSkip; if (vnSkip) vnAuto = false;
+  if (vnSkip && vnChoiceBeat) finishChoiceBeat(); // v2.21 — 침묵 컷 중 SKIP을 켜면 기다리지 않고 바로 통과
   syncVnControls();
   if (!vnSkip) return;
   // v2.9 스마트 기독 스킵 — 지금 줄이 처음 보는 줄이면 넘기지 않고 바로 멈춘다 (줄 타이핑만 완성)
@@ -5964,7 +6077,8 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- 부팅: 익명 게스트 → 회원 로그인/가입(uid 승격) → 내 문서 보장 → 실시간 구독 ---------- */
 function resetUserState() {
   betaGrantPending = false;
-  state.slates = 0;
+  // v2.21 — 슬레이트를 0으로 비우지 않는다: 인증 전환·문서 도착 전 첫 페인트에서 0/기본값 깜박임 방지
+  // (문서가 오면 applyUserDocSnapshot이 서버 값으로 덮어쓰고 캐시도 갱신한다. 기본값은 부팅 시 캐시값으로 채운다)
   state.unlocks = emptyUnlocks();
   state.progress = {};
   state.orders = [];
@@ -5988,6 +6102,8 @@ function startGlobalSubs() {
 loadVnSettings();
 applyVnSettings();
 syncVnControls();
+// v2.21 — 첫 페인트 슬레이트 일관성: 지난번에 확인한 슬레이트 수를 바로 보여 주고, 문서가 오면 서버 값으로 맞춘다
+(function primeCachedSlates() { const n = readCachedSlates(); if (n !== null) state.slates = n; })();
 renderAll();
 renderAuthArea();
 
