@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_19";
-import { HARU_STORY } from "./story-haru.js?v=v2_19";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_19";
-import { vnAudio } from "./audio.js?v=v2_19";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_19";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_19";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_19";
+} from "./defaults.js?v=v2_20";
+import { HARU_STORY } from "./story-haru.js?v=v2_20";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_20";
+import { vnAudio } from "./audio.js?v=v2_20";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_20";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_20";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_20";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -4011,7 +4011,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_19" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_20" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4366,6 +4366,7 @@ function renderStory(c) {
   const line = lines[li] || { who: c.name, text: sc.text || '' };
   // v2.17 — 선택 반응 줄(react)은 선택 직후 지정한 교복 표정을 다음 줄까지 이어 간다(없으면 기존 장면 태그·문맥 규칙)
   const carriedExpr = (sil && sil.kind === 'react') ? reactExprAt(sil.lines, li) : '';
+  if (!sil || sil.kind !== 'react') clearReactCut(); // v2.20 — 반응 줄을 벗어나면 리액션 컷 클래스 정리
   applyCharExpr(c.id, carriedExpr || exprForLine(c.id, sc, line));
   applyPersonaAccent(sil ? c.id : personaAccentChar(line.who, c.id)); // v2.16 — 현재 루트/화자 퍼스널컬러로 화면 전체 톤 전환
   // 관찰 단서 수집 — 그 줄을 실제로 읽었을 때 기록된다 (자동 단서)
@@ -4783,6 +4784,22 @@ function choiceImgUrlOf(sc, choices) {
   for (const ch of (choices || [])) { const u = safeChoiceImgUrl(ch && ch.choiceImg); if (u) return u; }
   return '';
 }
+/* v2.20 — 선택 직후 교복 표정 리액션 컷 (17차 이식 아이디어 ②):
+   startReact()가 첫 반응 줄의 표정(reactExprAt)을 적용한 직후 .react-cut을 붙여
+   캐릭터 스탠딩에 0.52초 미세 스케일/바운스를 한 번 재생한다 (CSS @keyframes reactCut · prefers-reduced-motion은 CSS에서 해제). */
+let reactCutTimer = null;
+function playReactCut() {
+  const el = $('vnSprite'); if (!el) return;
+  clearTimeout(reactCutTimer); reactCutTimer = null;
+  el.classList.remove('react-cut');
+  void el.offsetWidth;
+  el.classList.add('react-cut');
+  reactCutTimer = setTimeout(() => { reactCutTimer = null; }, 620);
+}
+function clearReactCut() {
+  clearTimeout(reactCutTimer); reactCutTimer = null;
+  $('vnSprite')?.classList.remove('react-cut');
+}
 function startReact(cid, scId, ch) {
   const reactTier = affectionTierOf(cid);
   // v2.17 — 반응 줄의 expr(선택 직후 교복 표정 즉시 전환) · cut(한 줄 컷 내레이션)을 그대로 넘긴다
@@ -4792,6 +4809,7 @@ function startReact(cid, scId, ch) {
   vnAudio.playSfx('advance');
   saveProgress();
   renderPlay();
+  playReactCut(); // v2.20 — 표정 전환 직후 0.52초 리액션 컷(스케일/바운스)
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -5047,6 +5065,7 @@ function resetVnTransient() {
   clearTimeout(vnAutoTimer);
   clearChoiceTimer();
   dismissChoiceFeedback(); // v2.12 — 화면 이탈·불러오기·초기화 시 선택 피드백도 정리
+  clearReactCut(); // v2.20 — 화면 이탈·불러오기·초기화 시 리액션 컷 클래스도 정리
   hideSceneTransition(); // v2.18 — 화면 이탈·불러오기·초기화 시 장면 전환 카드도 정리
   vnJumping = false;
   if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }

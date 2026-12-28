@@ -321,8 +321,8 @@
   .scene-transition.show .st-card { animation: none; }
 }
 
-/* 선택지 : 떠오르는 유리 카드 */
-.choices { display: flex; flex-direction: column; gap: 7px; transition: opacity .28s ease, transform .28s cubic-bezier(.22,.8,.36,1); }
+/* 선택지 : 떠오르는 유리 말풍선 카드 (v2.20 — 가볍고 세련된 말풍선 톤 · 17차 이식 아이디어 ①) */
+.choices { display: flex; flex-direction: column; gap: 11px; transition: opacity .28s ease, transform .28s cubic-bezier(.22,.8,.36,1); }
 .choices.pending { opacity: 0; transform: translateY(14px); pointer-events: none; }
 
 /* 하이라이트 장면 전용 선택지 타이머(7초) — 슬림 카운트다운 바 */
@@ -345,21 +345,43 @@
 .choice-timer.paused .ct-fill { background: linear-gradient(90deg, #8aa0c8, #b9c7e0); }
 .choice-timer.paused .ct-sec { color: #b9c7e0; }
 @keyframes ctPulse { from { opacity: .62; } to { opacity: 1; } }
+/* v2.20 말풍선 선택지 — 퍼스널컬러(--box-border · --accent) 기반 얇은 테두리 + 왼쪽 아래 말풍선 꼬리(::after).
+   과한 원색 금지: 바탕은 기존 저채도 글래스 유지, 색은 테두리·꼬리·화살표에만 은은하게. */
 .choice-btn {
-  min-height: 46px; padding: 11px 15px; border-radius: 16px;
-  border: 1px solid rgba(255,255,255,.5);
-  background: linear-gradient(135deg, rgba(255,255,255,.86), rgba(240,248,255,.72));
+  position: relative;
+  min-height: 48px; padding: 11px 15px;
+  border-radius: 18px 18px 18px 5px; /* 말풍선 꼬리 쪽(왼쪽 아래)만 살짝 각지게 */
+  border: 1px solid var(--box-border, rgba(120,200,255,.62));
+  background: linear-gradient(135deg, rgba(255,255,255,.88), rgba(240,248,255,.72));
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   color: #1e2a3c; font-weight: 800; font-size: calc(13.5px * var(--vn-font-scale, 1)); text-align: left; cursor: pointer;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   box-shadow: 0 10px 26px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.7);
-  font-family: inherit; transition: transform .14s ease, box-shadow .14s ease, background .14s ease;
+  font-family: inherit;
+  transition: transform .16s cubic-bezier(.22,.8,.36,1), box-shadow .16s ease, background .16s ease, border-color .16s ease;
 }
-.choice-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(0,0,0,.34), 0 0 0 1.5px rgba(255,255,255,.65); }
-.choice-btn:active { transform: scale(.985); }
+/* 말풍선 꼬리 — 아래로 살짝 내민 작은 다이아몬드(테두리·바탕은 버튼 톤에 맞춤) */
+.choice-btn::after {
+  content: ""; position: absolute; left: 22px; bottom: -3px;
+  width: 10px; height: 10px;
+  background: rgba(240, 248, 255, .82);
+  border-right: 1px solid var(--box-border, rgba(120,200,255,.62));
+  border-bottom: 1px solid var(--box-border, rgba(120,200,255,.62));
+  border-bottom-right-radius: 2px;
+  transform: rotate(45deg);
+  transition: border-color .16s ease, background .16s ease;
+  pointer-events: none;
+}
+.choice-btn:hover { transform: translateY(-2px); border-color: var(--accent, #5cb8f5); box-shadow: 0 14px 32px rgba(0,0,0,.34), 0 0 0 1.5px var(--accent, #5cb8f5), 0 0 24px var(--accent-glow, rgba(92,184,245,.42)); background: linear-gradient(135deg, rgba(255,255,255,.94), var(--accent-soft, rgba(92,184,245,.22))); }
+.choice-btn:hover::after { border-color: var(--accent, #5cb8f5); background: rgba(246, 251, 255, .9); }
+.choice-btn:active { transform: translateY(0) scale(.985); box-shadow: 0 4px 12px rgba(0,0,0,.28), 0 0 0 1.5px var(--accent, #5cb8f5); }
+.choice-btn:focus-visible { outline: 2px solid var(--accent, #5cb8f5); outline-offset: 2px; }
 .choice-btn.locked { opacity: .62; background: rgba(228,235,246,.7); color: #5b6a82; cursor: not-allowed; }
+.choice-btn.locked::after { background: rgba(228,235,246,.7); border-color: rgba(120,140,170,.45); }
 .choice-btn.gold { background: linear-gradient(135deg, rgba(255,246,220,.94), rgba(255,255,255,.85)); border-color: #f2d48a; color: #7a5400; }
+.choice-btn.gold::after { background: rgba(255, 250, 238, .9); border-color: #f2d48a; }
 .choice-btn.special { background: linear-gradient(135deg, rgba(255,240,247,.94), rgba(234,246,255,.9)); border-color: #f486b0; color: #c43d74; }
+.choice-btn.special::after { background: rgba(250, 244, 252, .9); border-color: #f486b0; }
 .choice-btn .cb-sub { display: block; font-size: calc(11.5px * var(--vn-font-scale, 1)); font-weight: 700; color: #63738c; margin-top: 2px; line-height: 1.35; }
 
 /* 글래스 대사창 */
@@ -811,7 +833,10 @@
   .dialogue { padding: 15px 14px 10px; min-height: 100px; border-radius: 18px; }
   .dialogue .speaker { left: 14px; top: -12px; height: 25px; font-size: calc(12.5px * var(--vn-font-scale, 1)); padding: 0 11px; }
   .dialogue .line-text { font-size: calc(14px * var(--vn-font-scale, 1)); line-height: 1.66; }
-  .choice-btn { font-size: calc(12.5px * var(--vn-font-scale, 1)); padding: 10px 12px; min-height: 44px; border-radius: 14px; }
+  /* v2.20 말풍선 선택지 — 390px 터치 영역 최소 48px 확보 · 꼬리 크기 축소 */
+  .choices { gap: 10px; }
+  .choice-btn { font-size: calc(12.5px * var(--vn-font-scale, 1)); padding: 11px 13px; min-height: 48px; border-radius: 16px 16px 16px 5px; }
+  .choice-btn::after { left: 18px; bottom: -3px; width: 9px; height: 9px; }
   .choice-btn .cb-sub { font-size: calc(11.5px * var(--vn-font-scale, 1)); line-height: 1.4; }
   .choice-timer { padding: 4px 10px; font-size: 10.5px; gap: 6px; }
   .choice-timer .ct-sec { min-width: 36px; }
@@ -1498,12 +1523,14 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 .vn-stage .aff-chip[data-aff-tier="4"] .aff-bar { background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
 .vn-stage .aff-chip[data-aff-tier="5"] .aff-bar { background: linear-gradient(90deg, var(--accent-2), var(--accent), var(--accent-2)); box-shadow: 0 0 8px var(--accent-glow); }
 
-/* 선택지 hover / 강조 */
+/* 선택지 hover / 강조 (v2.20 — 말풍선 톤: 테두리·꼬리·화살표에 퍼스널컬러) */
 .vn-stage .choice-btn { border-color: var(--box-border); }
 .vn-stage .choice-btn > span:last-child { color: var(--accent); }
 .vn-stage .choice-btn:hover { border-color: var(--accent); box-shadow: 0 14px 32px rgba(0,0,0,.34), 0 0 0 1.5px var(--accent), 0 0 24px var(--accent-glow); }
+.vn-stage .choice-btn:hover::after { border-color: var(--accent); }
 .vn-stage .choice-btn.locked { border-color: rgba(255,255,255,.35); }
 .vn-stage .choice-btn.locked > span:last-child { color: inherit; }
+.vn-stage .choice-btn.locked:hover { transform: none; background: rgba(228,235,246,.7); box-shadow: 0 10px 26px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.7); }
 .vn-stage .choice-btn.gold { border-color: var(--box-border); }
 .vn-stage .choice-btn.special { border-color: var(--accent); }
 
@@ -1517,4 +1544,31 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 .vn-drawer .btn.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #10203a; border-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .vn-stage .dialogue, .vn-stage .dialogue .speaker { transition: none; }
+}
+
+/* ============================================================
+   v2.20 — ② 선택 직후 교복 표정 리액션 컷 (17차 이식 아이디어 ②)
+   - startReact()가 첫 반응 줄의 표정(reactExprAt)을 적용한 직후 .react-cut을 붙여
+     캐릭터 스탠딩에 0.52초 미세 스케일/바운스를 한 번 재생한다 (부드러운 상승 → 작은 반동 → 원위치).
+   - transform-origin 50% 100%: 발밑을 고정하고 위로만 커지므로 대사창·선택지와 겹치지 않는다.
+   - prefers-reduced-motion: 리액션 컷·호버 이동 제거.
+   ============================================================ */
+@keyframes reactCut {
+  0% { transform: translateY(0) scale(1); }
+  32% { transform: translateY(-6px) scale(1.032); }
+  64% { transform: translateY(1px) scale(.996); }
+  100% { transform: translateY(0) scale(1); }
+}
+.vn-stage .sprite.react-cut {
+  transform-origin: 50% 100%;
+  animation: reactCut .52s cubic-bezier(.22,.8,.36,1) both, spriteBreathe 4.6s ease-in-out .52s infinite;
+}
+.vn-stage .sprite.expr-swap.react-cut {
+  animation: exprSwap .34s cubic-bezier(.3,1.4,.6,1) both, reactCut .52s cubic-bezier(.22,.8,.36,1) both, spriteBreathe 4.6s ease-in-out .52s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-btn { transition: none; }
+  .choice-btn:hover, .choice-btn:active { transform: none; }
+  .vn-stage .sprite.react-cut,
+  .vn-stage .sprite.expr-swap.react-cut { animation: none; }
 }
