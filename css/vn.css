@@ -1559,12 +1559,14 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   64% { transform: translateY(1px) scale(.996); }
   100% { transform: translateY(0) scale(1); }
 }
+/* reactCut을 animation 목록 맨 뒤·fill none으로 둔다: 재생 중(0.52s)에는 같은 transform을 쓰는 spriteBreathe·exprSwap을 덮어쓰고,
+   끝나면 자동으로 빠져 아래의 spriteBreathe로 돌아간다(숨쉬기 계속). */
 .vn-stage .sprite.react-cut {
   transform-origin: 50% 100%;
-  animation: reactCut .52s cubic-bezier(.22,.8,.36,1) both, spriteBreathe 4.6s ease-in-out .52s infinite;
+  animation: spriteBreathe 4.6s ease-in-out infinite, reactCut .52s cubic-bezier(.22,.8,.36,1);
 }
 .vn-stage .sprite.expr-swap.react-cut {
-  animation: exprSwap .34s cubic-bezier(.3,1.4,.6,1) both, reactCut .52s cubic-bezier(.22,.8,.36,1) both, spriteBreathe 4.6s ease-in-out .52s infinite;
+  animation: exprSwap .34s cubic-bezier(.3,1.4,.6,1) both, spriteBreathe 4.6s ease-in-out infinite, reactCut .52s cubic-bezier(.22,.8,.36,1);
 }
 @media (prefers-reduced-motion: reduce) {
   .choice-btn { transition: none; }
