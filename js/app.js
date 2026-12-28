@@ -22,13 +22,13 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_17";
-import { HARU_STORY } from "./story-haru.js?v=v2_17";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_17";
-import { vnAudio } from "./audio.js?v=v2_17";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_17";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_17";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_17";
+} from "./defaults.js?v=v2_18";
+import { HARU_STORY } from "./story-haru.js?v=v2_18";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_18";
+import { vnAudio } from "./audio.js?v=v2_18";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_18";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_18";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_18";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -285,6 +285,48 @@ function applySceneTimeChip(sc) {
   el.textContent = `${t.icon} ${t.label}`;
   el.dataset.time = t.key;
   el.title = `가상 시간대 · ${t.label}`;
+}
+
+/* ---------- v2.18 — 장면 전환 전면 카드(15차 이식 아이디어) + 히든 대사 배너 상단 배치(15차 지적) ----------
+   - showSceneTransition: 새 장면에 들어올 때 '시간·장소'를 #215 퍼스널컬러 톤의 전면 카드로 1.3초 짧게 보여 준다.
+     포인터를 막지 않는 장식 레이어(pointer-events:none · aria-hidden)라 대사 진행·선택지 터치에 영향이 없다.
+   - positionHiddenNotice: 랜덤 히든 대사 배너를 하단 대사·선택지 터치 영역에서 떼어 상단 HUD 바로 아래에 앉힌다. */
+let sceneCardKey = '', sceneCardTimer = null;
+function hideSceneTransition() {
+  clearTimeout(sceneCardTimer); sceneCardTimer = null;
+  const el = $('sceneTransition'); if (!el) return;
+  el.classList.remove('show'); el.innerHTML = '';
+}
+function showSceneTransition(cid, sc) {
+  if (currentView !== 'play' || !sc || vnUiHidden) return;
+  const el = $('sceneTransition'); if (!el) return;
+  const c = getChar(cid);
+  const place = String(sc.place || '').trim();
+  const raw = place.split(/\s*·\s*/);
+  const mainPlace = raw[0] || place || (c?.name || '');
+  let sub = raw.slice(1).join(' · ');
+  const t = sceneTimeOf(sc);
+  let timeText = t ? `${t.icon} ${t.label}` : '';
+  // '점심시간'·'10월 31일 밤'처럼 부제에 시간 말이 이미 들어 있으면 시간 칩에 그 말을 그대로 싣는다
+  if (sub && t && sub.includes(t.label)) { timeText = `${t.icon} ${sub}`; sub = ''; }
+  const route = [c?.name, sc.title].filter(Boolean).join(' · ');
+  el.dataset.persona = PERSONA_ACCENT[cid] ? cid : 'haru';
+  el.innerHTML = `<div class="st-card">
+      ${route ? `<span class="st-route">${esc(route)}</span>` : ''}
+      <strong class="st-place">${esc(mainPlace)}</strong>
+      <span class="st-rule" aria-hidden="true"></span>
+      ${(timeText || sub) ? `<span class="st-meta">${timeText ? `<span class="st-time">${esc(timeText)}</span>` : ''}${sub ? `<span class="st-sub">${esc(sub)}</span>` : ''}</span>` : ''}
+    </div>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(sceneCardTimer);
+  sceneCardTimer = setTimeout(() => { el.classList.remove('show'); el.innerHTML = ''; }, 1350);
+}
+function positionHiddenNotice(el) {
+  if (!el) return;
+  const stage = $('stageBox'); const hud = stage?.querySelector('.vn-hud');
+  if (!stage || !hud) return;
+  const sr = stage.getBoundingClientRect(), hr = hud.getBoundingClientRect();
+  el.style.top = `${Math.max(56, Math.round(hr.bottom - sr.top + 6))}px`;
 }
 
 /* ---------- 장면 메타: 세부 챕터(Ch.1-1 · Ch.1-2 …) + 전체 진행률 (캐릭터별 캐시) ----------
@@ -2916,11 +2958,11 @@ function floatAff(delta) {
   }
   const el = document.createElement('span');
   el.className = `aff-float ${up ? 'up' : 'down'}`;
-  el.textContent = up ? `♥ +${n}` : `💔 ${n}`;
+  el.textContent = up ? `♥ 호감도 +${n}` : `💔 호감도 ${n}`;
   el.style.right = `${right}px`;
   el.style.top = `${top}px`;
   layer.appendChild(el);
-  setTimeout(() => el.remove(), 1350);
+  setTimeout(() => el.remove(), 1550);
   // 하트 팝 — 호감도 칩의 하트 아이콘에서 작은 하트가 부채꼴로 퍼지며 떨어지듯 사라진다 (장식 · pointer-events: none)
   let hx = cx, hy = cy;
   const heartEl = chip?.querySelector('.heart');
@@ -3963,7 +4005,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_17" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_18" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4188,6 +4230,12 @@ function renderStory(c) {
   if (spFill) spFill.style.width = `${Math.round(((sm.index || 1) / (sm.total || sInfo.seq.length)) * 1000) / 10}%`;
   if (spLabel) spLabel.textContent = `${sm.index || 1} / ${sm.total || sInfo.seq.length}`;
   $('sceneLabel').textContent = sc.place || '';
+  // v2.18 — 새 장면에 들어올 때 시간·장소 전면 전환 카드(같은 장면 안의 줄 넘김에서는 다시 띄우지 않는다)
+  const stKey = `${c.id}:${scId}`;
+  if (stKey !== sceneCardKey) {
+    sceneCardKey = stKey;
+    if (!p.ended) showSceneTransition(c.id, sc);
+  }
   $('affinityFill').style.width = `${Math.max(0, Math.min(100, p.aff))}%`;
   $('affinityText').textContent = p.aff;
   // v2.10 — HUD 호감도 5단계 온도 라벨(경계 · 낯섦 · 호기심 · 친근 · 설렘)
@@ -4213,6 +4261,7 @@ function renderStory(c) {
     const unlocked = !!state.unlocks?.clues?.[hl.id];
     hn.style.display = 'flex';
     hn.classList.add('show');
+    positionHiddenNotice(hn);
     const hk = `${scId}:${hl.id}`;
     if (!vnHiddenSeen.has(hk)) { vnHiddenSeen.add(hk); vnAudio.playSfx('hidden'); vnPulse('hidden'); }
     if (unlocked) {
@@ -4988,6 +5037,7 @@ function resetVnTransient() {
   clearTimeout(vnAutoTimer);
   clearChoiceTimer();
   dismissChoiceFeedback(); // v2.12 — 화면 이탈·불러오기·초기화 시 선택 피드백도 정리
+  hideSceneTransition(); // v2.18 — 화면 이탈·불러오기·초기화 시 장면 전환 카드도 정리
   vnJumping = false;
   if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }
   vnSilence = null;

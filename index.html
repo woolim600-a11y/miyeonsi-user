@@ -539,7 +539,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_17">
+<link rel="stylesheet" href="css/vn.css?v=v2_18">
 </head>
 <body>
 <div class="app">
@@ -696,6 +696,11 @@
         </div>
       </div>
 
+      <!-- v2.18 — 장면 전환 전면 카드(15차 이식): 새 장면에 들어올 때 시간·장소를 퍼스널컬러 톤으로 1.3초 짧게 보여 준다 -->
+      <div class="scene-transition" id="sceneTransition" aria-hidden="true"></div>
+      <!-- v2.18 — 랜덤 히든 대사 배너(15차 지적 #3): 하단 대사·선택지 터치 영역과 분리해 상단 HUD 아래에 절대 배치 -->
+      <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
+
       <div class="sprite-wrap"><img class="sprite vn-sprite--alpha" id="vnSprite" src="assets/geukya-default.png?v=geukya5" alt="극야"></div>
       <div class="vn-fx-layer" id="vnFxLayer" aria-hidden="true"></div>
       <div class="aff-float-layer" id="affFloatLayer" aria-hidden="true"></div>
@@ -709,7 +714,6 @@
       <div class="vn-bottom">
         <!-- v2.12 호감도 온도 전환 배너 — 20단위 5단계 구간을 넘나들 때 잠깐 표시 -->
         <div class="tier-shift-banner" id="tierShiftBanner" role="status" aria-live="polite" hidden></div>
-        <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
         <!-- 하이라이트 장면 전용 선택지 타이머(7초) — 일반 선택지에서는 hidden -->
         <div class="choice-timer" id="choiceTimer" role="timer" aria-live="off" aria-label="선택지 타이머" hidden>
           <span class="ct-label">⏱ 선택까지</span>
@@ -1245,9 +1249,9 @@
 </div>
 <!-- v2.17 — 숨김 토스트는 접근성 트리에서도 완전히 비운다(textContent='' + aria-hidden=true, clearToast·페이드 종료 시) -->
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
-<input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-label="세이브 JSON 불러오기">
+<input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-hidden="true" tabindex="-1" hidden>
 
-<script type="module" src="js/audio.js?v=v2_17"></script>
-<script type="module" src="js/app.js?v=v2_17"></script>
+<script type="module" src="js/audio.js?v=v2_18"></script>
+<script type="module" src="js/app.js?v=v2_18"></script>
 </body>
 </html>

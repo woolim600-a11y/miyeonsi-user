@@ -23,7 +23,7 @@ export const HARU_STORY = {
       day: 1, ch: 'G1', title: '제1회 · 청취자 1', place: '방송부실 앞 복도 → 스튜디오 · 21:30',
       bg: 'campus', mood: 'night', img: 'normal',
       /* v2.15 — 선택지 소품컷(1팀장 아사 제작 · choiceImg 슬롯) */
-      choiceImg: 'assets/prop-geukya-g1-mic.png', choiceImgAlt: '스탠드 마이크와 대본이 놓인 심야 스튜디오 책상',
+      choiceImg: 'assets/prop-geukya-g1-mic.webp', choiceImgAlt: '스탠드 마이크와 대본이 놓인 심야 스튜디오 책상',
       /* v2.16 — 사진 프레임 캡션(#215) */
       choiceImgCaption: '스튜디오의 스탠드 마이크',
       lines: [
@@ -94,7 +94,7 @@ export const HARU_STORY = {
       day: 1, ch: 'G1', title: '제1회 · 청취자 1', place: '스튜디오 · 첫 송출 준비',
       bg: 'campus', mood: 'night', img: 'normal',
       /* v2.15 — 선택지 소품컷(1팀장 아사 제작 · choiceImg 슬롯) */
-      choiceImg: 'assets/prop-geukya-g1-mic.png', choiceImgAlt: '스탠드 마이크와 대본이 놓인 심야 스튜디오 책상',
+      choiceImg: 'assets/prop-geukya-g1-mic.webp', choiceImgAlt: '스탠드 마이크와 대본이 놓인 심야 스튜디오 책상',
       /* v2.16 — 사진 프레임 캡션(#215) */
       choiceImgCaption: '스튜디오의 스탠드 마이크',
       lines: [

@@ -257,15 +257,68 @@
 }
 .vn-bottom > * { width: 100%; max-width: 760px; }
 
+/* v2.18 — 랜덤 히든 대사 배너(15차 지적): 하단 대사·선택지 터치 영역과 겹치지 않도록 스테이지 상단 HUD 아래에 절대 배치.
+   배너 박스는 터치를 통과(pointer-events:none)하고 [슬레이트 해금] 버튼만 터치를 받는다. */
 .hidden-banner {
+  position: absolute; left: 0; right: 0; top: 76px; z-index: 5; margin: 0 auto;
+  width: min(calc(100vw - 24px), 560px);
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 13px; border-radius: 16px;
   background: linear-gradient(135deg, rgba(255,243,248,.94), rgba(238,248,255,.94));
   border: 1.5px solid #f486b0; color: #d1487c; font-size: 12.5px; font-weight: 800; line-height: 1.45;
   box-shadow: 0 10px 26px rgba(0,0,0,.25);
+  pointer-events: none; transition: opacity .2s ease;
 }
-.hidden-banner .hb-text { flex: 1; }
+.hidden-banner .hb-text { flex: 1; min-width: 0; }
 .hidden-banner small { display: block; font-weight: 600; color: #63738c; font-size: 11px; margin-top: 2px; }
+.hidden-banner button { pointer-events: auto; }
+
+/* v2.18 — 장면 전환 전면 카드(15차 이식): 새 장면 진입 때 시간·장소를 퍼스널컬러 톤으로 1.3초 짧게 보여 준다 */
+.scene-transition {
+  position: absolute; inset: 0; z-index: 8; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  opacity: 0; visibility: hidden;
+}
+.scene-transition.show { visibility: visible; animation: sceneCardFade 1.3s ease both; }
+.scene-transition .st-card {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  max-width: min(92vw, 620px); padding: 26px 34px; border-radius: 24px;
+  background: linear-gradient(160deg, rgba(8,16,34,.82), rgba(10,20,42,.7));
+  border: 1px solid var(--box-border, rgba(120,200,255,.62));
+  box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 46px var(--accent-glow, rgba(92,184,245,.28));
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+.scene-transition.show .st-card { animation: sceneCardIn .5s cubic-bezier(.22,.8,.36,1) both; }
+.scene-transition .st-route { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; color: var(--accent-2, #a6dcff); }
+.scene-transition .st-place {
+  font-family: "Jua", "Pretendard", sans-serif; font-weight: 400;
+  font-size: clamp(24px, 3.4vw, 36px); line-height: 1.25; letter-spacing: .01em; color: #f6faff;
+  text-shadow: 0 0 26px var(--accent-glow, rgba(92,184,245,.4));
+}
+.scene-transition .st-rule { width: 44px; height: 2px; border-radius: 999px; background: linear-gradient(90deg, var(--accent, #5cb8f5), var(--accent-2, #a6dcff)); opacity: .85; }
+.scene-transition .st-meta { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 13px; font-weight: 800; color: #dbe9ff; }
+.scene-transition .st-time {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px;
+  background: var(--accent-soft, rgba(92,184,245,.22)); border: 1px solid var(--box-border, rgba(120,200,255,.62)); color: #f4f9ff;
+}
+.scene-transition .st-sub { color: #b9cdea; font-weight: 700; letter-spacing: .02em; }
+@keyframes sceneCardFade {
+  0% { opacity: 0; } 12% { opacity: 1; } 76% { opacity: 1; } 100% { opacity: 0; }
+}
+@keyframes sceneCardIn {
+  0% { opacity: 0; transform: translateY(16px) scale(.96); letter-spacing: .06em; }
+  100% { opacity: 1; transform: translateY(0) scale(1); letter-spacing: .01em; }
+}
+@media (max-width: 480px) {
+  .hidden-banner { width: calc(100vw - 16px); }
+  .scene-transition .st-card { padding: 20px; border-radius: 20px; gap: 7px; }
+  .scene-transition .st-route { font-size: 10.5px; letter-spacing: .08em; }
+  .scene-transition .st-place { font-size: 24px; }
+  .scene-transition .st-meta { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-transition.show .st-card { animation: none; }
+}
 
 /* 선택지 : 떠오르는 유리 카드 */
 .choices { display: flex; flex-direction: column; gap: 7px; transition: opacity .28s ease, transform .28s cubic-bezier(.22,.8,.36,1); }
@@ -392,7 +445,7 @@
   background: rgba(24,12,32,.78); border: 1px solid rgba(255,150,196,.6); color: #ffd6e7;
   box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 18px rgba(255,120,180,.4);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  animation: affFloatUp 1.2s cubic-bezier(.22,.8,.36,1) both;
+  animation: affFloatUp 1.4s cubic-bezier(.22,.8,.36,1) both;
 }
 .aff-float.down { color: #bcd2ff; border-color: rgba(140,170,255,.5); box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 18px rgba(120,150,255,.3); }
 /* ---------- v2.12 선택 결과 크리스탈 (Right Choice Indicator) ---------- */
@@ -532,9 +585,11 @@
   backdrop-filter: blur(12px);
 }
 .vn-stage.ui-hidden .vn-hud,
-.vn-stage.ui-hidden .vn-bottom { opacity: 0; pointer-events: none; }
+.vn-stage.ui-hidden .vn-bottom,
+.vn-stage.ui-hidden .hidden-banner,
+.vn-stage.ui-hidden .scene-transition { opacity: 0; pointer-events: none; }
 .vn-stage.ui-hidden .vn-unhide { display: grid; place-items: center; }
-.vn-hud, .vn-bottom { transition: opacity .25s ease; }
+.vn-hud, .vn-bottom, .hidden-banner { transition: opacity .25s ease; }
 
 /* 메뉴 드로어 */
 .vn-drawer-scrim {
@@ -899,7 +954,10 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .save-slot-row .ss-memo[data-tier="5"] .ss-memo-text { color: #b0306a; }
 .save-io-row { margin-top: 10px; text-align: left; }
 .save-io-note { font-size: 11px; font-weight: 700; color: #63738c; }
-.save-import-input { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
+/* v2.18 — 숨김 파일 입력은 접근성 트리·포커스 순서에서 제외(aria-hidden + tabindex=-1 + hidden).
+   보이는 「세이브 JSON 불러오기」 버튼이 input.click()을 호출하는 기존 동작은 그대로 둔다. */
+.save-import-input { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.save-import-input[hidden] { display: none !important; }
 
 /* ---------- 엔딩 카드 저장 버튼 · 미리보기 ---------- */
 .ec-share-row { margin-top: 10px; display: flex; justify-content: center; }

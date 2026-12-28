@@ -81,7 +81,7 @@ export const KYODOL_STORY = {
       day: 1, ch: 'K1', title: '제1장 · 낙엽 장서록', place: '대출대 · 커피 한 잔',
       bg: 'library', mood: 'noon', img: 'smile',
       /* v2.15 — 선택지 소품컷(1팀장 아사 제작 · choiceImg 슬롯) */
-      choiceImg: 'assets/prop-kyodol-k1-3-coffee.png', choiceImgAlt: '노을빛 창가 책상 위 유리 커피포트와 설탕통, 커피잔',
+      choiceImg: 'assets/prop-kyodol-k1-3-coffee.webp', choiceImgAlt: '노을빛 창가 책상 위 유리 커피포트와 설탕통, 커피잔',
       /* v2.16 — 사진 프레임 캡션(#215) */
       choiceImgCaption: '창가의 커피와 설탕통',
       lines: [
