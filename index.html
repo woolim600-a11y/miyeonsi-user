@@ -539,7 +539,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_24">
+<link rel="stylesheet" href="css/vn.css?v=v2_25">
 </head>
 <body>
 <div class="app">
@@ -722,6 +722,8 @@
       <div class="scene-transition" id="sceneTransition" aria-hidden="true"></div>
       <!-- v2.18 — 랜덤 히든 대사 배너(15차 지적 #3): 하단 대사·선택지 터치 영역과 분리해 상단 HUD 아래에 절대 배치. v2.19 — z-index 9로 장면 전환 카드(z8)보다 위에 두어 동시 발생 시 가려지지 않는다 -->
       <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
+      <!-- v2.25 — 사운드 캡션: BGM 무드 전환·주요 효과음 때 화면 구석에 약 2초 표시(무음·소리 못 듣는 환경 배려 · 장식 레이어 aria-hidden) -->
+      <div class="sound-caption" id="soundCaption" aria-hidden="true" hidden></div>
 
       <div class="sprite-wrap"><img class="sprite vn-sprite--alpha" id="vnSprite" src="assets/geukya-default.png?v=geukya5" alt="극야"></div>
       <div class="vn-fx-layer" id="vnFxLayer" aria-hidden="true"></div>
@@ -1280,7 +1282,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-hidden="true" tabindex="-1" hidden>
 
-<script type="module" src="js/audio.js?v=v2_24"></script>
-<script type="module" src="js/app.js?v=v2_24"></script>
+<script type="module" src="js/audio.js?v=v2_25"></script>
+<script type="module" src="js/app.js?v=v2_25"></script>
 </body>
 </html>

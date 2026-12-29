@@ -146,6 +146,7 @@ export const HARU_STORY = {
         {
           text: '극야 선배라고 불러도 돼요?', aff: 6, next: 'g1_3',
           react: [
+            { who: '나레이터', expr: 'flustered', cut: true, text: '뚝.' },
             { who: '극야', expr: 'flustered', text: '(돌리던 마커를 떨어뜨린다) 선배…. 그래, 해.' },
             { who: '극야', text: '(못 본 척 주우며) 대신 방송 중엔 부르지 마. 신경 쓰여.' },
             { who: '나레이터', cut: true, text: '귀 끝이 붉다.' },
@@ -293,7 +294,8 @@ export const HARU_STORY = {
         {
           text: '그냥 물 마셔요. 방송 전에 탄산은 별로잖아요.', aff: 4, next: 'g2_3',
           react: [
-            { who: '극야', expr: 'smirk', text: '물? …좋아. 물이 제일 낫지.' },
+            { who: '극야', expr: 'smirk', cut: true, text: '물?' },
+            { who: '극야', text: '…좋아. 물이 제일 낫지.' },
             { who: '나레이터', expr: 'smirk', text: '그가 물병을 집어 들며 아주 작게 웃었다. 안도한 얼굴 같았다.' }
           ]
         }
@@ -505,7 +507,8 @@ export const HARU_STORY = {
         {
           text: '녹음, 끝까지 같이 들어 볼래요?', aff: 5, next: 'g4_1',
           react: [
-            { who: '극야', expr: 'cold', text: '…아니. 됐어. 그건 다음에.' },
+            { who: '극야', expr: 'cold', cut: true, text: '…아니.' },
+            { who: '극야', text: '됐어. 그건 다음에.' },
             { who: '나레이터', expr: 'flustered', text: '그가 재생 목록을 닫았다. 닫는 손이 아주 빨랐다.' }
           ]
         }
@@ -930,7 +933,7 @@ export const HARU_STORY = {
         {
           text: '두세요. 그 사람이 계속 듣고 싶어 할지도 몰라요.', aff: 4, next: 'g6_5',
           react: [
-            { who: '극야', expr: 'smirk', text: '…그럴까.' },
+            { who: '극야', expr: 'smirk', cut: true, text: '…그럴까.' },
             { who: '나레이터', expr: 'flustered', text: '수신기의 표시등은 그대로였다. 극야는 그 불빛을 오래 봤다.' }
           ]
         }

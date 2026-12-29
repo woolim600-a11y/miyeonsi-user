@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_24";
-import { HARU_STORY } from "./story-haru.js?v=v2_24";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_24";
-import { vnAudio } from "./audio.js?v=v2_24";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_24";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_24";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_24";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_24";
+} from "./defaults.js?v=v2_25";
+import { HARU_STORY } from "./story-haru.js?v=v2_25";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_25";
+import { vnAudio } from "./audio.js?v=v2_25";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_25";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_25";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_25";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_25";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -3198,7 +3198,7 @@ function applyAff(p, delta) {
   const nextTier = getAffectionTier(p.aff);
   if (d !== 0) {
     floatAff(d);
-    if (d > 0) vnAudio.playSfx('affup');
+    if (d > 0) { vnAudio.playSfx('affup'); captionSfx('affup'); } // v2.25 — 사운드 캡션
   }
   // v2.12 — 호감도가 20단위 5단계 구간을 넘나들면 온도 전환 배너로 알려 준다
   if (d !== 0 && nextTier.level !== prevTier.level) announceTierShift(prevTier, nextTier);
@@ -3311,6 +3311,7 @@ function showChoiceCrystal(cid) {
   el.innerHTML = '<span class="cc-gem" aria-hidden="true">✦</span><span class="cc-text"><b>좋은 선택</b><small>TRUE에 한 걸음</small></span>';
   layer.appendChild(el);
   vnAudio.playSfx('crystal');
+  captionSfx('crystal'); // v2.25 — 사운드 캡션
   choiceCrystalTimer = setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 30000);
 }
 
@@ -3764,6 +3765,7 @@ function resolveEnding(cid, kind) {
   const e = endingById(endingId) || endingsOf(cid)[0];
   endingEnterPending = true;
   vnAudio.playSfx('ending');
+  captionSfx('ending'); // v2.25 — 사운드 캡션
   const prevEnds = meta.endings || {};
   const firstTime = !prevEnds[endingId];
   const newEnds = { ...prevEnds, [endingId]: prevEnds[endingId] || Date.now() };
@@ -4112,7 +4114,7 @@ function switchView(name) {
   if (name !== prevView) clearToast(); // v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리
   if (hydrationWait) toast('기록을 불러오는 중이에요. 잠시만 기다려 주세요.');
   if (name !== 'shop') lastView = name;
-  if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); }
+  if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); vnLastBgmKind = ''; hideSoundCaption(); } // v2.25 — 플레이 이탈 시 사운드 캡션·BGM 무드 기억 정리
   currentView = name;
   // 첫 스토리 입장 시 노말 카드 「첫 만남」 자동 해금 (첫 만남 장면 도달 연동)
   if (name === 'play') {
@@ -4246,7 +4248,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_24" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_25" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4465,6 +4467,7 @@ function renderStory(c) {
   // v2.5 극야 전용 아날로그 라디오 주파수 배지 — tone을 조율 상태로 매핑 (쿄돌 루트에서는 hidden)
   updateRadioFreqChip(c, sc, toneCls ? sc.tone : '', scId);
   vnAudio.setScene(sc.mood || 'noon');
+  captionBgmChange(sc.mood || 'noon'); // v2.25 — BGM 무드(낮/노을/밤)가 바뀐 장면에서만 2초 사운드 캡션
   const sm = sInfo.meta[scId] || { index: 1, total: sInfo.seq.length, label: sc.ch || '' };
   const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sm.label || sc.ch} · ${sc.title || ''}` : '';
   applySceneTimeChip(sc);
@@ -4748,7 +4751,7 @@ function renderStory(c) {
       btn.innerHTML = `<span class="cb-main">${yn}${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}${cond ? `<span class="cb-cond" id="${esc(condId)}" role="note">${esc(cond)}</span>` : ''}</span>` +
         `<span class="cb-tail">${cond ? '<span class="cb-cond-ic" aria-hidden="true">ⓘ</span>' : ''}${disabled ? '🔒' : '›'}</span>`;
       if (cond) btn.setAttribute('aria-describedby', condId);
-      btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } clearChoiceTimer(); vnAudio.playSfx('choice'); handleChoice(c, sc, scId, ch); };
+      btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } clearChoiceTimer(); vnAudio.playSfx('choice'); captionSfx('choice'); handleChoice(c, sc, scId, ch); };
       if (cond) {
         const ic = btn.querySelector('.cb-cond-ic');
         if (ic) ic.addEventListener('click', (ev) => {
@@ -5144,6 +5147,65 @@ function clearReactCut() {
   clearTimeout(reactCutTimer); reactCutTimer = null;
   $('vnSprite')?.classList.remove('react-cut');
 }
+/* v2.25 — 사운드 캡션 (22차 Yamedomo 「Sound Captions」 이식 · $0):
+   BGM 무드가 바뀌거나 주요 효과음(선택·호감도 상승·크리스탈·엔딩)이 날 때 화면 구석에 약 2초 짧은 텍스트 캡션을
+   띄웠다가 페이드아웃한다. 소리를 못 듣거나 무음으로 플레이해도 전환이 정보로 남는다.
+   호버·진행 틱 같은 연속 UI음과 히든 대사음(히든 배너가 화면에 이미 안내)은 제외. prefers-reduced-motion은 CSS에서 전환을 끈다. */
+const SOUND_CAPTION_MS = 2000;
+const SOUND_CAPTION_FADE_MS = 350;
+const SOUND_CAPTION_BGM = {
+  day: '♪ BGM · 낮의 아르페지오',
+  evening: '♪ BGM · 노을의 코드',
+  night: '♪ BGM · 밤의 코드'
+};
+const SOUND_CAPTION_SFX = {
+  choice: '♪ 효과음 · 선택 차임',
+  affup: '♪ 효과음 · 호감도 상승 화음',
+  crystal: '♪ 효과음 · 크리스탈 차임',
+  ending: '♪ 효과음 · 엔딩 코드'
+};
+let soundCaptionTimer = null, soundCaptionFadeTimer = null, vnLastBgmKind = '';
+function soundCaptionKindOfMood(mood) {
+  if (mood === 'morning' || mood === 'noon') return 'day';
+  if (mood === 'sunset' || mood === 'dusk' || mood === 'convenience') return 'evening';
+  return 'night'; // night · rain
+}
+function hideSoundCaption() {
+  clearTimeout(soundCaptionTimer); clearTimeout(soundCaptionFadeTimer);
+  soundCaptionTimer = null; soundCaptionFadeTimer = null;
+  const el = document.getElementById('soundCaption');
+  if (!el) return;
+  el.classList.remove('show');
+  el.hidden = true;
+}
+function showSoundCaption(text) {
+  const el = document.getElementById('soundCaption');
+  if (!el || !text) return;
+  clearTimeout(soundCaptionTimer); clearTimeout(soundCaptionFadeTimer);
+  el.textContent = text;
+  el.hidden = false;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  soundCaptionFadeTimer = setTimeout(() => {
+    soundCaptionFadeTimer = null;
+    el.classList.remove('show');
+  }, Math.max(0, SOUND_CAPTION_MS - SOUND_CAPTION_FADE_MS));
+  soundCaptionTimer = setTimeout(() => {
+    soundCaptionTimer = null;
+    el.hidden = true;
+  }, SOUND_CAPTION_MS);
+}
+function captionBgmChange(mood) {
+  const k = soundCaptionKindOfMood(mood || 'noon');
+  if (k === vnLastBgmKind) return;
+  vnLastBgmKind = k;
+  showSoundCaption(SOUND_CAPTION_BGM[k] || '');
+}
+function captionSfx(name) {
+  const text = SOUND_CAPTION_SFX[name];
+  if (text) showSoundCaption(text);
+}
 /* v2.21 — 선택 직후 한 박자 침묵 컷 「…」 (18차 딥 실플레이 이식) → v2.22 "한 줄·한 그림 정지 컷" 확장 (19차 in every life. 이식):
    핵심/감정선 선택지(반응 react 선택지 31개)를 고르면 대사창이 곧장 긴 반응 줄로 넘어가지 않고
    약 0.42초(0.35~0.5초 범위) 동안 한 줄 정지 컷을 보여 주며 한 박자 숨을 고른다.
@@ -5173,6 +5235,16 @@ function choiceBeatLine(cid, tier) {
   const lv = (tier && typeof tier === 'object') ? Number(tier.level) : Number(tier);
   const table = CHOICE_BEAT_LINES[cid] || CHOICE_BEAT_LINES.haru;
   return table[lv] || table[2] || '…';
+}
+/* v2.25 — 스친 기억(choiceSkimBeatLine)이 있어도 기존 호감도 티어 비트 문구가 통째로 사라지지 않게 한 줄에 병기한다.
+   예: `…다른 답을 두 번 스쳤다. 결국 고른 건 이 말이다. 한 마디 건넸을 뿐인데, 괜히 마음이 가볍다.`
+   스친 기록이 없으면 기존처럼 티어 비트 문구만 쓴다(두 정보가 모두 살아 있다). */
+function choiceBeatText(cid, tier, info) {
+  const tierLine = choiceBeatLine(cid, tier);
+  const skimLine = choiceSkimBeatLine(info);
+  if (!skimLine) return tierLine;
+  const tail = String(tierLine || '').replace(/^[…\s]+/, '').trim();
+  return tail ? `${skimLine} ${tail}` : skimLine;
 }
 let vnChoiceBeat = null, vnChoiceBeatTimer = null, vnChoiceBeatToken = 0;
 function choiceBeatAllowed(ch) {
@@ -5205,8 +5277,8 @@ function startReact(cid, scId, ch) {
     // v2.22 — 한 줄·한 그림 정지 컷: 감정 내레이션 한 줄(캐릭터·호감도 구간) + 교복 표정 1종 + 0.52초 리액션 컷을 같은 박자에 시작하고 0.42초 뒤 첫 반응 줄
     // v2.24 — 선택 전 다른 답을 스쳤거나 같은 장면을 다시 마주했으면 그 기억을 짧은 문구로 먼저 보여 준다
     clearChoiceBeat();
-    const skimBeat = choiceSkimBeatLine(vnLastSkimInfo);
-    vnChoiceBeat = { cid, scId, expr: reactExprAt(lines, 0) || (lines[0] && lines[0].expr) || '', text: skimBeat || choiceBeatLine(cid, reactTier) };
+    // v2.25 — 스친 기억과 호감도 티어 문구를 한 줄에 병기한다(choiceBeatText) — 어느 쪽 정보도 사라지지 않는다
+    vnChoiceBeat = { cid, scId, expr: reactExprAt(lines, 0) || (lines[0] && lines[0].expr) || '', text: choiceBeatText(cid, reactTier, vnLastSkimInfo) };
     renderPlay();
     playReactCut(); // v2.20 — 표정 전환 직후 0.52초 리액션 컷(스케일/바운스)
     const beatToken = vnChoiceBeatToken;
