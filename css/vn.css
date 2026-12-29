@@ -1678,11 +1678,19 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 /* v2.23 — ⓘ 조건 아이콘 대비 강화 (20차 라이브 관찰 ①): 밝은 선택지 버튼 위에서도 또렷하게 보이는
    짙은 남색 글자(#0f1f38) + 밝은 원형 바탕(#f2f8ff) + 1.5px 진한 테두리 · WCAG AA 4.5:1 이상 */
 .choice-btn .cb-cond-ic {
+  position: relative; /* v2.24 — 투명 히트 영역(::before 30×30)의 기준 */
   display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
   border-radius: 999px; border: 1.5px solid #1b3052; background: #f2f8ff; color: #0f1f38;
   font-size: 10.5px; font-weight: 900; line-height: 1; opacity: 1; cursor: pointer; flex: 0 0 auto;
   box-shadow: 0 1px 2px rgba(0,0,0,.22);
   transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+/* v2.24 — ⓘ 모바일 터치 타깃 확대: 시각 크기 18×18은 그대로 두고 투명 히트 영역을 30×30으로 넓힌다
+   (21차 라이브 관찰 ①: 18px는 손가락으로 누르기 작음). 오른쪽 6px 여유까지라 옆 화살표(›)와 겹치지 않는다. */
+.choice-btn .cb-cond-ic::before {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 30px; height: 30px; transform: translate(-50%, -50%);
+  border-radius: 999px;
 }
 .choice-btn:hover .cb-cond-ic,
 .choice-btn:focus-visible .cb-cond-ic,
@@ -1750,4 +1758,72 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 @media (prefers-reduced-motion: reduce) {
   .dialogue.is-word .line-text { animation: none; }
   .choice-btn .cb-cond-ic { transition: none; }
+}
+
+/* ============================================================
+   v2.24 — ① 조건 공용 툴팁 바 선택지 번호 병기 ② 말풍선 누적 고백 컷(.vn-bubble-stack)
+           ③ 최종 YES/NO 배지 · 스쳐 본 답 기억(짧은 반응 문구) — 21차 EVERMORE-EVERMELL 이식 + 라이브 관찰 2건
+   ============================================================ */
+
+/* ① 선택지 번호 배지 — 어느 선택지의 조건인지 공용 바에 명시 (예: `1번 선택지`) */
+.choice-cond-tip .cct-num {
+  flex: 0 0 auto; display: inline-flex; align-items: center; height: 18px; padding: 0 7px;
+  border-radius: 999px; background: var(--accent-soft, rgba(92,184,245,.22));
+  border: 1px solid var(--box-border, rgba(120,200,255,.62));
+  color: #f2f8ff; font-size: 10.5px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap;
+}
+
+/* ② 말풍선 누적 고백 컷 — 무대 위에 짧은 대사 말풍선이 한 칸씩 쌓인다(클릭·키 진행 · 장식 레이어 pointer-events:none) */
+.vn-bubble-stack {
+  position: absolute; left: clamp(14px, 6vw, 110px); bottom: 31%; z-index: 4;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+  width: min(430px, 44vw); pointer-events: none;
+}
+.vn-bubble-stack[hidden] { display: none; }
+.vn-bubble-stack::before {
+  content: attr(data-who);
+  display: inline-flex; align-items: center; align-self: flex-start;
+  padding: 2px 9px; margin-bottom: 1px; border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0f1f38;
+  font-size: 10.5px; font-weight: 900; letter-spacing: .02em;
+  box-shadow: 0 4px 12px var(--accent-glow);
+}
+.vn-bubble {
+  max-width: 100%; padding: 9px 15px; border-radius: 16px 16px 16px 5px;
+  background: linear-gradient(135deg, rgba(255,255,255,.94), rgba(240,248,255,.86));
+  border: 1px solid var(--box-border, rgba(120,200,255,.62)); color: #1e2a3c;
+  font-size: calc(15.5px * var(--vn-font-scale, 1)); font-weight: 800; line-height: 1.45;
+  letter-spacing: -.01em; word-break: keep-all;
+  box-shadow: 0 10px 24px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.7);
+}
+.vn-bubble.is-latest {
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px rgba(0,0,0,.34), 0 0 0 1.5px var(--accent), 0 0 20px var(--accent-glow);
+}
+.vn-bubble.bub-in { animation: bubblePop .32s cubic-bezier(.22,.8,.36,1) both; }
+@keyframes bubblePop {
+  0% { opacity: 0; transform: translateY(8px) scale(.94); }
+  60% { opacity: 1; transform: translateY(-1px) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+.dialogue.is-bubble .line-text { letter-spacing: -.005em; }
+
+/* ③ 최종 선택 YES / NO 배지 — 호감도·정답 힌트가 아닌 의미 표식(진심 고백=YES · 우정=NO) */
+.choice-btn .cb-yn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 34px; height: 19px; padding: 0 7px; margin-right: 7px;
+  border-radius: 999px; font-size: 10px; font-weight: 900; letter-spacing: .04em;
+  vertical-align: 1px; border: 1.5px solid transparent;
+}
+.choice-btn .cb-yn-yes { background: #ffe3ee; color: #b0255b; border-color: #f486b0; }
+.choice-btn .cb-yn-no { background: #e4ecf8; color: #3a5070; border-color: #9db4d4; }
+
+@media (max-width: 480px) {
+  .choice-cond-tip .cct-num { height: 17px; padding: 0 6px; font-size: 10px; }
+  .vn-bubble-stack { left: 12px; right: 12px; width: auto; bottom: 33%; }
+  .vn-bubble { font-size: calc(14px * var(--vn-font-scale, 1)); padding: 8px 12px; }
+  .choice-btn .cb-yn { min-width: 30px; height: 18px; padding: 0 6px; margin-right: 6px; font-size: 9.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vn-bubble.bub-in { animation: none; }
 }

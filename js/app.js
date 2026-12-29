@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_23";
-import { HARU_STORY } from "./story-haru.js?v=v2_23";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_23";
-import { vnAudio } from "./audio.js?v=v2_23";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_23";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_23";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_23";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_23";
+} from "./defaults.js?v=v2_24";
+import { HARU_STORY } from "./story-haru.js?v=v2_24";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_24";
+import { vnAudio } from "./audio.js?v=v2_24";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_24";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_24";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_24";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_24";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -258,12 +258,101 @@ function hideChoiceCondTip() {
   if (!tip) return;
   tip.hidden = true; tip.textContent = ''; tip.style.bottom = '';
 }
-function showChoiceCondTip(cond) {
+function showChoiceCondTip(cond, num) {
   const tip = choiceCondTipEl();
   if (!tip || !cond) return;
-  tip.innerHTML = `<span class="cct-ic" aria-hidden="true">ⓘ</span><span class="cct-text">${esc(cond)}</span>`;
+  // v2.24 — 어느 선택지의 조건인지 공용 바에 번호를 병기한다 (예: `1번 선택지 ⓘ 호감도 60 이상 · 성공 분기`)
+  const n = Math.round(Number(num) || 0);
+  const numHtml = n > 0 ? `<span class="cct-num">${n}번 선택지</span>` : '';
+  tip.innerHTML = `<span class="cct-ic" aria-hidden="true">ⓘ</span>${numHtml}<span class="cct-text">${esc(cond)}</span>`;
   tip.hidden = false;
   positionChoiceCondTip();
+}
+/* v2.24 — 말풍선 누적 고백 컷 (21차 EVERMORE-EVERMELL 이식):
+   장면 줄에 bubbles 배열이 있으면 한 번에 문단을 띄우지 않고, 클릭·키마다 짧은 말풍선을 한 칸씩 쌓는다.
+   - 대사창에는 지금 막 쌓인 말풍선 한 줄을 표시하고, 무대 위 #vnBubbleStack 에 말풍선이 차례로 쌓인다.
+   - SKIP · ⏭ 선택지 점프 · prefers-reduced-motion(vnDraftMotionOk=false)에서는 남은 말풍선을 즉시 전부 펼친다.
+   - 대사창 등장 정지 컷(.is-beat) 분기와는 별개라 충돌하지 않고, 말풍선 줄에서는 .is-cut/.is-word를 강제로 끈다. */
+let vnBubbles = null;
+function renderVnBubbles(list, idx, who) {
+  const box = $('vnBubbleStack');
+  if (!box) return;
+  if (!Array.isArray(list) || !list.length) {
+    box.hidden = true; box.innerHTML = ''; box.removeAttribute('data-who'); box.removeAttribute('data-count'); box.removeAttribute('data-total');
+    return;
+  }
+  box.hidden = false;
+  const whoTxt = String(who || '');
+  if (box.dataset.who !== whoTxt) box.dataset.who = whoTxt;
+  const want = Math.max(1, Math.min(list.length, (Number(idx) || 0) + 1));
+  const have = box.children.length;
+  if (have > want) box.innerHTML = '';
+  for (let i = box.children.length; i < want; i++) {
+    const b = document.createElement('div');
+    b.className = 'vn-bubble' + (i === want - 1 ? ' is-latest' : '') + (i >= have ? ' bub-in' : '');
+    b.textContent = list[i];
+    box.appendChild(b);
+  }
+  Array.prototype.forEach.call(box.children, (el, i) => el.classList.toggle('is-latest', i === want - 1));
+  box.dataset.count = String(want);
+  box.dataset.total = String(list.length);
+}
+function finishBubbleLine() {
+  if (!vnBubbles || vnBubbles.idx >= vnBubbles.total - 1) return;
+  vnBubbles.idx = vnBubbles.total - 1;
+  if (currentView === 'play') renderPlay();
+}
+/* v2.24 — "선택 전 스쳐 본 횟수" 기억 (21차 EVERMORE-EVERMELL 이식 · 안전 범위 카운터):
+   선택지 화면에서 실제로 고르지 않은 다른 답 위에 시선(호버·포커스)이 머문 개수를 세어
+   캐릭터별 localStorage(miyeonsi_skim_v1_${cid})에 누적한다. 챕터 수(38/37)·엔딩 DP와 무관한 순수 기록이며,
+   선택 직후 정지 컷 문구(choiceSkimBeatLine)와 최종 YES/NO 선택 토스트에만 짧게 반영한다. */
+const SKIM_KEY_PREFIX = 'miyeonsi_skim_v1_';
+let vnSkimKey = '', vnSkimHover = new Set(), vnLastSkimInfo = { skim: 0, visits: 1, picks: 0 };
+function skimKeyOf(cid) { return `${SKIM_KEY_PREFIX}${cid}`; }
+function loadSkimStore(cid) {
+  try {
+    const raw = localStorage.getItem(skimKeyOf(cid));
+    const s = raw ? JSON.parse(raw) : null;
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return { total: 0, picks: 0, scenes: {} };
+    const scenes = {};
+    if (s.scenes && typeof s.scenes === 'object' && !Array.isArray(s.scenes)) {
+      Object.keys(s.scenes).forEach(k => { if (isStorySceneId(cid, k)) scenes[k] = clampSafeInt(s.scenes[k], 0, 999, 0); });
+    }
+    return { total: clampSafeInt(s.total, 0, 99999, 0), picks: clampSafeInt(s.picks, 0, 9999, 0), scenes };
+  } catch (e) { return { total: 0, picks: 0, scenes: {} }; }
+}
+function saveSkimStore(cid, s) {
+  try { localStorage.setItem(skimKeyOf(cid), JSON.stringify(s)); } catch (e) { /* noop */ }
+}
+function skimReset(key) {
+  if (vnSkimKey !== key) { vnSkimKey = key; vnSkimHover = new Set(); }
+}
+function skimHover(idx) { if (idx >= 0) vnSkimHover.add(idx); }
+function recordChoiceSkim(cid, scId, chosenIdx) {
+  const skim = Array.from(vnSkimHover).filter(i => i !== chosenIdx).length;
+  const st = loadSkimStore(cid);
+  const visits = (st.scenes[scId] || 0) + 1;
+  st.total = clampSafeInt(st.total + skim, 0, 99999, 0);
+  st.picks = clampSafeInt(st.picks + 1, 0, 9999, 0);
+  st.scenes[scId] = clampSafeInt(visits, 0, 999, 0);
+  saveSkimStore(cid, st);
+  vnSkimHover = new Set();
+  vnLastSkimInfo = { skim, visits, picks: st.picks };
+  return vnLastSkimInfo;
+}
+function clearSkimStore(cid) { try { localStorage.removeItem(skimKeyOf(cid)); } catch (e) { /* noop */ } }
+function choiceSkimBeatLine(info) {
+  const skim = Number(info && info.skim) || 0;
+  const visits = Number(info && info.visits) || 1;
+  if (skim >= 3) return `…다른 답을 ${skim}번 스쳤다. 그만큼 망설인 끝에 고른 말이다.`;
+  if (skim === 2) return '…다른 답을 두 번 스쳤다. 결국 고른 건 이 말이다.';
+  if (skim === 1) return '…다른 답을 한 번 스쳤다. 결국 고른 건 이 말이다.';
+  if (visits >= 2) return '…이 선택을 다시 마주했다. 이번엔 이 말로 간다.';
+  return '';
+}
+function skimToast(info) {
+  const skim = Number(info && info.skim) || 0;
+  if (skim > 0) toast(`👀 다른 답을 ${skim}번 스쳤지만, 대답은 하나예요.`);
 }
 /* v2.17 — 선택 반응(react) 연속 줄에서 선택 직후 지정한 교복 표정(expr)을 다음 줄까지 이어 간다 */
 function reactExprAt(lines, idx) {
@@ -3318,6 +3407,7 @@ function resetStoryAndSlots() {
   for (const k of [...vnDraftDone]) { if (String(k).startsWith(cid + '|')) vnDraftDone.delete(k); }
   clearChapterSeen(cid);
   clearReadLines(cid); // v2.9 — 읽은 대사 기록도 현재 캐릭터만 초기화 (스마트 기독 스킵)
+  clearSkimStore(cid); // v2.24 — 스쳐 본 답 기억(스킨 카운터)도 현재 캐릭터만 초기화
   resetVnTransient();
   closeVnDrawer();
   closeChapterMap();
@@ -3344,6 +3434,7 @@ function goScene(cid, sceneId, opts) {
   clearChoiceTimer();
   clearChoiceBeat(); // v2.21 — 선택 직후 침묵 컷이 남아 있으면 장면 이동 시 정리
   vnSilence = null;
+  vnBubbles = null; // v2.24 — 장면 이동 시 말풍선 누적 컷 상태 정리
   // v2.19 — 스토리 진행으로 새 장면에 들어갈 때만 장면 전환 카드를 허용 (챕터 맵 이동·프롤로그 스킵은 opts.card=false)
   sceneCardAllow = !(opts && opts.card === false);
   const p = ensureProg(cid);
@@ -3502,6 +3593,9 @@ function handleChoice(c, sc, scId, ch) {
   const cid = c.id;
   const meta = getMeta();
   const kind = ch.kind;
+  // v2.24 — 선택 전 스쳐 본 다른 답의 개수를 캐릭터별 localStorage에 누적하고, 이번 선택의 반응 문구에 쓴다
+  const skimChosenIdx = sceneChoices(sc, cid).indexOf(ch);
+  const skimInfo = skimChosenIdx >= 0 ? recordChoiceSkim(cid, scId, skimChosenIdx) : null;
   // v2.8 — 엔딩 직후 「직전 선택지로」 되감기 기준점 (엔딩 직전 연결 선택은 덮어쓰지 않음)
   if (!choiceKeepsLastChoice(ch)) saveLastChoice(cid, scId, ch);
   // v2.12 — 선택 결과 크리스탈: TRUE에 한 걸음 가까워지는 선택이면 우측 상단에 반짝인다 (설정 ON/OFF)
@@ -3577,6 +3671,7 @@ function handleChoice(c, sc, scId, ch) {
   }
   if (kind === 'confess') {
     const p = ensureProg(cid);
+    skimToast(skimInfo); // v2.24 — YES/NO 최종 선택: 스쳐 본 다른 답이 있으면 한 줄로 기억을 알려 준다
     if (p.aff < 60) { resolveEnding(cid, 'bad_forced'); }
     else { resolveEnding(cid, 'confess'); }
     return;
@@ -3599,6 +3694,7 @@ function handleChoice(c, sc, scId, ch) {
     return;
   }
   if (kind === 'friend') {
+    skimToast(skimInfo);
     resolveEnding(cid, 'friend');
     return;
   }
@@ -4150,7 +4246,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_23" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_24" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4535,6 +4631,26 @@ function renderStory(c) {
   // v2.17 — 선택 반응 줄(react)은 선택 직후 지정한 교복 표정을 다음 줄까지 이어 간다(없으면 기존 장면 태그·문맥 규칙)
   const carriedExpr = (sil && sil.kind === 'react') ? reactExprAt(sil.lines, li) : '';
   if (!sil || sil.kind !== 'react') clearReactCut(); // v2.20 — 반응 줄을 벗어나면 리액션 컷 클래스 정리
+  // v2.24 — 말풍선 누적 고백 컷 상태: line.bubbles가 있으면 클릭마다 한 칸씩 쌓는다(SKIP·점프·reduced-motion은 즉시 전부)
+  const bubbleRaw = (!sil && !p.ended && Array.isArray(line.bubbles)) ? line.bubbles.filter(b => typeof b === 'string' && b.trim()) : null;
+  const bubbleList = (bubbleRaw && bubbleRaw.length) ? bubbleRaw : null;
+  const bubbleMode = !!bubbleList;
+  const bubbleKey = `${c.id}|${scId}|${li}`;
+  let bubbleIdx = 0;
+  if (bubbleMode) {
+    const instant = vnSkip || vnJumping || !vnDraftMotionOk();
+    if (!vnBubbles || vnBubbles.key !== bubbleKey) {
+      vnBubbles = { key: bubbleKey, idx: instant ? bubbleList.length - 1 : 0, total: bubbleList.length };
+    } else {
+      vnBubbles.total = bubbleList.length;
+      if (instant) vnBubbles.idx = bubbleList.length - 1;
+      vnBubbles.idx = Math.max(0, Math.min(bubbleList.length - 1, vnBubbles.idx));
+    }
+    bubbleIdx = vnBubbles.idx;
+  } else if (vnBubbles) {
+    vnBubbles = null;
+  }
+  renderVnBubbles(bubbleMode ? bubbleList : null, bubbleIdx, line.who);
   applyCharExpr(c.id, carriedExpr || exprForLine(c.id, sc, line));
   applyPersonaAccent(sil ? c.id : personaAccentChar(line.who, c.id)); // v2.16 — 현재 루트/화자 퍼스널컬러로 화면 전체 톤 전환
   // 관찰 단서 수집 — 그 줄을 실제로 읽었을 때 기록된다 (자동 단서)
@@ -4546,10 +4662,11 @@ function renderStory(c) {
   dbox.classList.toggle('is-narrator', line.who === '나레이터');
   dbox.classList.toggle('is-mine', line.who === '나');
   dbox.classList.toggle('is-silence', !!sil && sil.kind !== 'react');
+  dbox.classList.toggle('is-bubble', bubbleMode); // v2.24 — 말풍선 누적 컷 줄(.is-cut·.is-word와 배타)
   // v2.17 — "한 줄 컷" 내레이션(14차 이식 아이디어): line.cut 또는 6자 이하 나레이터 한 줄(「톡.」 등)
-  dbox.classList.toggle('is-cut', (!sil || sil.kind === 'react') && isCutLine(line));
+  dbox.classList.toggle('is-cut', !bubbleMode && (!sil || sil.kind === 'react') && isCutLine(line));
   // v2.23 — "한 단어 컷": 한 단어짜리 컷 줄은 더 큰 글자·박동 연출(.is-word)
-  dbox.classList.toggle('is-word', (!sil || sil.kind === 'react') && isWordCutLine(line));
+  dbox.classList.toggle('is-word', !bubbleMode && (!sil || sil.kind === 'react') && isWordCutLine(line));
   dbox.classList.remove('is-drafting', 'is-beat');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
@@ -4590,10 +4707,11 @@ function renderStory(c) {
       }
       propLayer.appendChild(fig);
     }
+    skimReset(`${c.id}|${scId}|${li}|${choices.length}`); // v2.24 — 새 선택지 화면: 스쳐 본 답 기록 초기화
     choices.forEach((ch, chIdx) => {
       const btn = document.createElement('button');
       // v2.22 — sub: 잠금·최종·엔딩 선택지의 조건(항상 펼침 유지) · cond: 일반 선택지 조건 라벨(진심 고백·기억 체크 — 기본 접힘 · ⓘ/호버·포커스로 펼침)
-      let cls = 'choice-btn', sub = '', cond = '', disabled = false;
+      let cls = 'choice-btn', sub = '', cond = '', disabled = false, yn = '';
       if (ch.kind === 'item') {
         cls += ' special';
         const okAff = p.aff >= ITEM_AFF_MIN, okCoin = m.coins >= ITEM_COIN_COST;
@@ -4610,6 +4728,10 @@ function renderStory(c) {
         if (!ok) { cls += ' locked'; disabled = true; }
       } else if (ch.kind === 'confess') {
         cond = p.aff >= 60 ? '호감도 60 이상 · 성공 분기' : '호감도 60 미만이면 억지 고백(배드)';
+        // v2.24 — 최종 고백(진심) = YES · 우정 = NO 배지 (21차 EVERMORE-EVERMELL 2지선다 이식 · 정답 힌트 아님)
+        cls += ' final-yes'; yn = '<span class="cb-yn cb-yn-yes" aria-hidden="true">YES</span>';
+      } else if (ch.kind === 'friend') {
+        cls += ' final-no'; yn = '<span class="cb-yn cb-yn-no" aria-hidden="true">NO</span>';
       } else if (ch.memory) {
         cond = (sc.memoryCheck && sc.deduce && deduced(c.id, sc.deduce) && ch.memory === 'correct')
           ? (sc.evidence || '📓 확정 — 관찰 노트의 근거를 보며 고를 수 있어요')
@@ -4623,7 +4745,7 @@ function renderStory(c) {
       // v2.22 — 일반 선택지 조건 라벨은 기본 접힘: 문장만 깔끔하게 남기고, ⓘ 표식(호버·포커스·탭)으로만 조건을 펼친다.
       //         잠금·최종·엔딩 선택지의 조건(sub)은 기존처럼 항상 보이는 cb-sub 그대로다.
       const condId = cond ? `cbCond_${c.id}_${scId}_${chIdx}` : '';
-      btn.innerHTML = `<span class="cb-main">${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}${cond ? `<span class="cb-cond" id="${esc(condId)}" role="note">${esc(cond)}</span>` : ''}</span>` +
+      btn.innerHTML = `<span class="cb-main">${yn}${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}${cond ? `<span class="cb-cond" id="${esc(condId)}" role="note">${esc(cond)}</span>` : ''}</span>` +
         `<span class="cb-tail">${cond ? '<span class="cb-cond-ic" aria-hidden="true">ⓘ</span>' : ''}${disabled ? '🔒' : '›'}</span>`;
       if (cond) btn.setAttribute('aria-describedby', condId);
       btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } clearChoiceTimer(); vnAudio.playSfx('choice'); handleChoice(c, sc, scId, ch); };
@@ -4634,14 +4756,18 @@ function renderStory(c) {
           const open = !btn.classList.contains('cond-open');
           Array.prototype.slice.call(choiceBox.querySelectorAll('.choice-btn.cond-open')).forEach(b => b.classList.remove('cond-open'));
           btn.classList.toggle('cond-open', open);
-          if (open) showChoiceCondTip(cond); else hideChoiceCondTip();
+          if (open) showChoiceCondTip(cond, chIdx + 1); else hideChoiceCondTip();
         });
         // v2.23 — 조건 툴팁을 선택지 묶음 바로 위 공용 바(#choiceCondTip)로 띄운다 — 2번째 이후 선택지에서도 위 버튼을 가리지 않는다
-        btn.addEventListener('mouseenter', () => showChoiceCondTip(cond));
+        // v2.24 — 어느 선택지의 조건인지 번호를 함께 보여 준다
+        btn.addEventListener('mouseenter', () => showChoiceCondTip(cond, chIdx + 1));
         btn.addEventListener('mouseleave', () => { if (!btn.classList.contains('cond-open')) hideChoiceCondTip(); });
-        btn.addEventListener('focus', () => showChoiceCondTip(cond));
+        btn.addEventListener('focus', () => showChoiceCondTip(cond, chIdx + 1));
         btn.addEventListener('blur', () => { if (!btn.classList.contains('cond-open')) hideChoiceCondTip(); });
       }
+      // v2.24 — 스쳐 본 답: 호버·포커스로 머문 선택지를 기록해 두었다가 선택 시 '고르지 않은 답'의 개수를 센다
+      btn.addEventListener('mouseenter', () => { if (!disabled) skimHover(chIdx); });
+      btn.addEventListener('focus', () => { if (!disabled) skimHover(chIdx); });
       btn.addEventListener('pointerenter', () => { if (!disabled) vnAudio.playSfx('hover'); });
       choiceBox.appendChild(btn);
     });
@@ -4688,6 +4814,14 @@ function renderStory(c) {
     vnTypingDone = true; vnFullText = line.text || '';
     $('dialogueText').textContent = vnFullText;
     clearTimeout(vnAutoTimer);
+  } else if (bubbleMode) {
+    // v2.24 — 말풍선 누적 고백 컷: 지금 막 쌓인 말풍선 한 줄을 타이핑 없이 즉시 보여 주고 다음 클릭을 기다린다
+    stopDraftTyping();
+    if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
+    vnTypingDone = true; vnFullText = bubbleList[bubbleIdx] || '';
+    $('dialogueText').textContent = vnFullText;
+    dbox.classList.remove('typing');
+    scheduleAuto();
   } else {
     // v2.8 — 핵심 고백·갈등 씬의 지정 줄은 "쓰다 지우고 고쳐 쓰는" 자동 속마음 타이핑 (완료된 줄은 한 번만)
     let draftLine = null, draftKey = '';
@@ -4927,6 +5061,7 @@ function jumpToNextChoice() {
   }
   clearTimeout(vnAutoTimer);
   if (vnChoiceBeat) finishChoiceBeat(); // v2.21 — 침묵 컷 중 점프를 누르면 지연 없이 바로 진행
+  if (vnBubbles) finishBubbleLine(); // v2.24 — 말풍선 누적 컷 중 점프를 누르면 남은 말풍선을 바로 펼친다
   vnJumping = true;
   vnJumpSteps = 0;
   syncVnControls();
@@ -5068,8 +5203,10 @@ function startReact(cid, scId, ch) {
   saveProgress();
   if (choiceBeatAllowed(ch)) {
     // v2.22 — 한 줄·한 그림 정지 컷: 감정 내레이션 한 줄(캐릭터·호감도 구간) + 교복 표정 1종 + 0.52초 리액션 컷을 같은 박자에 시작하고 0.42초 뒤 첫 반응 줄
+    // v2.24 — 선택 전 다른 답을 스쳤거나 같은 장면을 다시 마주했으면 그 기억을 짧은 문구로 먼저 보여 준다
     clearChoiceBeat();
-    vnChoiceBeat = { cid, scId, expr: reactExprAt(lines, 0) || (lines[0] && lines[0].expr) || '', text: choiceBeatLine(cid, reactTier) };
+    const skimBeat = choiceSkimBeatLine(vnLastSkimInfo);
+    vnChoiceBeat = { cid, scId, expr: reactExprAt(lines, 0) || (lines[0] && lines[0].expr) || '', text: skimBeat || choiceBeatLine(cid, reactTier) };
     renderPlay();
     playReactCut(); // v2.20 — 표정 전환 직후 0.52초 리액션 컷(스케일/바운스)
     const beatToken = vnChoiceBeatToken;
@@ -5260,6 +5397,19 @@ function advanceStory() {
   if (!vnTypingDone) return;
   // v2.21 — 한 박자 침묵 컷 「…」 중에 한 번 더 클릭/키를 누르면 기다리지 않고 바로 첫 반응 줄로 통과
   if (vnChoiceBeat) { finishChoiceBeat(); return; }
+  // v2.24 — 말풍선 누적 고백 컷: 아직 말풍선이 남았으면 다음 한 칸만 더 쌓고 멈춘다(진행·호감도 변화 없음)
+  {
+    const bLines = effectiveLines(sc, c.id);
+    const bli = Math.min(Math.max(0, p.line), Math.max(0, bLines.length - 1));
+    const bCur = bLines[bli];
+    const bList = (bCur && Array.isArray(bCur.bubbles)) ? bCur.bubbles.filter(x => typeof x === 'string' && x.trim()) : null;
+    if (bList && bList.length && vnBubbles && vnBubbles.key === `${c.id}|${p.scene}|${bli}` && vnBubbles.idx < bList.length - 1) {
+      vnBubbles.idx += 1;
+      vnAudio.playSfx('advance');
+      renderPlay();
+      return;
+    }
+  }
   // v2.12 — 선택 결과 크리스탈·온도 전환 배너는 다음 대사로 넘어갈 때 사라진다
   dismissChoiceFeedback();
   // 무응답(침묵) 반응 — 전용 대사를 차례로 넘긴 뒤 원래 다음 장면으로 이어 간다
@@ -5341,6 +5491,7 @@ function resetVnTransient() {
   clearChoiceTimer();
   dismissChoiceFeedback(); // v2.12 — 화면 이탈·불러오기·초기화 시 선택 피드백도 정리
   clearChoiceBeat(); // v2.21 — 화면 이탈·불러오기·초기화 시 침묵 컷 타이머도 정리
+  vnBubbles = null; renderVnBubbles(null, 0, ''); // v2.24 — 말풍선 누적 컷 상태·DOM 정리
   clearReactCut(); // v2.20 — 화면 이탈·불러오기·초기화 시 리액션 컷 클래스도 정리
   hideSceneTransition(); // v2.18 — 화면 이탈·불러오기·초기화 시 장면 전환 카드도 정리
   vnJumping = false;
@@ -6007,6 +6158,7 @@ $('btnSkip').onclick = () => {
   if (vnJumping) stopVnJump();
   vnSkip = !vnSkip; if (vnSkip) vnAuto = false;
   if (vnSkip && vnChoiceBeat) finishChoiceBeat(); // v2.21 — 침묵 컷 중 SKIP을 켜면 기다리지 않고 바로 통과
+  if (vnSkip && vnBubbles) finishBubbleLine(); // v2.24 — 말풍선 누적 컷 중 SKIP을 켜면 남은 말풍선을 한 번에 펼친다
   syncVnControls();
   if (!vnSkip) return;
   // v2.9 스마트 기독 스킵 — 지금 줄이 처음 보는 줄이면 넘기지 않고 바로 멈춘다 (줄 타이핑만 완성)
