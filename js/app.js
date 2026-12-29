@@ -3671,9 +3671,9 @@ function handleChoice(c, sc, scId, ch) {
   }
   if (kind === 'confess') {
     const p = ensureProg(cid);
-    skimToast(skimInfo); // v2.24 — YES/NO 최종 선택: 스쳐 본 다른 답이 있으면 한 줄로 기억을 알려 준다
     if (p.aff < 60) { resolveEnding(cid, 'bad_forced'); }
     else { resolveEnding(cid, 'confess'); }
+    skimToast(skimInfo); // v2.24 — YES/NO 최종 선택: 엔딩 토스트 뒤에 스쳐 본 다른 답 기억을 한 줄로 알려 준다
     return;
   }
   if (kind === 'questionFinal') {
@@ -3694,8 +3694,8 @@ function handleChoice(c, sc, scId, ch) {
     return;
   }
   if (kind === 'friend') {
-    skimToast(skimInfo);
     resolveEnding(cid, 'friend');
+    skimToast(skimInfo);
     return;
   }
 
