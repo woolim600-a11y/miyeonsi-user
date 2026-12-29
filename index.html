@@ -539,7 +539,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_21">
+<link rel="stylesheet" href="css/vn.css?v=v2_22">
 </head>
 <body>
 <div class="app">
@@ -555,20 +555,28 @@
       <span class="coin-pill" title="인게임 재화 · 슬레이트와 분리된 무료 코인">🪙 <span id="coinBalance">0</span></span>
       <button class="slate-pill" id="openShopBtn" aria-label="슬레이트 충전">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#257dc0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z"/><path d="m4 11 1.5-5L19 3l1.5 5-16.5 3Z"/></svg>
-        <span id="slateBalance">99</span><span class="slate-plus">+</span>
+        <span id="slateBalance">···</span><span class="slate-plus">+</span>
       </button>
     </div>
   </header>
-  <!-- v2.21 — 첫 페인트 슬레이트 일관성: 마지막으로 표시한 슬레이트 수(miyeonsi_last_slates_v1)를 모듈 로드 전에 바로 반영한다.
-       캐시가 없으면 기본값 99(신규 유저 지급값) 그대로. 서버 문서가 오면 app.js가 같은 값으로 맞춘다. -->
+  <!-- v2.22 — 첫 페인트 슬레이트 단일 소스: 마지막으로 서버 문서로 확정한 슬레이트 수(miyeonsi_last_slates_v1)와
+       그 값의 주인(uid · miyeonsi_last_slates_meta_v1)이 있을 때만 모듈 로드 전 첫 페인트부터 그 숫자를 보여 준다.
+       소유자 메타가 없거나 캐시가 없으면 99 같은 확인 전 기본값 대신 중립 플레이스홀더 '···'로 두고, app.js가 문서 도착 후 확정한다. -->
   <script>
     (function () {
       try {
-        var v = localStorage.getItem('miyeonsi_last_slates_v1');
         var el = document.getElementById('slateBalance');
-        if (v !== null && v !== '' && el) {
-          var n = Number(v);
-          if (isFinite(n) && n >= 0 && n <= 9999) el.textContent = String(Math.floor(n));
+        if (!el) return;
+        var v = localStorage.getItem('miyeonsi_last_slates_v1');
+        var meta = null;
+        try { meta = JSON.parse(localStorage.getItem('miyeonsi_last_slates_meta_v1') || 'null'); } catch (e2) { meta = null; }
+        var n = (v === null || v === '') ? NaN : Number(v);
+        if (meta && typeof meta.uid === 'string' && meta.uid && isFinite(n) && n >= 0 && n <= 9999) {
+          el.textContent = String(Math.floor(n));
+          el.removeAttribute('data-pending');
+        } else {
+          el.textContent = '···';
+          el.setAttribute('data-pending', '1');
         }
       } catch (e) {}
     })();
@@ -1268,7 +1276,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-hidden="true" tabindex="-1" hidden>
 
-<script type="module" src="js/audio.js?v=v2_21"></script>
-<script type="module" src="js/app.js?v=v2_21"></script>
+<script type="module" src="js/audio.js?v=v2_22"></script>
+<script type="module" src="js/app.js?v=v2_22"></script>
 </body>
 </html>

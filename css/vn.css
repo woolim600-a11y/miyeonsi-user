@@ -1580,16 +1580,17 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
    (18차 딥 실플레이 My Valentine 이식 아이디어 + 라이브 v2.20 경미 관찰 2건)
    ============================================================ */
 
-/* ① 침묵 컷 「…」: is-cut 한 줄 컷 스타일을 그대로 쓰고, 더 낮은 톤으로 한 박자 숨을 고르는 느낌만 얹는다.
+/* ① 한 줄·한 그림 정지 컷: is-cut 한 줄 컷 스타일을 그대로 쓰고, v2.22부터 「…」 대신
+   캐릭터·호감도 구간별 감정 내레이션 한 줄(CHOICE_BEAT_LINES)이 들어가므로 자간·글자 크기를 문장용으로 맞춘다.
    JS가 0.42초 뒤 첫 반응 줄로 넘기고 prefers-reduced-motion에서는 컷 자체를 건너뛴다. */
 .dialogue.is-beat { background: linear-gradient(160deg, rgba(8,16,34,.44), rgba(10,20,40,.28)); }
 .dialogue.is-beat .line-text {
-  color: #f2f8ff; letter-spacing: .12em;
+  color: #f2f8ff; letter-spacing: .01em; font-size: calc(19px * var(--vn-font-scale, 1)); line-height: 1.55;
   animation: beatLineIn .42s cubic-bezier(.22,.8,.36,1) both;
 }
 @keyframes beatLineIn {
-  0% { opacity: 0; transform: translateY(4px) scale(.94); letter-spacing: .3em; }
-  100% { opacity: 1; transform: none; letter-spacing: .12em; }
+  0% { opacity: 0; transform: translateY(4px) scale(.96); letter-spacing: .1em; }
+  100% { opacity: 1; transform: none; letter-spacing: .01em; }
 }
 
 /* ② 말의 방향 포인트 컬러 — 캐릭터 퍼스널컬러(테두리·꼬리·화살표)는 그대로 두고,
@@ -1640,4 +1641,58 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   .dialogue.is-beat .line-text { animation: none; }
   .choice-btn[data-dir]::before { transition: none; }
   .choice-legend .cl-item { transition: none; }
+}
+
+/* ============================================================
+   v2.22 — ① 한 줄·한 그림 정지 컷 감정 내레이션 · ② 세 가지 진실 목록형 온도 전환 배너
+          ③ 일반 선택지 조건 라벨 기본 접힘 (19차 in every life. 실플레이 이식 + 라이브 점검)
+   ============================================================ */
+
+/* ② "세 가지 진실" 목록 — 기존 온도 전환 배너(ts-row · ts-line) 아래에 ①②③ 한 줄 특징 3개 */
+.tier-shift-banner .ts-truths-title {
+  align-self: flex-start; margin-top: 4px; padding-top: 5px; border-top: 1px dashed rgba(255,255,255,.18);
+  font-size: 9.5px; font-weight: 800; letter-spacing: .04em; color: #9fb6d8;
+}
+.tier-shift-banner .ts-truths { display: flex; flex-direction: column; gap: 2px; }
+.tier-shift-banner .ts-truth {
+  display: block; font-size: 11px; font-weight: 700; color: #e8f0ff; line-height: 1.42;
+  letter-spacing: -.005em; word-break: keep-all;
+}
+.tier-shift-banner .ts-truth b {
+  display: inline-block; margin-right: 4px; font-size: 11px; font-weight: 800; color: #ffd6e7;
+}
+.tier-shift-banner.down .ts-truth b { color: #bcd2ff; }
+
+/* ③ 일반 선택지 조건 라벨(진심 고백 · 기억 체크) 기본 접힘 — 문장만 깔끔하게, ⓘ 호버·포커스·탭으로 툴팁 펼침
+   잠금·최종·엔딩 선택지의 조건(.cb-sub)은 기존 그대로 항상 표시. */
+.choice-btn .cb-main { min-width: 0; }
+.choice-btn .cb-tail { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.choice-btn .cb-cond {
+  display: none; position: absolute; left: 12px; right: 12px; bottom: calc(100% + 7px); z-index: 4;
+  padding: 7px 10px; border-radius: 10px; pointer-events: none;
+  background: rgba(10,20,42,.96); border: 1px solid var(--box-border, rgba(255,255,255,.24));
+  color: #eef5ff; font-size: calc(11.5px * var(--vn-font-scale, 1)); font-weight: 700; line-height: 1.4;
+  text-align: left; white-space: normal; word-break: keep-all; letter-spacing: -.01em;
+  box-shadow: 0 10px 24px rgba(0,0,0,.4), 0 0 14px var(--accent-glow, rgba(92,184,245,.22));
+}
+.choice-btn:hover .cb-cond,
+.choice-btn:focus-visible .cb-cond,
+.choice-btn.cond-open .cb-cond { display: block; }
+.choice-btn .cb-cond-ic {
+  display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px;
+  border-radius: 999px; border: 1px solid currentColor; font-size: 10px; font-weight: 800; line-height: 1;
+  opacity: .7; cursor: pointer; flex: 0 0 auto;
+}
+.choice-btn.cond-open .cb-cond-ic { opacity: 1; }
+
+@media (max-width: 480px) {
+  .dialogue.is-beat .line-text { font-size: calc(16.5px * var(--vn-font-scale, 1)); padding-top: 12px; }
+  .tier-shift-banner .ts-truths-title { font-size: 9px; margin-top: 3px; padding-top: 4px; }
+  .tier-shift-banner .ts-truth { font-size: 10.5px; line-height: 1.4; }
+  .tier-shift-banner .ts-truth b { font-size: 10.5px; }
+  .choice-btn .cb-cond { left: 8px; right: 8px; bottom: calc(100% + 6px); padding: 6px 9px; font-size: calc(11px * var(--vn-font-scale, 1)); }
+  .choice-btn .cb-cond-ic { width: 16px; height: 16px; font-size: 9.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-btn .cb-cond { animation: none; }
 }

@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_21";
-import { HARU_STORY } from "./story-haru.js?v=v2_21";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_21";
-import { vnAudio } from "./audio.js?v=v2_21";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_21";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_21";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_21";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_21";
+} from "./defaults.js?v=v2_22";
+import { HARU_STORY } from "./story-haru.js?v=v2_22";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_22";
+import { vnAudio } from "./audio.js?v=v2_22";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_22";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_22";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_22";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_22";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -2622,8 +2622,15 @@ function applyUserDocSnapshot(d, userUid) {
   if (!d || typeof d !== 'object') return false;
   // 로컬에서 더 최신 updatedAt으로 저장한 뒤 도착한 과거 스냅샷 에코는 무시 (연속 저장 레이스 방지)
   if (Number(d.updatedAt || 0) < lastLocalUpdatedAt) return false;
-  state.slates = Number(d.slates || 0);
-  cacheSlates(state.slates); // v2.21 — 다음 첫 페인트가 같은 숫자를 바로 보여 주도록 마지막 확인값 캐시
+  // v2.22 — 문서의 slates는 유효한 정수일 때만 반영·확정(필드 누락을 0으로 그리지 않는다). 확정된 값만 uid와 함께 캐시.
+  const docSlates = parseSlatesInt(d.slates);
+  if (docSlates !== null) {
+    state.slates = docSlates;
+    slatesConfirmed = true;
+    slatesProvisional = null;
+    slatesOwnerUid = userUid || '';
+    cacheSlates(state.slates, slatesOwnerUid);
+  }
   state.unlocks = d.unlocks || emptyUnlocks();
   state.progress = d.progress || {};
   userHydrated = true;
@@ -2640,7 +2647,7 @@ async function applyBetaSlate99Grant(userUid, d) {
   const next = Math.max(cur, DEFAULT_SLATES);
   try {
     await updateDoc(doc(db, 'miyeonsi_users', userUid), { slates: next, betaSlate99Granted: true, updatedAt: nextUpdatedAt() });
-    if (userUid === uid) { state.slates = next; renderTop(); }
+    if (userUid === uid) { state.slates = next; slatesConfirmed = true; slatesOwnerUid = userUid; slatesProvisional = null; renderTop(); }
   } catch (e) { console.warn('[miyeonsi] beta slate grant', e); }
   finally { betaGrantPending = false; }
 }
@@ -3079,6 +3086,37 @@ const TIER_SHIFT_LINES = {
   up: { 2: '아직 낯설지만, 조금은 가까워졌다.', 3: '조금씩, 이 사람이 눈에 들어오기 시작한다.', 4: '이제는 편하게 말을 걸 수 있겠다.', 5: '…이 마음은, 숨기고 싶지 않다.' },
   down: { 1: '…아직은 선을 지켜야겠다.', 2: '조금 멀어졌다. 천천히 다시 가면 되지.', 3: '잠깐 풀렸던 온기가 다시 조심스러워졌다.', 4: '가까웠던 온기가 한 칸 식었다.' }
 };
+/* v2.22 — "세 가지 진실" 목록형 온도 전환 배너(in every life. 1·2·3 목록 연출 이식 · 19차 아사 실플레이):
+   호감도 20단위 구간이 바뀔 때 그 단계에서 알게 된(또는 다시 새길) 짧은 한 줄 특징 3개를 ①·②·③으로 함께 띄운다.
+   극야·쿄돌 각 5단계 × 3줄 · 주인공 1인칭 반말 · 기존 스토리 사실(관찰 노트·속마음)과 일치. 정답·호감도 힌트가 아니다. */
+const TIER_TRUTHS = {
+  haru: {
+    1: ['방송 앞에선 말수가 줄어든다', '손이 먼저 움직인다', '혼자인 밤이 길어 보인다'],
+    2: ['헤드폰은 오른쪽부터 낀다', '농담 뒤에 한 박자 쉰다', '웃어도 금방 시선을 내린다'],
+    3: ['방송 전엔 노란 사탕을 쥔다', '대본 여백을 지우고 또 쓴다', '칭찬엔 생각보다 서툴다'],
+    4: ['마이크 앞에서만 목소리가 낮아진다', '복숭아를 보면 손이 먼저 나온다', '힘든 날일수록 먼저 묻는다'],
+    5: ['자기 목소리를 아직 견디지 못한다', '10시 12분을 매일 세고 있다', '그 한 명이, 나였으면 한다']
+  },
+  kyodol: {
+    1: ['웃어도 그 안쪽은 조용하다', '기는 사람보다 적는 사람이다', '혼자 남아 문을 잠근다'],
+    2: ['책을 펼치기 전 안경을 닦는다', '손이 떨리면 종이 탓을 한다', '대답이 늘 반 박자 늦다'],
+    3: ['귤을 보면 손바닥이 먼저 나온다', '커피는 연하게, 설탕 두 숟갈', '칭찬을 받으면 말이 짧아진다'],
+    4: ['책등을 세 번 톡톡 두드린다', '아무도 없을 때만 낭독한다', '종이 울린 얼굴을 오래 기억한다'],
+    5: ['사람 앞에서 목소리가 떨린다', '알고도 무대에 서고 싶어 한다', '장부 마지막 줄을 함께 쓰고 싶어 한다']
+  }
+};
+function tierTruthsOf(cid, level) {
+  const t = TIER_TRUTHS[cid] || TIER_TRUTHS.haru;
+  const list = t[level] || [];
+  return Array.isArray(list) ? list : [];
+}
+function tierTruthsHtml(up, cid, level) {
+  const truths = tierTruthsOf(cid, level);
+  if (!truths.length) return '';
+  const marks = ['①', '②', '③'];
+  return `<span class="ts-truths-title">${up ? '알게 된 세 가지 진실' : '다시 새길 세 가지 진실'}</span><span class="ts-truths">` +
+    truths.map((t, i) => `<span class="ts-truth"><b>${marks[i] || '·'}</b> ${esc(t)}</span>`).join('') + '</span>';
+}
 let tierShiftTimer = null;
 function tierShiftLine(up, level) {
   const t = TIER_SHIFT_LINES[up ? 'up' : 'down'] || {};
@@ -3095,8 +3133,9 @@ function announceTierShift(prevTier, nextTier) {
   const el = $('tierShiftBanner'); if (!el) return;
   const up = nextTier.level > prevTier.level;
   const line = tierShiftLine(up, nextTier.level);
+  const truthsHtml = tierTruthsHtml(up, activeCharId, nextTier.level); // v2.22 — 세 가지 진실 목록
   el.className = `tier-shift-banner ${up ? 'up' : 'down'}`;
-  el.innerHTML = `<span class="ts-row"><span class="ts-temp"><span class="ts-from">${esc(prevTier.mark)} ${esc(prevTier.name)}</span><span class="ts-arrow" aria-hidden="true">${up ? '▲' : '▼'}</span><span class="ts-to">${esc(nextTier.mark)} ${esc(nextTier.name)}</span></span><span class="ts-tag">${up ? '온도 상승' : '온도 하락'}</span></span>${line ? `<span class="ts-line">${esc(line)}</span>` : ''}${up ? '' : '<span class="ts-hint">벌점이 아니에요 — 다음 대화에서 다시 녹일 수 있어요.</span>'}`;
+  el.innerHTML = `<span class="ts-row"><span class="ts-temp"><span class="ts-from">${esc(prevTier.mark)} ${esc(prevTier.name)}</span><span class="ts-arrow" aria-hidden="true">${up ? '▲' : '▼'}</span><span class="ts-to">${esc(nextTier.mark)} ${esc(nextTier.name)}</span></span><span class="ts-tag">${up ? '온도 상승' : '온도 하락'}</span></span>${line ? `<span class="ts-line">${esc(line)}</span>` : ''}${truthsHtml}${up ? '' : '<span class="ts-hint">벌점이 아니에요 — 다음 대화에서 다시 녹일 수 있어요.</span>'}`;
   el.hidden = false;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   clearTimeout(tierShiftTimer);
@@ -3788,37 +3827,74 @@ function startWorkJob() {
 }
 
 /* ---------- 렌더: 공통 ---------- */
-/* v2.21 — 홈 헤더 슬레이트 첫 페인트 깜박임 해소(18차 라이브 관찰: 86 → 96):
-   마지막으로 확인한 슬레이트 수를 localStorage에 캐시해 두고, 사용자 문서를 받기 전 첫 렌더와 인증 전환
-   (resetUserState)에서는 0이나 다른 기본값으로 덮어쓰지 않고 캐시값을 그대로 유지한다.
-   서버 문서가 도착하면 applyUserDocSnapshot이 서버 값으로 갱신하고 캐시를 다시 쓴다.
-   index.html 헤더에도 같은 키를 읽는 인라인 스크립트가 있어 모듈 로드 전 첫 페인트부터 같은 숫자가 보인다. */
+/* v2.21 — 홈 헤더 슬레이트 첫 페인트 깜박임 해소(18차 라이브 관찰: 86 → 96)
+   → v2.22 — 첫 페인트 단일 소스(값 · 소유자 uid · 확인 시각):
+   - 원인 확인: 코드·HTML·git 이력 어디에도 86 하드코딩은 없다(grep·git log -S). 첫 페인트 숫자는 ① HTML 기본값 99
+     ② 모듈 로드 전 인라인 스크립트가 읽는 localStorage 캐시 ③ Firestore 사용자 문서(slates) 세 곳에서만 나오며,
+     확인 전 ①/②가 먼저 그려지고 ③서버 값이 늦게 도착해 숫자가 바뀔 수 있다(86→96 잔상과 같은 형태).
+   - 수정: 캐시에 소유자 uid(SLATES_META_KEY)를 함께 저장하고 '서버 문서로 확정된 값'만 기록한다.
+     첫 페인트는 같은 소유자 캐시가 있으면 그 값을, 없으면 99 대신 중립 플레이스홀더 '···'를 보여 준다.
+     문서가 도착하면 서버 값으로 확정하고 캐시(값+uid)를 다시 쓴다. 캐시 uid가 현재 계정과 다르면 즉시 폐기. */
 const SLATES_CACHE_KEY = 'miyeonsi_last_slates_v1';
-function readCachedSlates() {
+const SLATES_META_KEY = 'miyeonsi_last_slates_meta_v1';
+const SLATES_PENDING_TEXT = '···';
+let slatesConfirmed = false;    // 서버 문서(또는 서버 반영된 변동)로 확정된 값인가
+let slatesProvisional = null;   // 첫 페인트용 캐시 레코드 { n, uid, at } — 같은 소유자일 때만 사용
+let slatesOwnerUid = '';        // slatesConfirmed/slatesProvisional 값의 주인 uid
+let slatesFallback = false;     // 문서 조회 실패 시 기본값 표시 허용(영원히 '···' 방지)
+function parseSlatesInt(v) {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 9999) return null;
+  return Math.floor(n);
+}
+function readSlatesCache() {
   try {
     const raw = localStorage.getItem(SLATES_CACHE_KEY);
-    if (raw == null || raw === '') return null;
-    const n = Number(raw);
-    if (!Number.isFinite(n) || n < 0 || n > 9999) return null;
-    return Math.floor(n);
+    const n = parseSlatesInt(raw);
+    if (n === null) return null;
+    let uid = '', at = 0;
+    try {
+      const meta = JSON.parse(localStorage.getItem(SLATES_META_KEY) || 'null');
+      if (meta && typeof meta === 'object') {
+        uid = typeof meta.uid === 'string' ? meta.uid : '';
+        at = Number(meta.at) || 0;
+      }
+    } catch (e) { /* 메타가 깨져 있으면 소유자 미상으로 본다 */ }
+    return { n, uid, at };
   } catch (e) { return null; }
 }
-function cacheSlates(n) {
-  const v = Number(n);
-  if (!Number.isFinite(v) || v < 0 || v > 9999) return;
-  try { localStorage.setItem(SLATES_CACHE_KEY, String(Math.floor(v))); } catch (e) { /* noop */ }
+function readCachedSlates() {
+  const c = readSlatesCache();
+  return c ? c.n : null;
 }
+function cacheSlates(n, ownerUid) {
+  const v = parseSlatesInt(n);
+  if (v === null) return;
+  try { localStorage.setItem(SLATES_CACHE_KEY, String(v)); } catch (e) { /* noop */ }
+  try {
+    if (ownerUid) localStorage.setItem(SLATES_META_KEY, JSON.stringify({ uid: String(ownerUid), at: Date.now() }));
+  } catch (e) { /* noop */ }
+}
+function slatesDisplayKnown() { return slatesConfirmed || !!slatesProvisional || slatesFallback; }
 function renderTop() {
   const t = safeTitle(state.settings?.title);
   $('headerTitle').textContent = t;
   const ht = $('heroTitle'); if (ht) ht.textContent = t;
   document.title = t;
-  $('slateBalance').textContent = state.slates;
-  cacheSlates(state.slates); // v2.21 — 화면에 보인 값과 캐시를 항상 같게 유지
+  // v2.22 — 확인 전에는 서버 값과 다를 수 있는 숫자(99 등)를 그리지 않고 플레이스홀더를 보여 준다.
+  const slateKnown = slatesDisplayKnown();
+  const slateShown = slateKnown ? String(state.slates) : SLATES_PENDING_TEXT;
+  const sbEl = $('slateBalance');
+  if (sbEl) {
+    sbEl.textContent = slateShown;
+    if (slateKnown) sbEl.removeAttribute('data-pending'); else sbEl.setAttribute('data-pending', '1');
+  }
+  if (slatesConfirmed) cacheSlates(state.slates, slatesOwnerUid || uid || ''); // 확정된 값만 캐시에 기록
   const m = getMeta();
   $('coinBalance').textContent = m.coins;
   const vc = $('vnCoinHud'); if (vc) vc.textContent = m.coins;
-  const vs = $('vnSlateHud'); if (vs) vs.textContent = state.slates;
+  const vs = $('vnSlateHud'); if (vs) vs.textContent = slateShown;
   const c2 = $('coinBalance2'); if (c2) c2.textContent = m.coins;
   const inv = $('invSummary'); if (inv) inv.textContent = `세이브 ${m.inv.save} · 질문권 ${m.inv.question}`;
   const isc = $('invSaveCount'); if (isc) isc.textContent = m.inv.save;
@@ -4036,7 +4112,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_21" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_22" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4282,7 +4358,10 @@ function renderStory(c) {
     affTierEl.textContent = `${affTier.mark} ${affTier.name}`;
     affTierEl.dataset.level = String(affTier.level);
     affTierEl.dataset.tier = affTier.key;
-    affTierEl.title = `호감도 ${affTier.min}~${affTier.max} · ${affTier.hint}`;
+    // v2.22 — 호버 툴팁에도 그 단계의 "세 가지 진실" ①②③을 함께 — 배너가 사라진 뒤에도 현재 구간의 특징을 볼 수 있다
+    const affTruths = tierTruthsOf(c.id, affTier.level);
+    affTierEl.title = `호감도 ${affTier.min}~${affTier.max} · ${affTier.hint}` +
+      (affTruths.length ? '\n' + affTruths.map((t, i) => `${'①②③'[i]} ${t}`).join('\n') : '');
   }
   const chip = $('compatChip');
   chip.textContent = m.mbti ? `상성: ${compat.tone} · ${compat.diff}` : '상성 미설정';
@@ -4380,8 +4459,8 @@ function renderStory(c) {
     endEl.innerHTML = '';
   }
 
-  // v2.21 — 선택 직후 한 박자 침묵 컷 「…」: 반응(react) 줄로 넘어가기 전 0.42초 동안 대사창에 침묵 컷 한 줄만 보여 준다.
-  // 표정은 이미 첫 반응 줄 표정으로 바뀌고 0.52초 리액션 컷이 같은 박자에 돈다(대사창 클릭·SKIP이면 바로 통과).
+  // v2.22 — 선택 직후 한 줄·한 그림 정지 컷: 반응(react) 줄로 넘어가기 전 0.42초 동안 대사창에 감정 내레이션 한 줄만 보여 준다.
+  // 표정은 이미 첫 반응 줄 표정(교복 표정 1종)으로 바뀌고 0.52초 리액션 컷이 같은 박자에 돈다(대사창 클릭·SKIP이면 바로 통과).
   const beat = (!p.ended && vnChoiceBeat && vnChoiceBeat.cid === c.id && vnChoiceBeat.scId === scId) ? vnChoiceBeat : null;
   if (vnChoiceBeat && !beat) clearChoiceBeat();
   if (beat) {
@@ -4470,9 +4549,10 @@ function renderStory(c) {
       }
       propLayer.appendChild(fig);
     }
-    choices.forEach(ch => {
+    choices.forEach((ch, chIdx) => {
       const btn = document.createElement('button');
-      let cls = 'choice-btn', sub = '', disabled = false;
+      // v2.22 — sub: 잠금·최종·엔딩 선택지의 조건(항상 펼침 유지) · cond: 일반 선택지 조건 라벨(진심 고백·기억 체크 — 기본 접힘 · ⓘ/호버·포커스로 펼침)
+      let cls = 'choice-btn', sub = '', cond = '', disabled = false;
       if (ch.kind === 'item') {
         cls += ' special';
         const okAff = p.aff >= ITEM_AFF_MIN, okCoin = m.coins >= ITEM_COIN_COST;
@@ -4488,9 +4568,9 @@ function renderStory(c) {
         sub = `인게임 코인 ${MONEY_ENDING_COINS}개 필요 (보유 ${m.coins}개)${ok ? ' · 돈으로 굴복 엔딩' : ' · 출근해서 모아 보세요'}`;
         if (!ok) { cls += ' locked'; disabled = true; }
       } else if (ch.kind === 'confess') {
-        sub = p.aff >= 60 ? '호감도 60 이상 · 성공 분기' : '호감도 60 미만이면 억지 고백(배드)';
+        cond = p.aff >= 60 ? '호감도 60 이상 · 성공 분기' : '호감도 60 미만이면 억지 고백(배드)';
       } else if (ch.memory) {
-        sub = (sc.memoryCheck && sc.deduce && deduced(c.id, sc.deduce) && ch.memory === 'correct')
+        cond = (sc.memoryCheck && sc.deduce && deduced(c.id, sc.deduce) && ch.memory === 'correct')
           ? (sc.evidence || '📓 확정 — 관찰 노트의 근거를 보며 고를 수 있어요')
           : '기억 체크 — 틀리면 호감도 0';
       }
@@ -4499,8 +4579,22 @@ function renderStory(c) {
       // v2.21 — 말의 방향(다정·공감 / 장난·도발 / 관찰·단서 / 침묵·신중) 포인트 컬러. 정답·호감도 힌트가 아니다.
       const dirKey = choiceDirOf(ch);
       if (dirKey) { btn.dataset.dir = dirKey; btn.title = `말의 방향 · ${CHOICE_DIRS[dirKey].label}`; }
-      btn.innerHTML = `<span>${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}</span><span>${disabled ? '🔒' : '›'}</span>`;
+      // v2.22 — 일반 선택지 조건 라벨은 기본 접힘: 문장만 깔끔하게 남기고, ⓘ 표식(호버·포커스·탭)으로만 조건을 펼친다.
+      //         잠금·최종·엔딩 선택지의 조건(sub)은 기존처럼 항상 보이는 cb-sub 그대로다.
+      const condId = cond ? `cbCond_${c.id}_${scId}_${chIdx}` : '';
+      btn.innerHTML = `<span class="cb-main">${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}${cond ? `<span class="cb-cond" id="${esc(condId)}" role="note">${esc(cond)}</span>` : ''}</span>` +
+        `<span class="cb-tail">${cond ? '<span class="cb-cond-ic" aria-hidden="true">ⓘ</span>' : ''}${disabled ? '🔒' : '›'}</span>`;
+      if (cond) btn.setAttribute('aria-describedby', condId);
       btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } clearChoiceTimer(); vnAudio.playSfx('choice'); handleChoice(c, sc, scId, ch); };
+      if (cond) {
+        const ic = btn.querySelector('.cb-cond-ic');
+        if (ic) ic.addEventListener('click', (ev) => {
+          ev.stopPropagation(); ev.preventDefault();
+          const open = !btn.classList.contains('cond-open');
+          Array.prototype.slice.call(choiceBox.querySelectorAll('.choice-btn.cond-open')).forEach(b => b.classList.remove('cond-open'));
+          btn.classList.toggle('cond-open', open);
+        });
+      }
       btn.addEventListener('pointerenter', () => { if (!disabled) vnAudio.playSfx('hover'); });
       choiceBox.appendChild(btn);
     });
@@ -4868,13 +4962,36 @@ function clearReactCut() {
   clearTimeout(reactCutTimer); reactCutTimer = null;
   $('vnSprite')?.classList.remove('react-cut');
 }
-/* v2.21 — 선택 직후 한 박자 침묵 컷 「…」 (18차 딥 실플레이 이식):
-   핵심/감정선 선택지(반응 react 선택지 31개)를 고르면 대사창이 곰장 긴 반응 줄로 넘어가지 않고
-   약 0.42초(0.35~0.5초 범위) 동안 「…」 한 줄을 보여 주며 한 박자 숨을 고른다.
-   - 표정은 이미 첫 반응 줄 표정으로 바뀌고 v2.20 리액션 컷(0.52초)이 같은 박자에 돌아 둘이 충돌하지 않는다.
+/* v2.21 — 선택 직후 한 박자 침묵 컷 「…」 (18차 딥 실플레이 이식) → v2.22 "한 줄·한 그림 정지 컷" 확장 (19차 in every life. 이식):
+   핵심/감정선 선택지(반응 react 선택지 31개)를 고르면 대사창이 곧장 긴 반응 줄로 넘어가지 않고
+   약 0.42초(0.35~0.5초 범위) 동안 한 줄 정지 컷을 보여 주며 한 박자 숨을 고른다.
+   - v2.22: 「…」 대신 캐릭터·현재 호감도 구간에 맞는 한 줄 감정 내레이션(CHOICE_BEAT_LINES)을 띄우고,
+     교복 표정 1종(첫 반응 줄 expr)과 v2.20 리액션 컷(0.52초)이 같은 박자에 돈다 — 둘은 충돌하지 않는다.
+   - 말투는 주인공 1인칭 반말(기존 온도 전환 배너·속마음과 같은 기준).
    - 대사창 클릭·SKIP·⏭ 점프·prefers-reduced-motion에서는 지연 없이 즉시 통과한다.
    - 반응 줄이 없는 일반 선택지·시스템 선택지(기억 체크·질문권·엔딩)에는 쓰지 않는다. */
 const CHOICE_BEAT_MS = 420;
+const CHOICE_BEAT_LINES = {
+  haru: {
+    1: '…아직은, 무슨 말을 해야 할지 모르겠다.',
+    2: '…한 박자, 말을 고르는 사이에 시선이 머문다.',
+    3: '…이 사람의 다음 말이, 조금 궁금해진다.',
+    4: '…한 마디 건넸을 뿐인데, 괜히 마음이 가볍다.',
+    5: '…네가 웃으니까, 괜히 말이 멈춘다.'
+  },
+  kyodol: {
+    1: '…아직은, 한 걸음 물러서는 게 안전하다.',
+    2: '…말을 고르는 사이, 시선이 자꾸 흔들린다.',
+    3: '…이 사람의 이야기를, 조금 더 듣고 싶다.',
+    4: '…한 마디가, 어느새 편하게 나온다.',
+    5: '…웃는 얼굴을 보니, 괜히 말이 멈춘다.'
+  }
+};
+function choiceBeatLine(cid, tier) {
+  const lv = (tier && typeof tier === 'object') ? Number(tier.level) : Number(tier);
+  const table = CHOICE_BEAT_LINES[cid] || CHOICE_BEAT_LINES.haru;
+  return table[lv] || table[2] || '…';
+}
 let vnChoiceBeat = null, vnChoiceBeatTimer = null, vnChoiceBeatToken = 0;
 function choiceBeatAllowed(ch) {
   if (!ch || !Array.isArray(ch.react) || !ch.react.length) return false;
@@ -4903,9 +5020,9 @@ function startReact(cid, scId, ch) {
   vnAudio.playSfx('advance');
   saveProgress();
   if (choiceBeatAllowed(ch)) {
-    // v2.21 — 침묵 컷: 대사창 「…」 + 표정 전환 + 0.52초 리액션 컷을 같은 박자에 시작하고 0.42초 뒤 첫 반응 줄
+    // v2.22 — 한 줄·한 그림 정지 컷: 감정 내레이션 한 줄(캐릭터·호감도 구간) + 교복 표정 1종 + 0.52초 리액션 컷을 같은 박자에 시작하고 0.42초 뒤 첫 반응 줄
     clearChoiceBeat();
-    vnChoiceBeat = { cid, scId, expr: reactExprAt(lines, 0) || (lines[0] && lines[0].expr) || '', text: '…' };
+    vnChoiceBeat = { cid, scId, expr: reactExprAt(lines, 0) || (lines[0] && lines[0].expr) || '', text: choiceBeatLine(cid, reactTier) };
     renderPlay();
     playReactCut(); // v2.20 — 표정 전환 직후 0.52초 리액션 컷(스케일/바운스)
     const beatToken = vnChoiceBeatToken;
@@ -6077,8 +6194,8 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- 부팅: 익명 게스트 → 회원 로그인/가입(uid 승격) → 내 문서 보장 → 실시간 구독 ---------- */
 function resetUserState() {
   betaGrantPending = false;
-  // v2.21 — 슬레이트를 0으로 비우지 않는다: 인증 전환·문서 도착 전 첫 페인트에서 0/기본값 깜박임 방지
-  // (문서가 오면 applyUserDocSnapshot이 서버 값으로 덮어쓰고 캐시도 갱신한다. 기본값은 부팅 시 캐시값으로 채운다)
+  // v2.22 — 슬레이트는 인증 전환에서 비우지 않는다(같은 소유자 캐시는 유지, 다른 소유자면 onAuthStateChanged가 폐기).
+  // 확정 플래그는 계정이 바꿔기 전까지 유지하고, 문서가 도착하면 applyUserDocSnapshot이 다시 확정한다.
   state.unlocks = emptyUnlocks();
   state.progress = {};
   state.orders = [];
@@ -6102,8 +6219,11 @@ function startGlobalSubs() {
 loadVnSettings();
 applyVnSettings();
 syncVnControls();
-// v2.21 — 첫 페인트 슬레이트 일관성: 지난번에 확인한 슬레이트 수를 바로 보여 주고, 문서가 오면 서버 값으로 맞춘다
-(function primeCachedSlates() { const n = readCachedSlates(); if (n !== null) state.slates = n; })();
+// v2.22 — 첫 페인트 슬레이트 단일 소스: 같은 소유자 캐시(uid 있음)가 있으면 그 값을 바로, 없으면 플레이스홀더 '···'를 보여 준다.
+(function primeCachedSlates() {
+  const c = readSlatesCache();
+  if (c && c.uid) { slatesProvisional = c; slatesOwnerUid = c.uid; state.slates = c.n; }
+})();
 renderAll();
 renderAuthArea();
 
@@ -6121,11 +6241,17 @@ onAuthStateChanged(auth, async (user) => {
   if (user.uid === subscribedUid) { renderAll(); return; }
   subscribedUid = user.uid;
   uid = user.uid;
+  // v2.22 — 캐시/확정 값이 다른 계정의 것이면 즉시 폐기(다른 사람 숫자를 보여 주지 않는다) → 문서를 기다린다
+  if (slatesOwnerUid && slatesOwnerUid !== user.uid) {
+    slatesProvisional = null; slatesConfirmed = false; slatesOwnerUid = ''; state.slates = DEFAULT_SLATES; slatesFallback = false;
+  }
+  slatesConfirmed = false; // 이 계정의 문서로 다시 확정하기 전까지는 캐시(provisional)만 표시
   cleanupUserSubs(); resetUserState(); renderAll();
   let ud = null;
   try { ud = await ensureUserDoc(user.uid); }
   catch (e) { console.error('[miyeonsi] ensureUserDoc', e); }
   if (subscribedUid !== user.uid) return;
+  if (!ud && !slatesDisplayKnown()) { slatesFallback = true; state.slates = DEFAULT_SLATES; renderAll(); } // 문서 조회 실패 → 기본값 표시(영원히 '···' 방지)
   // v2.13 — 구독 첫 스냅샷을 기다리기 전에 지금 읽은 문서로 상태를 먼저 채운다 (부팅 직후 '미해금' 오판 방지)
   if (applyUserDocSnapshot(ud, user.uid)) { renderAll(); flushPendingPlay(); }
   subscribeUser(user.uid);
