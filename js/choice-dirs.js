@@ -17,8 +17,15 @@ export const CHOICE_DIRS = {
 };
 export const CHOICE_DIR_ORDER = ['warm', 'tease', 'observe', 'calm'];
 
-/* 선택지 문장 → 말의 방향(182개 · 극야 106 · 쿄돌 76 중 시스템 선택지 40개 제외 전수) */
+/* 선택지 문장 → 말의 방향(188개 · 기존 182 + v2.23 첫인상 감상 선택 6문장) */
 export const CHOICE_DIR_BY_TEXT = {
+  /* v2.23 — 첫 대면 첫인상 3택 1 감상 선택 (g1_imp · k1_imp) */
+  '목소리가 좋다.': 'warm',
+  '어딘가 지쳐 보인다.': 'observe',
+  '솔직히, 조금 무섭다.': 'calm',
+  '선배 같다.': 'warm',
+  '상냥한데, 벽이 느껴진다.': 'observe',
+  '조금 더 알고 싶다.': 'observe',
   '오른쪽부터 끼고 시작할게요.': 'observe',
   '왼쪽부터 끼면 안 될까요?': 'calm',
   '아까 쓰던 순서대로 알려 주세요.': 'observe',

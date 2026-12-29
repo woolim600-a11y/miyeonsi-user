@@ -539,7 +539,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_22">
+<link rel="stylesheet" href="css/vn.css?v=v2_23">
 </head>
 <body>
 <div class="app">
@@ -744,6 +744,8 @@
         </div>
         <!-- v2.21 — 말의 방향 범례(선택지 말풍선 바로 위 아주 작은 한 줄) · 정답·호감도 힌트가 아니라 어조 구분 -->
         <div class="choice-legend" id="choiceLegend" role="note" aria-label="말의 방향 범례" hidden></div>
+        <!-- v2.23 — 선택지 조건 공용 툴팁 바: 버튼 안 툴팁이 위 선택지와 겹치던 문제를 없애기 위해 선택지 묶음 바로 위에 하나만 띄운다 -->
+        <div class="choice-cond-tip" id="choiceCondTip" role="note" aria-live="off" hidden></div>
         <div class="choices" id="vnChoices"></div>
         <div class="dialogue" id="dialogueBox">
           <div class="scene-progress" aria-hidden="true"><span class="sp-fill" id="sceneProgressFill"></span></div>
@@ -1276,7 +1278,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-hidden="true" tabindex="-1" hidden>
 
-<script type="module" src="js/audio.js?v=v2_22"></script>
-<script type="module" src="js/app.js?v=v2_22"></script>
+<script type="module" src="js/audio.js?v=v2_23"></script>
+<script type="module" src="js/app.js?v=v2_23"></script>
 </body>
 </html>

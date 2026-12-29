@@ -1663,8 +1663,8 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 }
 .tier-shift-banner.down .ts-truth b { color: #bcd2ff; }
 
-/* ③ 일반 선택지 조건 라벨(진심 고백 · 기억 체크) 기본 접힘 — 문장만 깔끔하게, ⓘ 호버·포커스·탭으로 툴팁 펼침
-   잠금·최종·엔딩 선택지의 조건(.cb-sub)은 기존 그대로 항상 표시. */
+/* v2.22 — 일반 선택지 조건 라벨은 기본 접힘. v2.23부터 보이는 툴팁은 공용 바(#choiceCondTip)로 띄우므로
+   버튼 안 .cb-cond는 접근성(aria-describedby) 문구 전용으로 항상 숨김(화면에는 안 그림). */
 .choice-btn .cb-main { min-width: 0; }
 .choice-btn .cb-tail { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .choice-btn .cb-cond {
@@ -1675,15 +1675,21 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   text-align: left; white-space: normal; word-break: keep-all; letter-spacing: -.01em;
   box-shadow: 0 10px 24px rgba(0,0,0,.4), 0 0 14px var(--accent-glow, rgba(92,184,245,.22));
 }
-.choice-btn:hover .cb-cond,
-.choice-btn:focus-visible .cb-cond,
-.choice-btn.cond-open .cb-cond { display: block; }
+/* v2.23 — ⓘ 조건 아이콘 대비 강화 (20차 라이브 관찰 ①): 밝은 선택지 버튼 위에서도 또렷하게 보이는
+   짙은 남색 글자(#0f1f38) + 밝은 원형 바탕(#f2f8ff) + 1.5px 진한 테두리 · WCAG AA 4.5:1 이상 */
 .choice-btn .cb-cond-ic {
-  display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px;
-  border-radius: 999px; border: 1px solid currentColor; font-size: 10px; font-weight: 800; line-height: 1;
-  opacity: .7; cursor: pointer; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+  border-radius: 999px; border: 1.5px solid #1b3052; background: #f2f8ff; color: #0f1f38;
+  font-size: 10.5px; font-weight: 900; line-height: 1; opacity: 1; cursor: pointer; flex: 0 0 auto;
+  box-shadow: 0 1px 2px rgba(0,0,0,.22);
+  transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
-.choice-btn.cond-open .cb-cond-ic { opacity: 1; }
+.choice-btn:hover .cb-cond-ic,
+.choice-btn:focus-visible .cb-cond-ic,
+.choice-btn.cond-open .cb-cond-ic {
+  background: #ffffff; border-color: #0f1f38; color: #0f1f38;
+  box-shadow: 0 0 0 2px var(--accent, #5cb8f5), 0 1px 2px rgba(0,0,0,.22);
+}
 
 @media (max-width: 480px) {
   .dialogue.is-beat .line-text { font-size: calc(16.5px * var(--vn-font-scale, 1)); padding-top: 12px; }
@@ -1691,8 +1697,57 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   .tier-shift-banner .ts-truth { font-size: 10.5px; line-height: 1.4; }
   .tier-shift-banner .ts-truth b { font-size: 10.5px; }
   .choice-btn .cb-cond { left: 8px; right: 8px; bottom: calc(100% + 6px); padding: 6px 9px; font-size: calc(11px * var(--vn-font-scale, 1)); }
-  .choice-btn .cb-cond-ic { width: 16px; height: 16px; font-size: 9.5px; }
+  .choice-btn .cb-cond-ic { width: 18px; height: 18px; font-size: 10.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .choice-btn .cb-cond { animation: none; }
+}
+
+/* ============================================================
+   v2.23 — ① "한 단어 컷" 대사 유형(더 큰 글자·박동) ② 조건 ⓘ 대비 강화 ③ 선택지 조건 공용 툴팁 바
+          ④ 첫 대면 3택 1 감상 선택(데이터·인터루드) — 20차 Wishkeeper's Bargain 이식 + 라이브 관찰 2건
+   ============================================================ */
+
+/* ① 한 단어 컷: 「톡.」 「딸깍.」 「두근.」처럼 한 단어짜리 컷 줄을 문장 컷(.is-cut)보다 한 단계 더 크게 끊어 보여 준다.
+   한 줄 컷(적대 대사 → 컷)이 아니라 대사 흐름 사이사이 박자를 만들 때 쓴다(한 박자 보여 주고 다음 줄로). */
+.dialogue.is-word { background: linear-gradient(160deg, rgba(8,16,34,.58), rgba(10,20,40,.44)); }
+.dialogue.is-word .line-text {
+  font-size: calc(26px * var(--vn-font-scale, 1)); letter-spacing: .14em; line-height: 1.35;
+  padding-top: 10px; min-height: 1.35em; text-shadow: 0 0 26px rgba(143,208,255,.42);
+  animation: wordCutIn .44s cubic-bezier(.22,.8,.36,1) both;
+}
+@keyframes wordCutIn {
+  0% { opacity: 0; transform: scale(.9); letter-spacing: .24em; }
+  46% { opacity: 1; transform: scale(1.045); letter-spacing: .14em; }
+  72% { transform: scale(.99); }
+  100% { opacity: 1; transform: none; letter-spacing: .14em; }
+}
+
+/* ③ 선택지 조건 공용 툴팁 바: 선택지 묶음 바로 위에 하나만 떠서 2번째 이후 선택지에서도 위 버튼을 가리지 않는다.
+   위치(top 여백)는 positionChoiceCondTip()이 #vnChoices 실측으로 맞춘다. 표시는 호버·포커스·ⓘ 탭(.cond-open). */
+.choice-cond-tip {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 7;
+  width: calc(100% - 24px); max-width: 760px;
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 11px; border-radius: 10px; pointer-events: none;
+  background: rgba(10,20,42,.96); border: 1px solid var(--box-border, rgba(255,255,255,.24));
+  color: #eef5ff; font-size: calc(11.5px * var(--vn-font-scale, 1)); font-weight: 700; line-height: 1.4;
+  text-align: left; white-space: normal; word-break: keep-all; letter-spacing: -.01em;
+  box-shadow: 0 10px 24px rgba(0,0,0,.4), 0 0 14px var(--accent-glow, rgba(92,184,245,.22));
+}
+.choice-cond-tip[hidden] { display: none; }
+.choice-cond-tip .cct-ic {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 999px; background: #f2f8ff; color: #0f1f38;
+  font-size: 9.5px; font-weight: 900; line-height: 1;
+}
+.choice-cond-tip .cct-text { flex: 1 1 auto; min-width: 0; }
+
+@media (max-width: 480px) {
+  .dialogue.is-word .line-text { font-size: calc(22px * var(--vn-font-scale, 1)); padding-top: 8px; }
+  .choice-cond-tip { width: calc(100% - 16px); padding: 6px 9px; font-size: calc(11px * var(--vn-font-scale, 1)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialogue.is-word .line-text { animation: none; }
+  .choice-btn .cb-cond-ic { transition: none; }
 }

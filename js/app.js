@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_22";
-import { HARU_STORY } from "./story-haru.js?v=v2_22";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_22";
-import { vnAudio } from "./audio.js?v=v2_22";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_22";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_22";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_22";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_22";
+} from "./defaults.js?v=v2_23";
+import { HARU_STORY } from "./story-haru.js?v=v2_23";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_23";
+import { vnAudio } from "./audio.js?v=v2_23";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_23";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_23";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_23";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_23";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -231,6 +231,40 @@ function isCutLine(line) {
   const t = String(line.text || '').trim();
   return line.who === '나레이터' && t.length > 0 && t.length <= 6;
 }
+/* v2.23 — "한 단어 컷" 판정(20차 Wishkeeper's Bargain 이식): 컷 줄 중 앞뒤 문장부호·줄표를 걷어낸 알맹이가
+   공백·쉼표 없는 한 단어(1~4자)인 줄. 예: 「톡.」 「철컥.」 「딸깍.」 「— 정적.」 「두근.」
+   두 단어 이상 문장 컷(「귀 끝이 붉다.」 「사각, 사각.」)와 구분해 더 큰 글자·박동 연출을 따로 입힌다. */
+function isWordCutLine(line) {
+  if (!isCutLine(line)) return false;
+  const t = String(line.text || '').trim().replace(/^[…—–\-]+/, '').replace(/[….,!?~·'"()「」]+$/, '').trim();
+  if (!t || /[\s,]/.test(t)) return false;
+  return t.length >= 1 && t.length <= 4;
+}
+/* v2.23 — 선택지 조건 공용 툴팁 바 (20차 라이브 v2.22 관찰 ②: 2번째 이후 선택지 호버 툴팁이 위 선택지 버튼과 겹침)
+   - 조건 문구(.cb-cond)는 접근성(aria-describedby)을 위해 버튼 안에 그대로 두고,
+     보이는 툴팁은 선택지 묶음 바로 위의 공용 바(#choiceCondTip) 하나로 모은다 → 어떤 선택지 위치에서도 다른 버튼을 가리지 않는다.
+   - 호버·포커스·ⓘ 탭(.cond-open)으로 뜨는 동작과 문구는 기존과 동일. */
+function choiceCondTipEl() { return document.getElementById('choiceCondTip'); }
+function positionChoiceCondTip() {
+  const tip = choiceCondTipEl(); const box = $('vnChoices');
+  const host = tip && tip.parentElement;
+  if (!tip || !box || !host) return;
+  const hr = host.getBoundingClientRect(), cr = box.getBoundingClientRect();
+  if (!hr.height || !cr.height) return;
+  tip.style.bottom = `${Math.max(0, Math.round(hr.bottom - cr.top + 9))}px`;
+}
+function hideChoiceCondTip() {
+  const tip = choiceCondTipEl();
+  if (!tip) return;
+  tip.hidden = true; tip.textContent = ''; tip.style.bottom = '';
+}
+function showChoiceCondTip(cond) {
+  const tip = choiceCondTipEl();
+  if (!tip || !cond) return;
+  tip.innerHTML = `<span class="cct-ic" aria-hidden="true">ⓘ</span><span class="cct-text">${esc(cond)}</span>`;
+  tip.hidden = false;
+  positionChoiceCondTip();
+}
 /* v2.17 — 선택 반응(react) 연속 줄에서 선택 직후 지정한 교복 표정(expr)을 다음 줄까지 이어 간다 */
 function reactExprAt(lines, idx) {
   if (!Array.isArray(lines)) return '';
@@ -346,8 +380,11 @@ function buildSceneMeta(story) {
   const seen = new Set();
   let cur = story.start;
   while (cur && scenes[cur] && !seen.has(cur)) {
-    seen.add(cur); mainPath.push(cur);
+    seen.add(cur);
     const sc = scenes[cur];
+    // v2.23 — 첫인상 감상 선택 인터루드(sc.interlude)는 본편 파트 번호를 차지하지 않고 통과만 한다
+    //         (직전 파트에 b를 붙인 보조 라벨 「G1-1b」로 매김 → 기존 G1-2~G1-4 라벨 유지)
+    if (!sc.interlude) mainPath.push(cur);
     let nxt = sc.next || null;
     if (!nxt && Array.isArray(sc.choices)) {
       const ch = sc.choices.find(x => x.next) || null;
@@ -687,6 +724,7 @@ function chapterGroupsOf(cid) {
   info.seq.forEach(id => {
     const sc = story.scenes[id];
     if (!sc) return;
+    if (sc.interlude) return; // v2.23 — 감상 선택 인터루드는 챕터 맵·완료 판정 수에서 제외(기존 기록과 호환)
     const key = sc.ch || `Ch.${sc.day || 1}`;
     let g = map.get(key);
     if (!g) {
@@ -4112,7 +4150,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_22" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_23" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4282,6 +4320,7 @@ function applyPersonaAccent(charId) {
 function renderStory(c) {
   // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
   if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
+  hideChoiceCondTip(); // v2.23 — 장면이 바뀌면 이전 화면의 선택지 조건 툴팁 바 정리(정지 컷 분기 포함)
   applyPersonaAccent(c.id); // v2.16 — 루트 기본 퍼스널컬러 (아래에서 화자에 맞춰 다시 덮어쓴다)
   const endEl = $('endingContainer');
   $('vnSprite').alt = c.name || '';
@@ -4509,6 +4548,8 @@ function renderStory(c) {
   dbox.classList.toggle('is-silence', !!sil && sil.kind !== 'react');
   // v2.17 — "한 줄 컷" 내레이션(14차 이식 아이디어): line.cut 또는 6자 이하 나레이터 한 줄(「톡.」 등)
   dbox.classList.toggle('is-cut', (!sil || sil.kind === 'react') && isCutLine(line));
+  // v2.23 — "한 단어 컷": 한 단어짜리 컷 줄은 더 큰 글자·박동 연출(.is-word)
+  dbox.classList.toggle('is-word', (!sil || sil.kind === 'react') && isWordCutLine(line));
   dbox.classList.remove('is-drafting', 'is-beat');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
@@ -4593,7 +4634,13 @@ function renderStory(c) {
           const open = !btn.classList.contains('cond-open');
           Array.prototype.slice.call(choiceBox.querySelectorAll('.choice-btn.cond-open')).forEach(b => b.classList.remove('cond-open'));
           btn.classList.toggle('cond-open', open);
+          if (open) showChoiceCondTip(cond); else hideChoiceCondTip();
         });
+        // v2.23 — 조건 툴팁을 선택지 묶음 바로 위 공용 바(#choiceCondTip)로 띄운다 — 2번째 이후 선택지에서도 위 버튼을 가리지 않는다
+        btn.addEventListener('mouseenter', () => showChoiceCondTip(cond));
+        btn.addEventListener('mouseleave', () => { if (!btn.classList.contains('cond-open')) hideChoiceCondTip(); });
+        btn.addEventListener('focus', () => showChoiceCondTip(cond));
+        btn.addEventListener('blur', () => { if (!btn.classList.contains('cond-open')) hideChoiceCondTip(); });
       }
       btn.addEventListener('pointerenter', () => { if (!disabled) vnAudio.playSfx('hover'); });
       choiceBox.appendChild(btn);
