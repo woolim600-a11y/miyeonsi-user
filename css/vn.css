@@ -1939,7 +1939,7 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   transform: rotate(1.2deg); transform-origin: right bottom;
   pointer-events: none; white-space: nowrap;
 }
-.memory-stamp::before { content: "◈"; margin-right: 5px; font-size: 9px; opacity: .85; letter-spacing: 0; }
+.vn-stage.memory-scene .memory-stamp::before { content: "◈"; margin-right: 5px; font-size: 9px; opacity: .85; letter-spacing: 0; }
 .memory-stamp[hidden] { display: none; }
 .vn-stage.ui-hidden .memory-stamp { opacity: 0; }
 
