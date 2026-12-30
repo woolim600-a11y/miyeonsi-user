@@ -236,9 +236,14 @@ function preloadCharExprs(cid) {
   _preloadedExpr.add(cid);
   Object.values(cf.expr).forEach(s => { const im = new Image(); im.src = s; });
 }
-/* v2.26 — 기억 회상 씬 시점 스탬프(예: '3년 전 · 10월 31일') — 장면 memory 필드가 있을 때만 세피아 회상 모드 */
+/* v2.26 · v2.30 주석 정리 — `memory`라는 이름은 코드에서 서로 다른 세 뜻으로 쓰인다(이름만 같고 데이터·저장 키는 그대로, v2.30은 주석만 정리):
+     ① 장면 `sc.memory`        — 회상 시점 스탬프 문자열(예: '3년 전 · 10월 31일') · 이 함수가 읽는 값 · v2.26 세피아 사진 모드 트리거
+     ② 선택지 `ch.memory`      — 기억 체크(sc.memoryCheck) 선택지의 정답 표시 'correct' | 'wrong' · choiceIsRight()·renderChoices()·sceneChoices()
+     ③ 진행 플래그 `p.flags.memory` — 마지막 기억 체크 결과를 남기는 저장 키('correct' | 'wrong' | null) · 세이브 스키마의 일부라 키명 변경 금지
+     (+ DOM 장식 속성 `stageEl.dataset.memory` = ①의 스탬프 사본 · 저장 데이터 아님) */
 function memoryStampOf(sc) {
   if (!sc || typeof sc !== 'object') return '';
+  // ① 장면 전용 sc.memory(회상 시점 문자열)만 읽는다 — ②·③과 혼동 금지
   return typeof sc.memory === 'string' ? sc.memory.trim() : '';
 }
 /* v2.26 — 지문/속마음(괄호 독백) 줄 판정: 주인공 '나'의 괄호로만 감싼 줄은 이름표를 숨기고 이탤릭 서술로 보여 준다 */
@@ -3310,7 +3315,7 @@ function choiceCrystalEnabled() { return vnSettings.choiceCrystal !== false; }
 function choiceIsRight(ch, p) {
   if (!ch || typeof ch !== 'object') return false;
   if (ch.kind === 'confess') return (Number(p && p.aff) || 0) >= 60; // 호감도 60 이상 진심 고백만 성공 분기
-  if (ch.memory === 'correct') return true;
+  if (ch.memory === 'correct') return true; // ② 선택지 ch.memory — 기억 체크 정답 표시(장면 sc.memory·진행 플래그와 별개)
   if (ch.clue) return true;
   if (ch.flag) return true;
   return false;
@@ -3746,7 +3751,8 @@ function handleChoice(c, sc, scId, ch) {
     // TRUE 엔딩 조건 플래그 (수신기를 끈다 / 반송 메모를 남긴다)
     if (ch.flag) p.flags[ch.flag] = true;
     if (sc.memoryCheck) {
-      p.flags.memory = ch.memory || null;
+      // ③ 진행 플래그(저장 키) p.flags.memory — 이 장면의 기억 체크 결과('correct'|'wrong'). 세이브 스키마 키명이라 바꾸지 않는다.
+      p.flags.memory = ch.memory || null; // ② 선택지 ch.memory('correct'|'wrong')를 그대로 옮겨 적음
       if (ch.memory === 'correct') {
         applyAff(p, ch.aff || 18);
         p.flags.memoryOk = true;
@@ -4466,12 +4472,12 @@ function renderStory(c) {
   if ($('vnBg').dataset.src !== sceneBg) { $('vnBg').src = sceneBg; $('vnBg').dataset.src = sceneBg; }
   const stageEl = $('stageBox');
   const toneCls = toneClassOf(sc);
-  // v2.26 — 기억 회상 세피아 사진 모드: 회상 씬(sc.memory)에만 무대 세피아 톤 + 시점 스탬프 배지
+  // v2.26 — 기억 회상 세피아 사진 모드: 회상 씬의 sc.memory(시점 스탬프 문자열 — 선택지 ch.memory와 별개)에만 무대 세피아 톤 + 시점 스탬프 배지
   const memStamp = memoryStampOf(sc);
   if (stageEl) {
     stageEl.className = `vn-stage char-${c.id} mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${toneCls}${memStamp ? ' memory-scene' : ''}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
     stageEl.dataset.tone = toneCls ? sc.tone : '';
-    stageEl.dataset.memory = memStamp;
+    stageEl.dataset.memory = memStamp; // DOM 장식 속성(① 스탬프 사본) — 저장되지 않는다
   }
   const memStampEl = $('memoryStamp');
   if (memStampEl) { memStampEl.hidden = !memStamp; memStampEl.textContent = memStamp; }
@@ -4754,6 +4760,7 @@ function renderStory(c) {
       } else if (ch.kind === 'friend') {
         cls += ' final-no'; yn = '<span class="cb-yn cb-yn-no" aria-hidden="true">NO</span>';
       } else if (ch.memory) {
+        // ② 선택지 ch.memory('correct'|'wrong') — 기억 체크 보기 표시(장면 sc.memory와 이름만 같고 별개 · v2.27.2부터 정답 문구는 선택 전에 노출하지 않는다)
         cond = (sc.memoryCheck && sc.deduce && deduced(c.id, sc.deduce) && ch.memory === 'correct')
           ? (sc.evidence || '📓 확정 — 관찰 노트의 근거를 보며 고를 수 있어요')
           : '기억 체크 — 틀리면 호감도 0';
@@ -4855,6 +4862,7 @@ function renderStory(c) {
     startTyping(line.text || '', () => { const cb = $('vnChoices'); if (cb) cb.classList.remove('pending'); resumeChoiceTimer(); }, draftLine, draftKey);
   }
   $('dialogueBox').onclick = () => { advanceStory(); };
+  scheduleImmersionIdle(); // v2.30 — 새 줄·장면이 그려질 때마다 3초 미조작 타이머를 다시 시작(선택지·모달 등 있으면 켜지 않음)
 }
 
 /* ---------- VN 연출 헬퍼 (타이핑 · AUTO · SKIP · LOG · 메뉴) ---------- */
@@ -4896,6 +4904,39 @@ function choiceTimerBlocked() {
   if ($('vnEndCardBack')?.classList.contains('open')) return true;
   if ($('vnDrawer')?.classList.contains('open')) return true;
   return false;
+}
+/* ---------- v2.30 — 3초 미조작 몰입 모드 (26차 『Morningbelle』 $0 이식) ----------
+   플레이 화면에서 3초 동안 입력(터치·마우스 이동·클릭·키·휠)이 없으면 상단 HUD를 은은하게 옅게(.30) 만들어
+   장면(배경·스프라이트·대사)에 시선이 머물게 한다. 화면 터치·이동·클릭 시 즉시 원래대로 복귀하고 3초 타이머를 다시 시작.
+   - 선택지 표시 중 · HIDE(ui-hidden) · 모달/드로어 열림 · 탭 비활성 · 엔딩 화면 · prefers-reduced-motion에서는 켜지지 않는다.
+   - 하단 대사창·선택지·컨트롤 바는 옅어지지 않는다(읽기·조작 필수 UI). 신규 이미지 0 · HUD 버튼 추가 0. */
+const VN_IDLE_MS = 3000;
+let vnIdleTimer = null;
+function immersionIdleBlocked() {
+  if (currentView !== 'play') return true;
+  if (vnUiHidden) return true;
+  if (choiceTimerBlocked()) return true; // 탭 비활성·모달·드로어·기타 오버레이 열림
+  const box = $('vnChoices'); if (box && box.children.length) return true; // 선택지 노출 중에는 옅어지지 않는다
+  const stage = $('stageBox'); if (stage && stage.classList.contains('is-ended')) return true;
+  return false;
+}
+function clearImmersionIdle() {
+  if (vnIdleTimer) { clearTimeout(vnIdleTimer); vnIdleTimer = null; }
+  $('stageBox')?.classList.remove('immersion-idle');
+}
+function scheduleImmersionIdle() {
+  clearImmersionIdle();
+  if (!vnDraftMotionOk()) return; // prefers-reduced-motion: 자동 페이드 없음
+  if (immersionIdleBlocked()) return;
+  vnIdleTimer = setTimeout(() => {
+    vnIdleTimer = null;
+    if (immersionIdleBlocked()) return;
+    $('stageBox')?.classList.add('immersion-idle');
+  }, VN_IDLE_MS);
+}
+function wakeImmersionIdle() {
+  if (currentView !== 'play') return;
+  scheduleImmersionIdle(); // 클래스 제거 + 3초 타이머 재시작
 }
 function activeChoiceTimerKey() {
   if (currentView !== 'play') return '';
@@ -5116,6 +5157,7 @@ function sceneChoices(sc, cid = activeCharId) {
   else list = sc.choices || [];
   list = Array.isArray(list) ? list.slice() : [];
   if (sc.memoryCheck && sc.deduce && deduced(cid, sc.deduce)) {
+    // ② 선택지 ch.memory === 'correct' — 확정한 기억 체크는 정답 보기 1개 + 오답 보기 1개(2지)로 줄인다
     const okc = list.filter(x => x.memory === 'correct');
     const bad = list.filter(x => x.memory !== 'correct');
     list = [...okc, ...bad.slice(0, 1)];
@@ -5332,6 +5374,23 @@ function typeFinalLine(el, dbox) {
   let i = 0;
   // 타이핑 속도 — 통합 설정(⚙)의 텍스트 속도 슬라이더로 조절 (v2.15 기본 10 = 33ms = 이전 기준 40% 속도)
   const TYPING_MS = typingIntervalMs();
+  // v2.30 — 비트 컷 리듬(26차 『Morningbelle』 $0 이식): 한 단어 컷(.is-word)·한 줄 컷(.is-cut)은 반 박자 들었다가
+  //   조금 느린 박자로 찍는다(한 단어 140ms 뒤 50ms/자 · 한 줄 80ms 뒤 41ms/자 — 총 지연 0.4초 안쪽).
+  //   타이핑 중 클릭·키를 누르면 advanceStory가 즉시 완성(finishTyping) · prefers-reduced-motion에서는 기존과 동일.
+  const wordCut = !!(dbox && dbox.classList.contains('is-word'));
+  const lineCut = wordCut || !!(dbox && dbox.classList.contains('is-cut'));
+  if (lineCut && vnDraftMotionOk()) {
+    const step = wordCut ? Math.max(46, Math.round(TYPING_MS * 1.5)) : Math.max(40, Math.round(TYPING_MS * 1.25));
+    const lead = wordCut ? 140 : 80;
+    let waited = 0;
+    vnTyping = setInterval(() => {
+      if (waited < lead) { waited += step; return; }
+      i += 1;
+      if (i >= vnFullText.length) { finishTyping(); return; }
+      el.textContent = vnFullText.slice(0, i);
+    }, step);
+    return;
+  }
   vnTyping = setInterval(() => {
     i += 1;
     if (i >= vnFullText.length) { finishTyping(); return; }
@@ -5486,7 +5545,12 @@ function advanceStory() {
   const p = ensureProg(c.id); if (p.ended) return;
   const sc = storyOf(c.id).scenes[p.scene]; if (!sc) return;
   // 타이핑 중에는 클릭/탭/스페이스로 즉시 완성하지 않음 — 자연 완료를 기다렸다가 다음 줄로
-  if (!vnTypingDone) return;
+  if (!vnTypingDone) {
+    // v2.30 예외 — 비트 컷(.is-cut·.is-word)의 짧은 리듬 타이핑은 클릭/키로 즉시 완성한다(다음 줄로 넘어가지는 않음)
+    const db = $('dialogueBox');
+    if (db && (db.classList.contains('is-cut') || db.classList.contains('is-word'))) finishTyping();
+    return;
+  }
   // v2.21 — 한 박자 침묵 컷 「…」 중에 한 번 더 클릭/키를 누르면 기다리지 않고 바로 첫 반응 줄로 통과
   if (vnChoiceBeat) { finishChoiceBeat(); return; }
   // v2.24 — 말풍선 누적 고백 컷: 아직 말풍선이 남았으면 다음 한 칸만 더 쌓고 멈춘다(진행·호감도 변화 없음)
@@ -5604,6 +5668,7 @@ function resetVnTransient() {
   setVnDrawerA11y(false); // v2.19 — 화면 이탈·초기화 시에도 닫힘 접근성 상태(aria-hidden·inert)를 다시 적용
   vnDrawerReturnFocus = null;
   $('stageBox')?.classList.remove('ui-hidden');
+  clearImmersionIdle(); // v2.30 — 화면 이탈·초기화 시 몰입 모드 타이머·클래스 정리
   syncVnControls();
 }
 
@@ -6311,8 +6376,16 @@ $('setSmartSkip')?.addEventListener('click', () => { vnSettings.smartSkip = !(vn
 $('setChoiceCrystal')?.addEventListener('click', () => { vnSettings.choiceCrystal = !(vnSettings.choiceCrystal !== false); onVnSettingsChanged(); toast(vnSettings.choiceCrystal ? '✦ 선택 결과 크리스탈 ON — TRUE에 한 걸음 가까워지는 선택 뒤에 크리스탈이 반짝여요.' : '✦ 선택 결과 크리스탈 OFF — 표시 없이 플레이해요.'); });
 $('setResetBtn')?.addEventListener('click', () => { vnSettings = { ...VN_SETTINGS_DEFAULT }; onVnSettingsChanged(); toast('설정을 기본값으로 되돌렸어요.'); });
 $('saveImportFile')?.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; try { e.target.value = ''; } catch {} handleSaveImportFile(f); });
-$('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); };
-$('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); resumeChoiceTimer(); };
+$('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); clearImmersionIdle(); }; // v2.30 — HIDE 중엔 몰입 모드 정지
+$('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); resumeChoiceTimer(); scheduleImmersionIdle(); };
+/* v2.30 — 몰입 모드 입력 감지: 터치·마우스 이동·클릭·키·휠이 들어오면 즉시 복귀(옅어지기 전이면 3초 타이머 재시작) */
+['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel', 'touchstart'].forEach((ev) => {
+  window.addEventListener(ev, () => { if (currentView === 'play') wakeImmersionIdle(); }, { passive: true });
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearImmersionIdle();
+  else if (currentView === 'play') scheduleImmersionIdle();
+});
 $('btnBgm').onclick = () => { const on = vnAudio.toggleBgm(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); };
 $('btnSfx').onclick = () => { const on = vnAudio.toggleSfx(); if (on && vnSettings.muted) { vnSettings.muted = false; onVnSettingsChanged(); } syncVnControls(); };
 /* v2.15 — ≡ 메뉴(드로어) 안 BGM·SFX 토글 (하단 컨트롤 바와 같은 동작) */

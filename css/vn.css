@@ -380,12 +380,16 @@
 .choice-btn:hover::after { border-color: var(--accent, #5cb8f5); background: rgba(246, 251, 255, .9); }
 .choice-btn:active { transform: translateY(0) scale(.985); box-shadow: 0 4px 12px rgba(0,0,0,.28), 0 0 0 1.5px var(--accent, #5cb8f5); }
 .choice-btn:focus-visible { outline: 2px solid var(--accent, #5cb8f5); outline-offset: 2px; }
-.choice-btn.locked { opacity: .62; background: rgba(228,235,246,.7); color: #5b6a82; cursor: not-allowed; }
-.choice-btn.locked::after { background: rgba(228,235,246,.7); border-color: rgba(120,140,170,.45); }
 .choice-btn.gold { background: linear-gradient(135deg, rgba(255,246,220,.94), rgba(255,255,255,.85)); border-color: #f2d48a; color: #7a5400; }
 .choice-btn.gold::after { background: rgba(255, 250, 238, .9); border-color: #f2d48a; }
 .choice-btn.special { background: linear-gradient(135deg, rgba(255,240,247,.94), rgba(234,246,255,.9)); border-color: #f486b0; color: #c43d74; }
 .choice-btn.special::after { background: rgba(250, 244, 252, .9); border-color: #f486b0; }
+/* v2.30 — 잠금 선택지 배경 불투명도 보강: 예전 opacity .62 + rgba(…,.7) 이중 반투명이라 뒤 캐릭터 스프라이트(손)가 비쳐 보였다.
+   버튼 전체 opacity 대신 거의 불투명한 회색 바탕(.97~.98)으로 잠금 톤을 유지하고 글자만 차분하게 낮춘다(가독성 확보 · 다른 선택지와 조화).
+   잠금 우선을 위해 gold·special 뒤에 선언([코인 100] money=gold+locked 등) · 인라인 스타일의 .choice-btn.locked opacity 0.72도 opacity: 1로 덮어쓴다. */
+.choice-btn.locked { opacity: 1; background: linear-gradient(135deg, rgba(233,239,248,.98), rgba(216,226,241,.97)); color: #4d5c74; cursor: not-allowed; box-shadow: 0 8px 22px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.6); }
+.choice-btn.locked::after { background: rgba(226,234,245,.97); border-color: rgba(120,140,170,.45); }
+.choice-btn.locked .cb-sub { color: #54637b; }
 .choice-btn .cb-sub { display: block; font-size: calc(11.5px * var(--vn-font-scale, 1)); font-weight: 700; color: #63738c; margin-top: 2px; line-height: 1.35; }
 
 /* 글래스 대사창 */
@@ -617,6 +621,12 @@
 .vn-stage.ui-hidden .scene-transition { opacity: 0; pointer-events: none; }
 .vn-stage.ui-hidden .vn-unhide { display: grid; place-items: center; }
 .vn-hud, .vn-bottom, .hidden-banner { transition: opacity .25s ease; }
+/* v2.30 — 3초 미조작 몰입 모드(26차 『Morningbelle』 $0 이식): 플레이 화면에서 3초 동안 입력이 없으면 상단 HUD를 은은하게 옅게(.30) 만든다.
+   입력(터치·이동·클릭·키)이 들어오면 JS(scheduleImmersionIdle)가 즉시 클래스를 걷는다. 하단 대사·선택지·컨트롤은 그대로(읽기·조작 필수 UI). */
+.vn-stage.immersion-idle:not(.ui-hidden) .vn-hud { opacity: .3; }
+@media (prefers-reduced-motion: reduce) {
+  .vn-stage.immersion-idle .vn-hud { opacity: 1; }
+}
 
 /* 메뉴 드로어 */
 .vn-drawer-scrim {
@@ -1534,9 +1544,13 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 .vn-stage .choice-btn:hover::after { border-color: var(--accent); }
 .vn-stage .choice-btn.locked { border-color: rgba(255,255,255,.35); }
 .vn-stage .choice-btn.locked > span:last-child { color: inherit; }
-.vn-stage .choice-btn.locked:hover { transform: none; background: rgba(228,235,246,.7); box-shadow: 0 10px 26px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.7); }
+.vn-stage .choice-btn.locked:hover { transform: none; background: linear-gradient(135deg, rgba(233,239,248,.98), rgba(216,226,241,.97)); box-shadow: 0 8px 22px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.6); }
 .vn-stage .choice-btn.gold { border-color: var(--box-border); }
 .vn-stage .choice-btn.special { border-color: var(--accent); }
+/* v2.30 — 잠금 선택지가 gold·special 테두리보다 우선하도록 뒤에 선언(잠금 톤 유지) */
+.vn-stage .choice-btn.locked,
+.vn-stage .choice-btn.gold.locked,
+.vn-stage .choice-btn.special.locked { border-color: rgba(255,255,255,.35); }
 
 /* 드로어(≡ 메뉴) 포인트 */
 .vn-stage .vn-icon-btn:hover { border-color: var(--accent); box-shadow: 0 0 14px var(--accent-glow); }
