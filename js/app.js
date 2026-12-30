@@ -18,18 +18,18 @@ import {
 import {
   BRAND, DEFAULT_SLATES, PACKS, DEFAULT_SETTINGS, DEFAULT_CHARS, emptyUnlocks, calcVoiceCost, safeTitle,
   MBTI_LIST, HARU_MBTI, KYODOL_MBTI, charMbtiOf, compatOf, ENDINGS, KYODOL_ENDINGS, endingById, CARDS, KYODOL_CARDS, cardById, CARD_TIERS,
-  LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, KYODOL_TOUCH_REACTIONS, KYODOL_LIPSYNC_CLIPS, KYODOL_PROFILE, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
+  LIMITED_NOTICE, VOICE_CLIPS, KYODOL_VOICE_CLIPS, KYODOL_TOUCH_REACTIONS, KYODOL_LIPSYNC_CLIPS, ALL_VOICE_CLIPS, voiceClipById, GOODS_ITEMS, GOODS_THRESHOLDS, GOODS_THRESHOLDS_NOTE, DLC_ITEMS,
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_26";
-import { HARU_STORY } from "./story-haru.js?v=v2_26";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_26";
-import { vnAudio } from "./audio.js?v=v2_26";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_26";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_26";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_26";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_26";
+} from "./defaults.js?v=v2_27";
+import { HARU_STORY } from "./story-haru.js?v=v2_27";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_27";
+import { vnAudio } from "./audio.js?v=v2_27";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_27";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_27";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_27";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_27";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -136,8 +136,8 @@ function collectionCid() {
 
 /* ---------- 유틸 ---------- */
 /* 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
-const GEUKYA_V = 'geukya5';
-const KYODOL_V = 'kyodol8'; // v2.14 — 새 기준 일러스트 기반 교복 표정 6종 교체
+const GEUKYA_V = 'geukya6'; // v2.27 — 신규 2인 화풍(쿄돌 원화 기준 톤) 교복 표정 세트 전면 교체
+const KYODOL_V = 'kyodol9'; // v2.27 — 신규 2인 화풍 교복 표정 세트 전면 교체
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
   return u
@@ -381,7 +381,7 @@ const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
 
 /* ---------- 장면 배경 매핑 (캐릭터 기본 배경 normalBg·rooftopBg 외 추가 배경 키) ---------- */
 const BG_EXTRA = {
-  convenience: 'assets/bg-convenience.png?v=geukya5',   // 극야 편의점 장면(야간)
+  convenience: 'assets/bg-convenience.png?v=geukya6',   // 극야 편의점 장면(야간)
   store: 'assets/bg-store-day.png?v=kyodol7',           // 쿄돌 점심시간 매점(낮)
   gate: 'assets/bg-autumn-gate.png?v=kyodol7',          // 쿄돌 교문 앞(가을 노을)
   festival: 'assets/bg-festival-autumn.png?v=kyodol7',  // 쿄돌 축제 전야 교정(가을)
@@ -4243,40 +4243,14 @@ function renderCharGrid() {
         <div class="char-name-row"><h3 class="char-name">${esc(c.name)}</h3><span class="char-role">${esc(cc.role || routeMetaOf(c.id).sub)}</span></div>
         <p class="char-desc">${esc(cc.description)}</p>
         <div class="char-quote">"${esc(cc.quote)}"</div>
-        ${c.id === 'kyodol' ? '<button class="char-profile-btn" data-profile="kyodol" type="button">🍁 프로필 · 설정 보기</button>' : ''}
         <button class="char-cta">${unlocked ? '이야기 이어가기 ▶' : `슬레이트 ${c.entryCost ?? 1}개로 입장하기`}</button>
       </div>`;
-    const pbtn = card.querySelector('[data-profile]');
-    if (pbtn) pbtn.addEventListener('click', (e) => { e.stopPropagation(); openCharProfile(c.id); });
     card.addEventListener('click', () => { activeCharId = c.id; startStoryFromHome(); });
     grid.appendChild(card);
   });
 }
 
-/* ---------- v2.14 — 쿄돌 프로필 · 설정 시트 (기획 시트 반영) ---------- */
-function openCharProfile(cid) {
-  if (cid !== 'kyodol') return;
-  const c = getChar('kyodol') || { name: '쿄돌' };
-  const p = KYODOL_PROFILE;
-  const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
-  const html = `
-    <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_26" alt="쿄돌 새 기준 일러스트">
-      <div class="cp-note">${esc(p.note)}</div>
-      <div class="cp-grid">
-        <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
-        <div class="cp-row"><span>MBTI</span><b>${esc(p.mbti)}</b></div>
-        <div class="cp-row"><span>분위기</span><b>${esc(p.vibe)}</b></div>
-        <div class="cp-row"><span>말투</span><b>${esc(p.speech)}</b></div>
-        <div class="cp-row"><span>성격</span><b>${esc(p.personality)}</b></div>
-        <div class="cp-row"><span>아이템</span><b>${esc(p.item)}</b></div>
-      </div>
-      <div class="cp-block"><h4>TMI 3</h4><ol>${li(p.tmi)}</ol></div>
-      <div class="cp-block"><h4>좋아함</h4><ul>${li(p.likes)}</ul></div>
-      <div class="cp-block"><h4>싫어함</h4><ul>${li(p.dislikes)}</ul></div>
-    </div>`;
-  showSheet(`🍁 ${c.name || '쿄돌'} 프로필`, html);
-}
+/* v2.27 — 쿄돌 프로필 · 설정 시트 팝업 제거. 설정 요소(렌즈·사탕·노래방·좋아함/싫어함·말투·성격 등)는 story-kyodol.js·pov.js 대사·속마음·지문으로 흡수 */
 
 /* ---------- v2.9 홈 클리어 누적 보드 (백로그 #65 · Cinderella Phenomenon / Butterfly Soup) ----------
    라우트별 초상(기존 교복 표정 컷 재사용)·누적 클리어 횟수(meta.clears)·엔딩 랭크 배지(TRUE/GOOD/히든/노말/배드)를 홈에 모아 보여 준다.
