@@ -139,36 +139,36 @@ export const EPILOGUE_ENDINGS = [
 
 /* ---------- 일러스트 등급 카드 컬렉션 (노말 5 · 에픽 4 · 레전더리 3) ---------- */
 export const CARDS = [
-  { id: 'n1', tier: '노말', name: '첫 만남', src: 'assets/dj-haru-normal.png?v=geukya6', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
-  { id: 'n2', tier: '노말', name: '복도의 아침', src: 'assets/dj-haru-normal.png?v=geukya6', fx: 'fx-morning', hint: '기억 체크(복숭아)를 성공하면' },
-  { id: 'n3', tier: '노말', name: '티타임 브레이크', src: 'assets/dj-haru-normal.png?v=geukya6', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
-  { id: 'n4', tier: '노말', name: '비밀 메모', src: 'assets/dj-haru-normal.png?v=geukya6', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
-  { id: 'n5', tier: '노말', name: '흐린 날의 스튜디오', src: 'assets/dj-haru-normal.png?v=geukya6', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
-  { id: 'e1', tier: '에픽', name: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png?v=geukya6', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
-  { id: 'e2', tier: '에픽', name: '밤 10시 주파수', src: 'assets/dj-haru-secret.png?v=geukya6', fx: 'fx-night', hint: '엔딩 확률 획득' },
-  { id: 'e3', tier: '에픽', name: '약속의 옥상', src: 'assets/dj-haru-secret.png?v=geukya6', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
-  { id: 'e4', tier: '에픽', name: '빗소리 스튜디오', src: 'assets/dj-haru-secret.png?v=geukya6', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
-  { id: 'l1', tier: '레전더리', name: '주파수 너머', src: 'assets/dj-haru-secret.png?v=geukya6', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
-  { id: 'l2', tier: '레전더리', name: '비밀 주파수 · 히든', src: 'assets/dj-haru-secret.png?v=geukya6', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
-  { id: 'l3', tier: '레전더리', name: '한정 · 겨울 스튜디오', src: 'assets/dj-haru-secret.png?v=geukya6', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
+  { id: 'n1', tier: '노말', name: '첫 만남', src: 'assets/dj-haru-normal.webp?v=geukya7', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
+  { id: 'n2', tier: '노말', name: '복도의 아침', src: 'assets/dj-haru-normal.webp?v=geukya7', fx: 'fx-morning', hint: '기억 체크(복숭아)를 성공하면' },
+  { id: 'n3', tier: '노말', name: '티타임 브레이크', src: 'assets/dj-haru-normal.webp?v=geukya7', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
+  { id: 'n4', tier: '노말', name: '비밀 메모', src: 'assets/dj-haru-normal.webp?v=geukya7', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
+  { id: 'n5', tier: '노말', name: '흐린 날의 스튜디오', src: 'assets/dj-haru-normal.webp?v=geukya7', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
+  { id: 'e1', tier: '에픽', name: '노을빛 헤드폰', src: 'assets/dj-haru-secret.webp?v=geukya7', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
+  { id: 'e2', tier: '에픽', name: '밤 10시 주파수', src: 'assets/dj-haru-secret.webp?v=geukya7', fx: 'fx-night', hint: '엔딩 확률 획득' },
+  { id: 'e3', tier: '에픽', name: '약속의 옥상', src: 'assets/dj-haru-secret.webp?v=geukya7', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
+  { id: 'e4', tier: '에픽', name: '빗소리 스튜디오', src: 'assets/dj-haru-secret.webp?v=geukya7', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
+  { id: 'l1', tier: '레전더리', name: '주파수 너머', src: 'assets/dj-haru-secret.webp?v=geukya7', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
+  { id: 'l2', tier: '레전더리', name: '비밀 주파수 · 히든', src: 'assets/dj-haru-secret.webp?v=geukya7', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
+  { id: 'l3', tier: '레전더리', name: '한정 · 겨울 스튜디오', src: 'assets/dj-haru-secret.webp?v=geukya7', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
 ];
 export const CARD_TIERS = ['노말', '에픽', '레전더리'];
 export function cardById(id) { return CARDS.find(c => c.id === id) || KYODOL_CARDS.find(c => c.id === id) || null; }
 
 /* ---------- 쿄돌 일러스트 카드 컬렉션 (노말 5 · 에픽 4 · 레전더리 3) — id k_ 접두사 ---------- */
 export const KYODOL_CARDS = [
-  { id: 'k_n1', tier: '노말', name: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol9', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
-  { id: 'k_n2', tier: '노말', name: '도서관의 오후', src: 'assets/kyodol-smile.png?v=kyodol9', fx: 'fx-morning', hint: '기억 체크(귤)를 성공하면' },
-  { id: 'k_n3', tier: '노말', name: '커피 한 잔의 온기', src: 'assets/kyodol-smile.png?v=kyodol9', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
-  { id: 'k_n4', tier: '노말', name: '책갈피 속 메모', src: 'assets/kyodol-default.png?v=kyodol9', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
-  { id: 'k_n5', tier: '노말', name: '흐린 날의 도서관', src: 'assets/kyodol-pout.png?v=kyodol9', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
-  { id: 'k_e1', tier: '에픽', name: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol9', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
-  { id: 'k_e2', tier: '에픽', name: '해 질 녘의 옥상', src: 'assets/kyodol-strict.png?v=kyodol9', fx: 'fx-night', hint: '엔딩 확률 획득' },
-  { id: 'k_e3', tier: '에픽', name: '약속의 책장', src: 'assets/kyodol-smile.png?v=kyodol9', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
-  { id: 'k_e4', tier: '에픽', name: '비 오는 창가 자리', src: 'assets/kyodol-pout.png?v=kyodol9', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
-  { id: 'k_l1', tier: '레전더리', name: '가을 끝의 약속', src: 'assets/kyodol-blush.png?v=kyodol9', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
-  { id: 'k_l2', tier: '레전더리', name: '비밀 책갈피 · 히든', src: 'assets/kyodol-blush.png?v=kyodol9', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
-  { id: 'k_l3', tier: '레전더리', name: '한정 · 첫눈 오는 도서관', src: 'assets/kyodol-strict.png?v=kyodol9', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
+  { id: 'k_n1', tier: '노말', name: '첫 만남', src: 'assets/kyodol-default.webp?v=kyodol10', fx: 'fx-clear', hint: '스토리에 처음 입장하면 자동 해금' },
+  { id: 'k_n2', tier: '노말', name: '도서관의 오후', src: 'assets/kyodol-smile.webp?v=kyodol10', fx: 'fx-morning', hint: '기억 체크(귤)를 성공하면' },
+  { id: 'k_n3', tier: '노말', name: '커피 한 잔의 온기', src: 'assets/kyodol-smile.webp?v=kyodol10', fx: 'fx-peach', hint: '호감도 30%↑ 특수 아이템을 건네면' },
+  { id: 'k_n4', tier: '노말', name: '책갈피 속 메모', src: 'assets/kyodol-default.webp?v=kyodol10', fx: 'fx-violet', hint: '랜덤 히든 대사를 해금하면' },
+  { id: 'k_n5', tier: '노말', name: '흐린 날의 도서관', src: 'assets/kyodol-pout.webp?v=kyodol10', fx: 'fx-rain', hint: '배드엔딩 직전 장면까지 가면' },
+  { id: 'k_e1', tier: '에픽', name: '단풍잎 책갈피', src: 'assets/kyodol-blush.webp?v=kyodol10', fx: 'fx-dusk', hint: '히든 대사 해금 · 또는 엔딩 확률 획득' },
+  { id: 'k_e2', tier: '에픽', name: '해 질 녘의 옥상', src: 'assets/kyodol-strict.webp?v=kyodol10', fx: 'fx-night', hint: '엔딩 확률 획득' },
+  { id: 'k_e3', tier: '에픽', name: '약속의 책장', src: 'assets/kyodol-smile.webp?v=kyodol10', fx: 'fx-rose', hint: '노말 엔딩 도달 시' },
+  { id: 'k_e4', tier: '에픽', name: '비 오는 창가 자리', src: 'assets/kyodol-pout.webp?v=kyodol10', fx: 'fx-cyan', hint: '엔딩 확률 획득 · 어려운 상성일 때 확률 ↑' },
+  { id: 'k_l1', tier: '레전더리', name: '가을 끝의 약속', src: 'assets/kyodol-blush.webp?v=kyodol10', fx: 'fx-gold', hint: '호감도 MAX 엔딩 도달' },
+  { id: 'k_l2', tier: '레전더리', name: '비밀 책갈피 · 히든', src: 'assets/kyodol-blush.webp?v=kyodol10', fx: 'fx-aurora', hint: '히든 엔딩 도달' },
+  { id: 'k_l3', tier: '레전더리', name: '한정 · 첫눈 오는 도서관', src: 'assets/kyodol-strict.webp?v=kyodol10', fx: 'fx-winter', hint: '한정 공지 기간 · 어려운 상성 성공 보상 확률 ↑' }
 ];
 
 export const LIMITED_NOTICE = {
@@ -266,13 +266,13 @@ export const DEFAULT_CHARS = [
     clueCost: 1,
     description: '사월의 밤, 매일 22시 12분짜리 방송을 혼자 켜 온 2학년 DJ. 말로는 다정하지만 방송을 앞두면 말수가 줄고, 손이 먼저 움직인다.',
     quote: '오늘도 청취자는 한 명. …그 한 명이, 너였으면 좋겠다고 생각한 밤이 있어.',
-    avatar: 'assets/geukya-default.png?v=geukya6', // v2.27 — 홈 카드도 신규 화풍 기준 컷
-    normalBg: 'assets/bg-campus.png',
-    rooftopBg: 'assets/bg-rooftop.png',
+    avatar: 'assets/geukya-default.webp?v=geukya7', // v2.27 — 홈 카드도 신규 화풍 기준 컷
+    normalBg: 'assets/bg-campus.webp?v=v2_29',
+    rooftopBg: 'assets/bg-rooftop.webp?v=v2_29',
     clueText: '단서: 스튜디오 대본 맨 뒷장에 연필로 적힌 「방과 후 옥상, 네가 오면 트는 노래」 메모.',
     gallery: [
-      { id: 'n1', title: '첫 만남', src: 'assets/dj-haru-normal.png?v=geukya6', cost: 1, desc: '기본 공개 프로필 컷' },
-      { id: 'e1', title: '노을빛 헤드폰', src: 'assets/dj-haru-secret.png?v=geukya6', cost: 2, desc: '에픽 시크릿 CG' }
+      { id: 'n1', title: '첫 만남', src: 'assets/dj-haru-normal.webp?v=geukya7', cost: 1, desc: '기본 공개 프로필 컷' },
+      { id: 'e1', title: '노을빛 헤드폰', src: 'assets/dj-haru-secret.webp?v=geukya7', cost: 2, desc: '에픽 시크릿 CG' }
     ],
     voices: [
       { id: 'haru_v1', title: '방과 후 첫 멘트', seconds: 12, src: 'assets/voice-short.mp3' },
@@ -294,13 +294,13 @@ export const DEFAULT_CHARS = [
     clueCost: 1,
     description: '다정한데 어딘가 벽이 느껴지는 19세 학생회장 선배. 사람들 일에는 무심해 보이지만, 도서관의 마지막 기록만은 혼자서도 조용히 끝까지 적어 왔다.',
     quote: '다정하게 굴는 건 어렵지 않아요. …그 선을 넘어오는 건, 조금 다르지만요.',
-    avatar: 'assets/kyodol-default.png?v=kyodol9',
-    normalBg: 'assets/bg-autumn-library.png?v=kyodol7',
-    rooftopBg: 'assets/bg-rooftop.png',
+    avatar: 'assets/kyodol-default.webp?v=kyodol10',
+    normalBg: 'assets/bg-autumn-library.webp?v=v2_29?v=v2_29',
+    rooftopBg: 'assets/bg-rooftop.webp?v=v2_29',
     clueText: '단서: 도서관 대출 카드 맨 뒷면에 잉크로 적힌 「단풍잎 책갈피 — 금요일, 해 질 무렵 옥상에서」.',
     gallery: [
-      { id: 'k_n1', title: '첫 만남', src: 'assets/kyodol-default.png?v=kyodol9', cost: 1, desc: '기본 공개 프로필 컷' },
-      { id: 'k_e1', title: '단풍잎 책갈피', src: 'assets/kyodol-blush.png?v=kyodol9', cost: 2, desc: '에픽 시크릿 CG' }
+      { id: 'k_n1', title: '첫 만남', src: 'assets/kyodol-default.webp?v=kyodol10', cost: 1, desc: '기본 공개 프로필 컷' },
+      { id: 'k_e1', title: '단풍잎 책갈피', src: 'assets/kyodol-blush.webp?v=kyodol10', cost: 2, desc: '에픽 시크릿 CG' }
     ],
     voices: KYODOL_VOICE_CLIPS.map(v => ({ id: v.id, title: v.title, seconds: v.seconds, src: v.src })),
     scenes: [

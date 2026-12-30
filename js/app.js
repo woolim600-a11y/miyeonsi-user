@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_28";
-import { HARU_STORY } from "./story-haru.js?v=v2_28";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_28";
-import { vnAudio } from "./audio.js?v=v2_28";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_28";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_28";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_28";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_28";
+} from "./defaults.js?v=v2_29";
+import { HARU_STORY } from "./story-haru.js?v=v2_29";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_29";
+import { vnAudio } from "./audio.js?v=v2_29";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_29";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_29";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_29";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_29";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -136,15 +136,18 @@ function collectionCid() {
 
 /* ---------- 유틸 ---------- */
 /* 일러스트·배경 교체 캐시 버스트 — DB·localStorage에 저장된 옛 경로(?v=geukya1/2/3 …)에도 최신 버전을 강제 적용 */
-const GEUKYA_V = 'geukya6'; // v2.27 — 신규 2인 화풍(쿄돌 원화 기준 톤) 교복 표정 세트 전면 교체
-const KYODOL_V = 'kyodol9'; // v2.27 — 신규 2인 화풍 교복 표정 세트 전면 교체
+const GEUKYA_V = 'geukya7'; // v2.29 — PNG→WebP 경량화(q90 · 알파 무손실) 반영 캐시 버스트
+const KYODOL_V = 'kyodol10'; // v2.29 — PNG→WebP 경량화(q90 · 알파 무손실) 반영 캐시 버스트
+const BG_V = 'v2_29'; // v2.29 — 배경 WebP 캐시 버스트(assets 불변 캐시)
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
   // v2.27 — 구 대표 컷(dj-haru-normal)은 홈 카드·클리어 초상에서도 신규 화풍 기준 컷으로 통일 (Firestore miyeonsi_chars 저장 경로 포함)
-  const s = u.replace(/^assets\/dj-haru-normal\.png(?:\?[^#]*)?/, 'assets/geukya-default.png');
+  // v2.29 — 배포에서 구 PNG를 제거했으므로 DB·localStorage에 저장된 옛 .png 경로도 .webp + 최신 버전으로 정규화한다
+  const s = u.replace(/^assets\/dj-haru-normal\.(?:png|webp)(?:\?[^#]*)?/, 'assets/geukya-default.webp');
   return s
-    .replace(/^(assets\/(?:dj-haru-(?:normal|secret)|geukya-[a-z]+)\.png)(?:\?[^#]*)?/, `$1?v=${GEUKYA_V}`)
-    .replace(/^(assets\/kyodol-[a-z]+\.png)(?:\?[^#]*)?/, `$1?v=${KYODOL_V}`);
+    .replace(/^(assets\/(?:dj-haru-(?:normal|secret)|geukya-[a-z]+))\.(?:png|webp)(?:\?[^#]*)?/, `$1.webp?v=${GEUKYA_V}`)
+    .replace(/^(assets\/(?:kyodol-[a-z]+))\.(?:png|webp)(?:\?[^#]*)?/, `$1.webp?v=${KYODOL_V}`)
+    .replace(/^(assets\/(?:bg-[a-z-]+))\.(?:png|webp)(?:\?[^#]*)?/, `$1.webp?v=${BG_V}`);
 }
 
 /* ---------- 캐릭터별 표정 세트 6종 (864×1152 · 투명 PNG 컷아웃) — 장면 태그 + 대사 문맥 연동 ---------- */
@@ -152,14 +155,14 @@ const CHAR_EXPR = {
   haru: {
     name: '극야',
     expr: {
-      default:   `assets/geukya-default.png?v=${GEUKYA_V}`,
-      cold:      `assets/geukya-cold.png?v=${GEUKYA_V}`,
-      sleepy:    `assets/geukya-sleepy.png?v=${GEUKYA_V}`,
-      smirk:     `assets/geukya-smirk.png?v=${GEUKYA_V}`,
-      flustered: `assets/geukya-flustered.png?v=${GEUKYA_V}`,
-      hidden:    `assets/geukya-hidden.png?v=${GEUKYA_V}`,
+      default:   `assets/geukya-default.webp?v=${GEUKYA_V}`,
+      cold:      `assets/geukya-cold.webp?v=${GEUKYA_V}`,
+      sleepy:    `assets/geukya-sleepy.webp?v=${GEUKYA_V}`,
+      smirk:     `assets/geukya-smirk.webp?v=${GEUKYA_V}`,
+      flustered: `assets/geukya-flustered.webp?v=${GEUKYA_V}`,
+      hidden:    `assets/geukya-hidden.webp?v=${GEUKYA_V}`,
       /* v2.15 — 상황별 각도 일러스트(1팀장 아사 제작): 살짝 고개 숙인/내려다보는 각도 · 시선 회피·생각·긴장 대사에 line.expr로 선택 전환 */
-      angleLookdown: `assets/geukya-lookdown.png?v=${GEUKYA_V}`,
+      angleLookdown: `assets/geukya-lookdown.webp?v=${GEUKYA_V}`,
     },
     /* 장면 표정 태그(img) → 6종 매핑 */
     tag: { normal: 'default', smile: 'smirk', blush: 'flustered', serious: 'cold', secret: 'hidden', night: 'hidden', sad: 'cold' },
@@ -177,17 +180,17 @@ const CHAR_EXPR = {
     name: '쿄돌',
     /* v2.14 — 새 기준 일러스트 기반 교복 표정 6종 (default·smile·shy→blush·pout·strict·surprised) */
     expr: {
-      default:   `assets/kyodol-default.png?v=${KYODOL_V}`,
-      smile:     `assets/kyodol-smile.png?v=${KYODOL_V}`,
-      blush:     `assets/kyodol-blush.png?v=${KYODOL_V}`,
-      pout:      `assets/kyodol-pout.png?v=${KYODOL_V}`,
-      strict:    `assets/kyodol-strict.png?v=${KYODOL_V}`,
-      surprised: `assets/kyodol-surprised.png?v=${KYODOL_V}`,
+      default:   `assets/kyodol-default.webp?v=${KYODOL_V}`,
+      smile:     `assets/kyodol-smile.webp?v=${KYODOL_V}`,
+      blush:     `assets/kyodol-blush.webp?v=${KYODOL_V}`,
+      pout:      `assets/kyodol-pout.webp?v=${KYODOL_V}`,
+      strict:    `assets/kyodol-strict.webp?v=${KYODOL_V}`,
+      surprised: `assets/kyodol-surprised.webp?v=${KYODOL_V}`,
       /* 기존 스토리(img: serious)·POV(pov.js expr: serious)·구 키 호환 — 같은 new strict 컷 */
-      serious:   `assets/kyodol-strict.png?v=${KYODOL_V}`,
-      angry:     `assets/kyodol-strict.png?v=${KYODOL_V}`,
+      serious:   `assets/kyodol-strict.webp?v=${KYODOL_V}`,
+      angry:     `assets/kyodol-strict.webp?v=${KYODOL_V}`,
       /* v2.15 — 상황별 각도 일러스트(1팀장 아사 제작): 살짝 3/4 측면 각도 · 시선 회피·망설임·생각 대사에 line.expr로 선택 전환 */
-      angle3q:   `assets/kyodol-threequarter.png?v=${KYODOL_V}`,
+      angle3q:   `assets/kyodol-threequarter.webp?v=${KYODOL_V}`,
     },
     tag: { normal: 'default', smile: 'smile', blush: 'blush', serious: 'strict', secret: 'smile', night: 'default', sad: 'pout', pout: 'pout', angry: 'strict', surprised: 'surprised' },
     cues: [
@@ -223,8 +226,16 @@ function applyCharExpr(cid, expr) {
   // 극야 06-hidden(심야 부스 프레임)만 카드 프레임 유지 · 나머지 투명 배경 컷아웃은 실루엣 드롭섀도우만
   if (key !== cf.alphaExcept) el.classList.add('vn-sprite--alpha');
 }
-/* 표정 세트 프리로드 — 표정 전환 시 깜빡임 방지 */
-Object.values(CHAR_EXPR).forEach(cf => Object.values(cf.expr).forEach(s => { const im = new Image(); im.src = s; }));
+/* 표정 세트 프리로드 — 표정 전환 시 깜빡임 방지
+   v2.29 — 홈 첫 로드에서 두 캐릭터 14컷(구 PNG 약 10.7MB)을 전부 받던 것을, 플레이 진입 시 현재 캐릭터 세트만 받도록 지연(CWV) */
+const _preloadedExpr = new Set();
+function preloadCharExprs(cid) {
+  if (_preloadedExpr.has(cid)) return;
+  const cf = CHAR_EXPR[cid];
+  if (!cf) return;
+  _preloadedExpr.add(cid);
+  Object.values(cf.expr).forEach(s => { const im = new Image(); im.src = s; });
+}
 /* v2.26 — 기억 회상 씬 시점 스탬프(예: '3년 전 · 10월 31일') — 장면 memory 필드가 있을 때만 세피아 회상 모드 */
 function memoryStampOf(sc) {
   if (!sc || typeof sc !== 'object') return '';
@@ -234,7 +245,8 @@ function memoryStampOf(sc) {
 function isInnerLine(line) {
   if (!line || line.who !== '나') return false;
   const t = String(line.text || '').trim();
-  return t.startsWith('(') && t.endsWith(')');
+  // v2.29 — 반각 (…) 외에 전각 괄호 （…）로 감싼 지문도 같은 이탤릭 서술로 안전 대응
+  return (t.startsWith('(') && t.endsWith(')')) || (t.startsWith('（') && t.endsWith('）'));
 }
 /* v2.17 — "한 줄 컷" 내레이션 판정(14차 이식 아이디어): line.cut === true(명시) 또는 6자 이하의 짧은 나레이터 한 줄(예: g1_1 「톡.」) */
 function isCutLine(line) {
@@ -389,20 +401,21 @@ function reactExprAt(lines, idx) {
   }
   return '';
 }
-const DEFAULT_AVATAR = `assets/dj-haru-normal.png?v=${GEUKYA_V}`;
+const DEFAULT_AVATAR = `assets/geukya-default.webp?v=${GEUKYA_V}`;
 
 /* ---------- 장면 배경 매핑 (캐릭터 기본 배경 normalBg·rooftopBg 외 추가 배경 키) ---------- */
 const BG_EXTRA = {
-  convenience: 'assets/bg-convenience.png?v=geukya6',   // 극야 편의점 장면(야간)
-  store: 'assets/bg-store-day.png?v=kyodol7',           // 쿄돌 점심시간 매점(낮)
-  gate: 'assets/bg-autumn-gate.png?v=kyodol7',          // 쿄돌 교문 앞(가을 노을)
-  festival: 'assets/bg-festival-autumn.png?v=kyodol7',  // 쿄돌 축제 전야 교정(가을)
-  library: 'assets/bg-autumn-library.png?v=kyodol7'     // v2 크로스오버 · 도서관 열람실(기존 배경 재사용)
+  convenience: `assets/bg-convenience.webp?v=${BG_V}`,   // 극야 편의점 장면(야간)
+  store: `assets/bg-store-day.webp?v=${BG_V}`,           // 쿄돌 점심시간 매점(낮)
+  gate: `assets/bg-autumn-gate.webp?v=${BG_V}`,          // 쿄돌 교문 앞(가을 노을)
+  festival: `assets/bg-festival-autumn.webp?v=${BG_V}`,  // 쿄돌 축제 전야 교정(가을)
+  library: `assets/bg-autumn-library.webp?v=${BG_V}`     // v2 크로스오버 · 도서관 열람실(기존 배경 재사용)
 };
 function sceneBgFor(c, sc) {
-  if (sc?.bg === 'rooftop') return c.rooftopBg || 'assets/bg-rooftop.png';
+  // v2.29 — DB에 저장된 옛 .png 배경 경로도 geukyaV가 .webp + 최신 버전으로 정규화
+  if (sc?.bg === 'rooftop') return geukyaV(c.rooftopBg) || `assets/bg-rooftop.webp?v=${BG_V}`;
   if (sc?.bg && BG_EXTRA[sc.bg]) return BG_EXTRA[sc.bg];
-  return c.normalBg || 'assets/bg-campus.png';
+  return geukyaV(c.normalBg) || `assets/bg-campus.webp?v=${BG_V}`;
 }
 
 /* ---------- 가상 시간대 배지 — 장면 mood·배경·장소 맥락으로 짧은 시간대 칩 ---------- */
@@ -4176,13 +4189,13 @@ function renderAll() {
 /* 홈 히어로 — 현재 선택된 캐릭터(activeCharId)에 맞춰 배경·일러스트·문구를 바꾼다 */
 const HERO_COPY = {
   haru: {
-    bg: 'assets/bg-campus.png', bgAlt: '하늘색과 연분홍 스튜디오 배경',
-    char: `assets/dj-haru-secret.png?v=${GEUKYA_V}`,
+    bg: `assets/bg-campus.webp?v=${BG_V}`, bgAlt: '하늘색과 연분홍 스튜디오 배경',
+    char: `assets/dj-haru-secret.webp?v=${GEUKYA_V}`,
     desc: ROUTE_META.haru.desc
   },
   kyodol: {
-    bg: `assets/bg-autumn-library.png?v=${KYODOL_V}`, bgAlt: '가을 햇살이 드는 도서관 배경',
-    char: `assets/kyodol-default.png?v=${KYODOL_V}`,
+    bg: `assets/bg-autumn-library.webp?v=${BG_V}`, bgAlt: '가을 햇살이 드는 도서관 배경',
+    char: `assets/kyodol-default.webp?v=${KYODOL_V}`,
     desc: ROUTE_META.kyodol.desc
   }
 };
@@ -4423,7 +4436,7 @@ function renderStory(c) {
   $('vnSprite').alt = c.name || '';
   if (!hasStory(c.id)) {
     // 스토리가 아직 없는 크리에이터: 준비 안내
-    $('vnBg').src = c.normalBg || 'assets/bg-campus.png';
+    $('vnBg').src = geukyaV(c.normalBg) || `assets/bg-campus.webp?v=${BG_V}`;
     $('vnSprite').src = geukyaV(c.avatar) || DEFAULT_AVATAR;
     $('vnSprite').className = 'sprite';
     $('vnSprite').dataset.expr = '';
@@ -4455,6 +4468,7 @@ function renderStory(c) {
   const m = getMeta();
   const compat = compatOf(m.mbti, c.id);
 
+  preloadCharExprs(c.id); // v2.29 — 플레이 진입 시 현재 캐릭터 표정 세트만 미리 받기
   const sceneBg = sceneBgFor(c, sc);
   if ($('vnBg').dataset.src !== sceneBg) { $('vnBg').src = sceneBg; $('vnBg').dataset.src = sceneBg; }
   const stageEl = $('stageBox');

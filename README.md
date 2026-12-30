@@ -2,7 +2,7 @@
 
 방과 후 방송실·도서관 청춘 로맨스 비주얼 노벨. **유저용 게임 사이트**로, 관리자 기능·코드는 이 저장소에 없습니다.
 
-- 유저용: 이 저장소 (`miyeonsi-user`) · 캐시 버스트 `?v=v2_28`
+- 유저용: 이 저장소 (`miyeonsi-user`) · 캐시 버스트 `?v=v2_29`
 - 관리자·정산 기능은 이 저장소에 없으며, 별도 저장소·별도 배포의 관리자 센터에서만 제공합니다.
 - 이 문서(`README.md`)와 `firestore.rules`는 `.vercelignore`로 정적 배포에서 제외됩니다(라이브 404).
 
@@ -22,7 +22,7 @@ miyeonsi-user/
 ├── js/pov.js             # 캐릭터 속마음 4+4장 · 관점 전환 3장(pov_x1~x3, 순서 잠금)
 ├── js/audio.js           # Web Audio 합성 BGM·SFX (볼륨·음소거)
 ├── audio/kyodoll/        # 쿄돌 실제 녹음 보이스 11종 MP3 (보이스 샵 7 · 터치 반응 1 · 립싱크 3)
-├── assets/               # 배경 7 · 표정 6종(교복) · 음성 2 · kyodoll_ref_20261227.jpg(기준 일러스트 보관)
+├── assets/               # 배경 7 · 교복 표정 14컷(극야·쿄돌 컷아웃) · 시크릿 CG 2 · 소품 2 · 음성 2 — 전부 WebP(v2.29 q90 · 알파 무손실) · kyodoll_ref_20261227.jpg(기준 일러스트 보관)
 ├── firestore.rules       # 보안 규칙 원본 (배포 제외)
 ├── robots.txt · vercel.json · .vercelignore
 ```
@@ -125,3 +125,5 @@ miyeonsi-user/
 - 2026-12-30: **v2.27.2 쿄돌 제보 긴급 수정 — ① 대사창 → 선택지 읽기 순서 ② 기억 체크 정답 선노출 제거 ③ 모바일 Safari 하단 잘림 수정**(`?v=v2_27_2`): ① `.vn-bottom` 마크업 순서를 `대사창(#dialogueBox) → 타이머·범례·조건 툴팁 → 선택지(#vnChoices) → 컨트롤 바`로 교체 — 선택지가 대사창 위에 떠서 "이 장부는 두 사람 거예요."를 읽기 전에 선택지가 보이던 문제 수정. `#choiceCondTip`은 `positionChoiceCondTip()`이 선택지가 아니라 대사창(온도 배너가 보이면 그 위) 위쪽에 띄워 대사 글자를 가리지 않게 함, `#vnChoices:not(:empty)` 여백은 margin-bottom 6px로 조정 ② 기억 체크 3문제의 선택 전 마지막 `나` 독백에서 정답 문구를 빼고 질문 톤으로 교체 — 쿄돌 `k5_2`(손바닥이 먼저 잔을 덮었었다) · `k5_3`(거의 투명한 커피·설탕 두 숟갈) · `k5_4`(안경 두 번·책등 세 번·책갈피), 같은 패턴이 있던 극야 `g5_2`·`g5_3`·`g5_4`도 함께 정리(선택지·반응·분기·evidence·DP 무변경) ③ `.vn-stage`의 `min-height: 100vh`(100dvh를 덮어써 주소창·하단 바 뒤로 밀리던 원인) 제거 → `height: 100vh → 100dvh → var(--vn-vh, 100dvh)` + `max-height` 동일, JS `setVnViewportHeight()`가 visualViewport/innerHeight를 `--vn-vh`로 갱신(resize·orientationchange·visualViewport resize/scroll), `viewport-fit=cover`·`env(safe-area-inset-bottom)` 유지, 짧은 높이(`max-width:480px and max-height:720px`)에서 대사창·선택지·컨트롤 세로 리듬 압축 ④ 캐시 버스트 `?v=v2_27_2`(index 3 + app 9) · 회귀 없음(v2.16~v2.27 기능 유지) · 엔진 100/100 · 보안 65/65 · DP 엔딩 48/48 도달 · tone_check 0건
 
 - 2026-12-30: **v2.28 실사용자 피드백 3건 반영 — ① 쿄돌 이름표 '서가' 배지 제거 ② 설정 메타 설명 문장 제거 + K5~K7 고호감도 실제 반존대 ③ 말풍선 누적 컷 ↔ 대사창 중복 제거**(`?v=v2_28`): ① 쿄돌 네임플레이트 `::before` 낙관 '서가'(명찰·직책으로 오해) 제거 → 양피지 태그 + 글자 없는 잉크 점 `::after` 장식(극야 `● ON AIR` 유지·균형) ② 자기 설정을 직접 설명하던 문장 제거(show, don't tell) — `k3_5` 좋아함/싫어함 목록 → "아까 제 말 끝까지 들어 줬잖아요" 대화 맥락, `k4_2` "관심이 잘 안 가고/친해지면 반존대를 써요" 2줄 → 장부 농담 + "편하게 말해 봐도 될까요?"로 교체, 홈 카드 설명문(`defaults.js`)에서 ISFP·반존대 설정 나열 제거 · 쿄돌 제5장~제7장(`k5_*`·`k6_*`·`k7_*`) 쿄돌 대사 `tone[4]`(친근 60~79)·`tone[5]`(설렘 80~100) 변주 33개 줄×2 = 66개를 자연스러운 반존대로 작성(예 `이제 이 장부는 두 사람 거야. …그러니까, 우리 거지?` · `그걸 지금 물어볼 거야? …여기서?`) + `k5_1` 주인공 관찰 1줄(말끝이 반말 쪽으로 기울어 있다) · `tone_check.py`는 쿄돌 K5~K7 `tone[4]`·`tone[5]`만 의도된 반존대 범위로 허용(그 외는 계속 FAIL) ③ 말풍선 누적 컷(`g6_5`·`g7_3`·`k6_1`·`k7_3`)에서 문장을 왼쪽 `#vnBubbleStack`에만 표시 — 하단 `#dialogueBox`는 같은 문장을 다시 쓰지 않고 `말풍선 2 / 4` 진행 안내 + `다음 말풍선 ▾`/`계속 ▾`만 남김, 이름표 숨김, 말풍선 레이어 클릭으로도 진행(대사창 클릭과 같은 `advanceStory`), 말풍선 레이어 `role=log aria-live=polite`로 대사 낭독, LOG에는 원문 한 줄이 한 번만 기록 ④ 480px 이하 회상 씬에서 사운드 캡션과 `#memoryStamp`가 겹치지 않게 `.vn-stage.memory-scene .sound-caption` 폭 제한 ⑤ 캐시 버스트 `?v=v2_28`(index 3 + app 8) · QuickJS 문법 9파일 OK · 엔진 100/100 · 보안 65/65 · 엔딩 DP 48/48 · tone_check 0건(반존대 변주 66개 · 자동 반말 종결 판정 48건 허용) · v228_check PASS · 라이브 SHA-256 일치
+
+- 2026-12-31: **v2.29 경량화·Core Web Vitals — ① PNG 23장 → WebP 24.56MB → 2.90MB(−88.2%) ② LCP preload·fetchpriority·width/height·lazy ③ /assets 불변 캐시 ④ 표정 프리로드 지연**(`?v=v2_29`): ① 배경 7 · 시크릿 CG · 교복 표정 14컷(`GEUKYA_V=geukya7`·`KYODOL_V=kyodol10`) · dj-haru-normal 등 PNG 23장을 q90 WebP로 변환(투명 스프라이트는 `alpha_quality=100` — 알파 채널이 원본과 비트 단위 동일, PSNR 39.98~42.33dB, 가장자리 헤일로 0) 후 구 PNG를 배포에서 제거 · `geukyaV()`가 Firestore·localStorage에 저장된 옛 `.png` 경로도 `.webp`+버전으로 정규화(배경 포함) ② LCP 히어로 배경 `assets/bg-campus.webp`(137KB) `<link rel="preload" as="image" fetchpriority="high">` + 히어로 두 장 `fetchpriority="high" decoding="async"`, 정적 `<img>` 7개 전부 `width`·`height`(동일 비율) · 첫 화면 밖 5개(`vnBg`·`vnSprite`·`vnPovReaderImg`·`vnEndCardImg`·`modalImg`) `loading="lazy" decoding="async"` ③ `vercel.json` `/assets/(.*)` → `public, max-age=31536000, immutable` · `/js/(.*)`·`/audio/(.*)` → `public, max-age=604800, stale-while-revalidate=86400` ④ 홈 첫 로드에서 두 캐릭터 표정 14컷(구 PNG 약 10.7MB)을 전부 받던 최상위 프리로드를 `preloadCharExprs(cid)`로 옮겨 플레이 진입 시 현재 캐릭터 세트만 미리 받게 지연 · 정적 CWV 감사 30/100 D FAIL → 100/100 A PASS · 홈 이미지 전송 14.38MB(16장) → 0.58MB(4장) −96.0% ⑤ 캐시 버스트 `?v=v2_29` · QuickJS 문법 9파일 OK · 엔진 100/100 · 보안 65/65 · 엔딩 DP 48/48 · tone_check 0건 · v228 회귀 PASS · v229_check PASS · 라이브 SHA-256 일치
