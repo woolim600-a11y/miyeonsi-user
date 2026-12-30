@@ -140,7 +140,9 @@ const GEUKYA_V = 'geukya6'; // v2.27 — 신규 2인 화풍(쿄돌 원화 기준
 const KYODOL_V = 'kyodol9'; // v2.27 — 신규 2인 화풍 교복 표정 세트 전면 교체
 function geukyaV(u) {
   if (typeof u !== 'string') return u;
-  return u
+  // v2.27 — 구 대표 컷(dj-haru-normal)은 홈 카드·클리어 초상에서도 신규 화풍 기준 컷으로 통일 (Firestore miyeonsi_chars 저장 경로 포함)
+  const s = u.replace(/^assets\/dj-haru-normal\.png(?:\?[^#]*)?/, 'assets/geukya-default.png');
+  return s
     .replace(/^(assets\/(?:dj-haru-(?:normal|secret)|geukya-[a-z]+)\.png)(?:\?[^#]*)?/, `$1?v=${GEUKYA_V}`)
     .replace(/^(assets\/kyodol-[a-z]+\.png)(?:\?[^#]*)?/, `$1?v=${KYODOL_V}`);
 }
