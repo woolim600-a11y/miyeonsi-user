@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_27_2";
-import { HARU_STORY } from "./story-haru.js?v=v2_27_2";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_27_2";
-import { vnAudio } from "./audio.js?v=v2_27_2";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_27_2";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_27_2";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_27_2";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_27_2";
+} from "./defaults.js?v=v2_28";
+import { HARU_STORY } from "./story-haru.js?v=v2_28";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_28";
+import { vnAudio } from "./audio.js?v=v2_28";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_28";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_28";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_28";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_28";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -291,7 +291,8 @@ function showChoiceCondTip(cond, num) {
 }
 /* v2.24 — 말풍선 누적 고백 컷 (21차 EVERMORE-EVERMELL 이식):
    장면 줄에 bubbles 배열이 있으면 한 번에 문단을 띄우지 않고, 클릭·키마다 짧은 말풍선을 한 칸씩 쌓는다.
-   - 대사창에는 지금 막 쌓인 말풍선 한 줄을 표시하고, 무대 위 #vnBubbleStack 에 말풍선이 차례로 쌓인다.
+   v2.28 — 중복 문장 제거: 말풍선 문장은 무대 위 #vnBubbleStack 에만 쌓고, 하단 대사창은 같은 문장을 다시 쓰지 않고
+           진행 안내(`말풍선 2 / 4` + `다음 말풍선 ▾`)만 남긴다. LOG 에는 원문 한 줄(line.text)이 한 번만 기록된다.
    - SKIP · ⏭ 선택지 점프 · prefers-reduced-motion(vnDraftMotionOk=false)에서는 남은 말풍선을 즉시 전부 펼친다.
    - 대사창 등장 정지 컷(.is-beat) 분기와는 별개라 충돌하지 않고, 말풍선 줄에서는 .is-cut/.is-word를 강제로 끈다. */
 let vnBubbles = null;
@@ -305,6 +306,7 @@ function renderVnBubbles(list, idx, who) {
   box.hidden = false;
   const whoTxt = String(who || '');
   if (box.dataset.who !== whoTxt) box.dataset.who = whoTxt;
+  box.setAttribute('aria-label', whoTxt ? `${whoTxt} 말풍선 대사` : '말풍선 대사'); // v2.28 — 말풍선 레이어가 대사 본문을 낭독
   const want = Math.max(1, Math.min(list.length, (Number(idx) || 0) + 1));
   const have = box.children.length;
   if (have > want) box.innerHTML = '';
@@ -4680,8 +4682,12 @@ function renderStory(c) {
   const choices = sceneChoices(sc, c.id);
   const hasChoices = !sil && choices.length > 0;
   const nextEl = $('dialogueNext');
+  const bubbleMore = bubbleMode && bubbleIdx < bubbleList.length - 1;
   nextEl.style.display = p.ended ? 'none' : ((!atLastLine || !hasChoices) ? 'inline' : 'none');
-  nextEl.textContent = atLastLine && !hasChoices && !p.ended ? ((sc.ending && !sil) ? '엔딩 보기 ▶' : '계속 ▾') : '다음 ▾';
+  // v2.28 — 말풍선 누적 컷에서는 진행 안내를 말풍선 단위로 바꾼다(다음 말풍선 ▾ / 마지막 말풍선 뒤 계속 ▾)
+  let nextLabel = atLastLine && !hasChoices && !p.ended ? ((sc.ending && !sil) ? '엔딩 보기 ▶' : '계속 ▾') : '다음 ▾';
+  if (bubbleMode) nextLabel = bubbleMore ? '다음 말풍선 ▾' : ((atLastLine && !hasChoices && !p.ended && sc.ending && !sil) ? '엔딩 보기 ▶' : '계속 ▾');
+  nextEl.textContent = nextLabel;
 
   // 선택지
   const choiceBox = $('vnChoices');
@@ -4823,11 +4829,13 @@ function renderStory(c) {
     $('dialogueText').textContent = vnFullText;
     clearTimeout(vnAutoTimer);
   } else if (bubbleMode) {
-    // v2.24 — 말풍선 누적 고백 컷: 지금 막 쌓인 말풍선 한 줄을 타이핑 없이 즉시 보여 주고 다음 클릭을 기다린다
+    // v2.24 — 말풍선 누적 컷: 지금 막 쌓인 말풍선 한 줄을 타이핑 없이 즉시 보여 주고 다음 클릭을 기다린다
+    // v2.28 — 말풍선 문장은 왼쪽 #vnBubbleStack 에만 표시한다(대사창에 같은 문장을 두 번 찍지 않는다).
+    //         대사창 본문에는 진행 안내만 남긴다: `말풍선 2 / 4`
     stopDraftTyping();
     if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
     vnTypingDone = true; vnFullText = bubbleList[bubbleIdx] || '';
-    $('dialogueText').textContent = vnFullText;
+    $('dialogueText').textContent = `말풍선 ${bubbleIdx + 1} / ${bubbleList.length}`;
     dbox.classList.remove('typing');
     scheduleAuto();
   } else {
@@ -6246,6 +6254,8 @@ $('btnSkip').onclick = () => {
 $('btnJumpChoice')?.addEventListener('click', jumpToNextChoice);
 $('playJumpBtn')?.addEventListener('click', () => { closeVnDrawer(); jumpToNextChoice(); });
 $('btnLog').onclick = openVnLog;
+/* v2.28 — 말풍선 누적 컷: 왼쪽 말풍선 레이어를 직접 눌러도 다음 말풍선으로 넘어간다(대사창 클릭과 같은 advanceStory) */
+$('vnBubbleStack')?.addEventListener('click', (ev) => { ev.stopPropagation(); advanceStory(); });
 $('vnLogClose').onclick = closeVnLog;
 $('vnLogBack').addEventListener('click', (e) => { if (e.target === $('vnLogBack')) closeVnLog(); });
 /* 챕터 타임라인(챕터 맵) — 상단 HUD · 컨트롤 바 · 드로어에서 열기 */

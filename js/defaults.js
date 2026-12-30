@@ -216,7 +216,8 @@ export function voiceClipById(id) { return ALL_VOICE_CLIPS.find(v => v.id === id
 
 /* ---------- 쿄돌 프로필 · 설정 (2026-12-27 기획 시트 반영) ----------
    v2.27 — 프로필 시트 팝업 제거에 따라 화면 표시용으로는 쓰지 않는 데이터 참조용 상수.
-   설정 요소(렌즈·사탕·노래방·좋아함/싫어함·말투·성격·학생회장)는 story-kyodol.js·pov.js 대사·속마음·지문으로 흡수했다. */
+   v2.28 — 설정 메타 설명 문장 제거: 이 시트의 항목을 대사로 옮겨 적지 않는다(실사용자 "설명서 같다" 피드백).
+          말투(기본 존댓말 · 친해지면 반존대)는 story-kyodol.js K5~K7 쿄돌 대사의 tone 4·5 변주로 실제 대사에 구현한다. */
 export const KYODOL_PROFILE = {
   age: 19,
   role: '학생회장 선배',
@@ -291,7 +292,7 @@ export const DEFAULT_CHARS = [
     tag: '열두 번째 서가',
     entryCost: 1,
     clueCost: 1,
-    description: '다정한데 벽이 느껴지는 19세 학생회장 선배. 매사에 관심이 적고 친해지기 힘든 ISFP. 기본은 존댓말이고, 친해지면 반존대가 된다.',
+    description: '다정한데 어딘가 벽이 느껴지는 19세 학생회장 선배. 사람들 일에는 무심해 보이지만, 도서관의 마지막 기록만은 혼자서도 조용히 끝까지 적어 왔다.',
     quote: '다정하게 굴는 건 어렵지 않아요. …그 선을 넘어오는 건, 조금 다르지만요.',
     avatar: 'assets/kyodol-default.png?v=kyodol9',
     normalBg: 'assets/bg-autumn-library.png?v=kyodol7',

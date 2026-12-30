@@ -1173,19 +1173,19 @@ html[data-vn-dlg="light"] .vn-stage.tone-warm .dialogue::before { opacity: .6; }
 .vn-stage .dialogue[data-who="극야"] .speaker::after {
   content: ""; width: 7px; height: 7px; border-radius: 50%; background: #0b1224; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.32);
 }
-/* 쿄돌 — 「열두 번째 서가」: 고서·도장 스탬프풍 (양피지 태그 + 이중 테두리 + 붉은 낙관 '서가') */
+/* 쿄돌 — 「열두 번째 서가」: 고서 양피지 태그 (이중 테두리 + 잉크 점 장식). v2.28 — 이름표 앞 '서가' 낙관 배지 제거(직책·명찰처럼 오해된다는 실사용자 피드백) */
 .vn-stage .dialogue[data-who="쿄돌"] .speaker {
-  left: 16px; top: -14px; height: 29px; padding: 0 13px 0 7px; gap: 7px; border-radius: 5px;
+  left: 16px; top: -14px; height: 29px; padding: 0 12px 0 13px; gap: 7px; border-radius: 5px;
   background: linear-gradient(160deg, #f8eed6 0%, #ecd8ae 100%);
   color: #4a2f14; border: 1.5px solid #7a5127;
   box-shadow: 0 5px 14px rgba(40,24,8,.45), inset 0 0 0 1.5px rgba(255,251,238,.9), inset 0 0 0 3px rgba(122,81,39,.26);
   font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", Georgia, serif; font-weight: 800; letter-spacing: .04em;
   transform: rotate(-1.4deg); transform-origin: left bottom;
 }
-.vn-stage .dialogue[data-who="쿄돌"] .speaker::before {
-  content: "서가"; display: inline-grid; place-items: center; width: 23px; height: 18px; border-radius: 2px;
-  border: 1.5px solid #96351f; color: #96351f; background: rgba(255,250,236,.7);
-  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif; font-size: 8px; font-weight: 800; letter-spacing: -.04em; line-height: 1; transform: rotate(-3deg);
+/* v2.28 — 글자 없는 잉크 점 장식(명찰·직책 아님). 극야 네임플레이트의 테이프 홀 점과 균형 */
+.vn-stage .dialogue[data-who="쿄돌"] .speaker::after {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto;
+  background: rgba(122,81,39,.18); box-shadow: inset 0 0 0 1.5px rgba(122,81,39,.55);
 }
 
 /* 톤별 네임플레이트 미세 연동 */
@@ -1204,7 +1204,7 @@ html[data-vn-dlg="light"] .vn-stage.tone-warm .dialogue::before { opacity: .6; }
   .vn-stage .dialogue[data-who="쿄돌"] .speaker { left: 12px; top: -13px; height: 27px; padding: 0 10px 0 6px; gap: 5px; }
   .vn-stage .dialogue[data-who="극야"] .speaker::before { height: 15px; font-size: 7.5px; padding: 0 4px; }
   .vn-stage .dialogue[data-who="극야"] .speaker::after { width: 6px; height: 6px; }
-  .vn-stage .dialogue[data-who="쿄돌"] .speaker::before { width: 20px; height: 16px; font-size: 7.5px; }
+  .vn-stage .dialogue[data-who="쿄돌"] .speaker::after { width: 6px; height: 6px; }
 }
 
 /* ---------- ③ v2.5 극야 전용 아날로그 라디오 주파수 배지·조율 연출 (#46 · 신규 이미지 0, CSS만) ---------- */
@@ -1810,7 +1810,16 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   60% { opacity: 1; transform: translateY(-1px) scale(1.02); }
   100% { opacity: 1; transform: none; }
 }
-.dialogue.is-bubble .line-text { letter-spacing: -.005em; }
+/* v2.28 — 말풍선 누적 컷에서 대사창 중복 문장 제거: 대사창은 진행 안내만 남긴다(문장은 왼쪽 #vnBubbleStack 에만).
+   무대 말풍선 레이어를 직접 눌러도 다음 말풍선으로 넘어간다(pointer-events:auto · cursor:pointer). */
+.vn-bubble-stack:not([hidden]) { pointer-events: auto; cursor: pointer; }
+.vn-stage #dialogueBox.is-bubble .speaker { display: none; }
+.vn-stage #dialogueBox.is-bubble .line-text {
+  display: flex; align-items: center; justify-content: center;
+  font-size: calc(13px * var(--vn-font-scale, 1)); font-weight: 800; letter-spacing: .08em;
+  color: rgba(207,220,243,.72); text-align: center;
+}
+html[data-vn-dlg="light"] .vn-stage #dialogueBox.is-bubble .line-text { color: rgba(74,91,118,.78); }
 
 /* ③ 최종 선택 YES / NO 배지 — 호감도·정답 힌트가 아닌 의미 표식(진심 고백=YES · 우정=NO) */
 .choice-btn .cb-yn {
@@ -1949,6 +1958,8 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 
 @media (max-width: 480px) {
   .memory-stamp { right: 10px; top: 50px; height: 24px; padding: 0 8px; font-size: calc(10px * var(--vn-font-scale, 1)); }
+  /* v2.28 — 회상 씬에서 사운드 캡션(좌상단)과 시점 스탬프(우상단)가 480px 이하에서 겹치지 않게 캡션 폭을 스탬프 자리만큼 줄인다 */
+  .vn-stage.memory-scene .sound-caption { max-width: calc(100vw - 174px); }
 }
 
 /* ② 나레이터 · 지문(괄호 독백) — 이름표 숨김 + 절제된 세리프 이탤릭 서술(컷·단어 컷·정지 컷·말풍선은 제외) */

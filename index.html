@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_27_2">
+<link rel="stylesheet" href="css/vn.css?v=v2_28">
 </head>
 <body>
 <div class="app">
@@ -723,8 +723,9 @@
       <div class="choice-crystal-layer" id="choiceCrystalLayer"></div>
       <!-- v2.16 선택지 소품 사진 프레임(#215) — 16:9 원본을 자르지 않은 폴라로이드 카드가 선택지 옆에 뜬다 -->
       <div class="vn-prop-layer" id="vnPropLayer" aria-hidden="true"></div>
-      <!-- v2.24 — 말풍선 누적 고백 컷: 짧은 대사 말풍선이 클릭마다 한 칸씩 쌓이는 장식 레이어(대사창과 같은 글을 대사창이 낭독하므로 aria-hidden) -->
-      <div class="vn-bubble-stack" id="vnBubbleStack" aria-hidden="true" hidden></div>
+      <!-- v2.24 — 말풍선 누적 컷: 짧은 대사 말풍선이 클릭마다 한 칸씩 쌓인다.
+           v2.28 — 대사창 중복 문장을 없앴으므로 말풍선 레이어가 대사 본문을 낭독한다(role=log · aria-live=polite · 클릭 시 다음 말풍선). -->
+      <div class="vn-bubble-stack" id="vnBubbleStack" role="log" aria-live="polite" aria-relevant="additions text" aria-label="말풍선 대사" hidden></div>
 
       <div id="endingContainer" style="display:none;"></div>
 
@@ -1274,7 +1275,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-hidden="true" tabindex="-1" hidden>
 
-<script type="module" src="js/audio.js?v=v2_27_2"></script>
-<script type="module" src="js/app.js?v=v2_27_2"></script>
+<script type="module" src="js/audio.js?v=v2_28"></script>
+<script type="module" src="js/app.js?v=v2_28"></script>
 </body>
 </html>
