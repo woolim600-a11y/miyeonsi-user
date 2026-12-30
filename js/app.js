@@ -274,17 +274,10 @@ function positionChoiceCondTip() {
   const tip = choiceCondTipEl(); const box = $('vnChoices');
   const host = tip && tip.parentElement;
   if (!tip || !box || !host) return;
-  const hr = host.getBoundingClientRect();
-  if (!hr.height) return;
-  // v2.27.2 — 선택지가 대사창 아래로 내려와, 툴팁 바를 선택지 바로 위에 띄우면 대사창 글자를 가린다.
-  // 대신 지금 보이는 하단 스택의 맨 위(대사창, 온도 배너가 떠 있으면 그 위) 위쪽 — 캐릭터 영역 — 에 띄운다.
-  const anchors = [$('tierShiftBanner'), $('dialogueBox')]
-    .filter(el => el && !el.hidden && el.offsetHeight > 0)
-    .map(el => el.getBoundingClientRect())
-    .filter(r => r.height > 0 && r.top > 0);
-  if (!anchors.length) return;
-  const top = Math.min.apply(null, anchors.map(r => r.top));
-  tip.style.bottom = `${Math.max(0, Math.round(hr.bottom - top + 9))}px`;
+  // v2.29.1 — 선택지는 다시 대사창 위. 툴팁 바는 #vnChoices 실측으로 선택지 묶음 바로 위에 띄운다.
+  const hr = host.getBoundingClientRect(), cr = box.getBoundingClientRect();
+  if (!hr.height || !cr.height) return;
+  tip.style.bottom = `${Math.max(0, Math.round(hr.bottom - cr.top + 9))}px`;
 }
 function hideChoiceCondTip() {
   const tip = choiceCondTipEl();
