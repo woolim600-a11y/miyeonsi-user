@@ -1849,9 +1849,10 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 .choice-btn.final-no .cb-yn-no { background: #d7e3f3; color: #1c3250; border-color: #5f7c9f; box-shadow: 0 0 0 2px rgba(95,124,159,.22); }
 
 /* ③ 사운드 캡션 — 소리를 못 듣거나 무음으로 플레이해도 BGM 무드 전환·주요 효과음이 정보로 남는다.
-   무대 구석 절대 배치(pointer-events:none · aria-hidden) · 2초 뒤 페이드아웃(JS가 .show 제거 → hidden). */
+   무대 구석 절대 배치(pointer-events:none · aria-hidden) · 2초 뒤 페이드아웃(JS가 .show 제거 → hidden).
+   v2.26 — 데스크톱도 대사창·선택지(하단)와 겹치지 않게 상단 안전 영역(HUD 아래 왼쪽)으로 이동(모바일 390px 규칙은 그대로). */
 .sound-caption {
-  position: absolute; left: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 7;
+  position: absolute; left: 18px; top: 60px; bottom: auto; z-index: 7;
   max-width: min(42vw, 300px);
   display: inline-flex; align-items: center;
   padding: 6px 12px; border-radius: 999px;
@@ -1879,4 +1880,87 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 @media (prefers-reduced-motion: reduce) {
   .sound-caption { transition: none; }
   .sound-caption.show { animation: none; }
+}
+
+/* ============================================================
+   v2.26 — 23차 「Moving Day」 이식 + 22차 관찰 반영
+     ① 기억 회상 세피아 사진 모드 + 시점 스탬프 배지 (#stageBox.memory-scene · #vnMemoryLayer · #memoryStamp)
+     ② 나레이터 이탤릭 · 지문(괄호 독백) 이름표 숨김 (.dialogue.is-narrator · .dialogue.is-inner)
+     ③ 사운드 캡션 데스크톱 상단 이동(위 .sound-caption 규칙에서 top 60px로 변경)
+     ④ 스침+티어 병기 축약(JS choiceSkimBeatLine · choiceBeatText)
+   ============================================================ */
+
+/* ① 기억 회상 — 3년 전 기록을 마주하는 회상 씬에만 무대를 세피아 사진 톤으로. 신규 이미지 0(기존 배경·교복 표정 그대로). */
+.vn-memory-layer {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
+  transition: opacity .6s ease;
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(255,232,190,.06) 0%, rgba(96,62,28,.14) 56%, rgba(26,15,6,.62) 100%),
+    linear-gradient(180deg, rgba(255,214,150,.10) 0%, rgba(66,42,20,.22) 100%);
+}
+.vn-memory-layer::after {
+  content: ""; position: absolute; inset: 0; opacity: .24; mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+#stageBox.memory-scene .vn-memory-layer { opacity: 1; }
+#stageBox.memory-scene .vn-memory-layer::before {
+  content: ""; position: absolute; inset: 0;
+  box-shadow: inset 0 0 0 1px rgba(255,226,178,.16), inset 0 0 120px rgba(60,38,16,.55);
+}
+/* 배경·스프라이트에 직접 세피아/필름 필터(무드 필터는 덮어쓴다) */
+#stageBox.memory-scene .stage-bg { filter: sepia(.62) saturate(.86) contrast(.95) brightness(.86); }
+#stageBox.memory-scene .sprite-wrap { filter: sepia(.5) saturate(.86) contrast(.96) brightness(.98); }
+/* 대사창은 세피아 종이 사진으로 — 짙은 갈색 글씨 + 따뜻한 종이 테두리(라이트 설정보다 우선) */
+#stageBox.memory-scene .dialogue {
+  background: linear-gradient(160deg, rgba(246,228,194,.95), rgba(224,198,156,.93));
+  border-color: rgba(122,84,44,.62);
+  box-shadow: 0 18px 46px rgba(30,18,6,.46), inset 0 1px 0 rgba(255,246,226,.85);
+}
+#stageBox.memory-scene .dialogue::before { background: linear-gradient(135deg, rgba(150,104,52,.78), rgba(255,255,255,0) 46%, rgba(122,84,44,.72)); opacity: .7; }
+#stageBox.memory-scene .dialogue .line-text,
+#stageBox.memory-scene .dialogue.is-narrator .line-text,
+#stageBox.memory-scene .dialogue.is-inner .line-text,
+#stageBox.memory-scene .dialogue.is-mine .line-text { color: #3b2916; text-shadow: none; }
+#stageBox.memory-scene .dialogue .next-hint { color: #8a5a2a; }
+#stageBox.memory-scene .dialogue .scene-progress { background: rgba(70,44,20,.18); }
+#stageBox.memory-scene .dialogue .scene-progress .sp-fill { background: linear-gradient(90deg, #a4703a, #d6a35a); box-shadow: none; }
+#stageBox.memory-scene .dialogue .scene-progress-label { color: rgba(70,44,20,.72); }
+
+/* 시점 스탬프 배지 — 무대 상단 안전 영역(모바일은 사운드 캡션처럼 HUD 아래 오른쪽). 회상 씬이 아니면 hidden */
+.memory-stamp {
+  position: absolute; right: 18px; top: 60px; z-index: 7;
+  display: inline-flex; align-items: center; height: 25px; padding: 0 10px; border-radius: 5px;
+  background: rgba(54,34,14,.92); color: #ffe1ad;
+  border: 1px solid rgba(255,214,150,.55);
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", Georgia, serif;
+  font-size: calc(11px * var(--vn-font-scale, 1)); font-weight: 800; letter-spacing: .12em;
+  box-shadow: 0 5px 14px rgba(20,10,2,.45), inset 0 0 0 1px rgba(255,235,200,.12);
+  transform: rotate(1.2deg); transform-origin: right bottom;
+  pointer-events: none; white-space: nowrap;
+}
+.memory-stamp::before { content: "◈"; margin-right: 5px; font-size: 9px; opacity: .85; letter-spacing: 0; }
+.memory-stamp[hidden] { display: none; }
+.vn-stage.ui-hidden .memory-stamp { opacity: 0; }
+
+@media (max-width: 480px) {
+  .memory-stamp { right: 10px; top: 50px; height: 24px; padding: 0 8px; font-size: calc(10px * var(--vn-font-scale, 1)); }
+}
+
+/* ② 나레이터 · 지문(괄호 독백) — 이름표 숨김 + 절제된 세리프 이탤릭 서술(컷·단어 컷·정지 컷·말풍선은 제외) */
+.dialogue.is-inner .speaker { display: none; }
+.dialogue.is-inner { padding-top: 16px; }
+.dialogue.is-narrator:not(.is-cut):not(.is-beat):not(.is-word):not(.is-bubble) .line-text {
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", Georgia, serif;
+  font-style: italic; font-weight: 500; letter-spacing: 0; color: #c3d0e8;
+}
+.dialogue.is-inner:not(.is-cut):not(.is-beat):not(.is-word):not(.is-bubble) .line-text {
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", Georgia, serif;
+  font-style: italic; font-weight: 500; letter-spacing: 0; color: #b6c1e6;
+}
+html[data-vn-dlg="light"] .dialogue.is-narrator:not(.is-cut):not(.is-beat):not(.is-word):not(.is-bubble) .line-text { color: #4a5b76; }
+html[data-vn-dlg="light"] .dialogue.is-inner:not(.is-cut):not(.is-beat):not(.is-word):not(.is-bubble) .line-text { color: #3f4a6b; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vn-memory-layer { transition: none; }
 }

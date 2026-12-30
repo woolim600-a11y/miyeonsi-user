@@ -223,6 +223,7 @@ export const KYODOL_STORY = {
     k2_2b: {
       day: 2, ch: 'K2', title: '제2장 · 반납되지 않은 책', place: '대출대 앞 · 장서록의 그날 페이지',
       bg: 'library', mood: 'noon', img: 'blush',
+      memory: '3년 전 · 10월 31일', // v2.26 — 기억 회상 세피아 사진 모드(3년 전 장서록의 그날 페이지)
       lines: [
         { who: '나', text: '선배. 어제 장부에 적은 그 책, 선배가 제일 잘 알 것 같아요.' },
         { who: '쿄돌', text: '…왜 그렇게 생각해요?' },

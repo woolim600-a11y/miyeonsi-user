@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_25";
-import { HARU_STORY } from "./story-haru.js?v=v2_25";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_25";
-import { vnAudio } from "./audio.js?v=v2_25";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_25";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_25";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_25";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_25";
+} from "./defaults.js?v=v2_26";
+import { HARU_STORY } from "./story-haru.js?v=v2_26";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_26";
+import { vnAudio } from "./audio.js?v=v2_26";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_26";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_26";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_26";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_26";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -223,6 +223,17 @@ function applyCharExpr(cid, expr) {
 }
 /* 표정 세트 프리로드 — 표정 전환 시 깜빡임 방지 */
 Object.values(CHAR_EXPR).forEach(cf => Object.values(cf.expr).forEach(s => { const im = new Image(); im.src = s; }));
+/* v2.26 — 기억 회상 씬 시점 스탬프(예: '3년 전 · 10월 31일') — 장면 memory 필드가 있을 때만 세피아 회상 모드 */
+function memoryStampOf(sc) {
+  if (!sc || typeof sc !== 'object') return '';
+  return typeof sc.memory === 'string' ? sc.memory.trim() : '';
+}
+/* v2.26 — 지문/속마음(괄호 독백) 줄 판정: 주인공 '나'의 괄호로만 감싼 줄은 이름표를 숨기고 이탤릭 서술로 보여 준다 */
+function isInnerLine(line) {
+  if (!line || line.who !== '나') return false;
+  const t = String(line.text || '').trim();
+  return t.startsWith('(') && t.endsWith(')');
+}
 /* v2.17 — "한 줄 컷" 내레이션 판정(14차 이식 아이디어): line.cut === true(명시) 또는 6자 이하의 짧은 나레이터 한 줄(예: g1_1 「톡.」) */
 function isCutLine(line) {
   if (!line || typeof line !== 'object') return false;
@@ -341,13 +352,15 @@ function recordChoiceSkim(cid, scId, chosenIdx) {
   return vnLastSkimInfo;
 }
 function clearSkimStore(cid) { try { localStorage.removeItem(skimKeyOf(cid)); } catch (e) { /* noop */ } }
+/* v2.26 — 스침 기억 문구를 짧은 머리말로 축약(22차 관찰: 티어 문구와 병기하면 70~80자로 길어짐).
+   choiceBeatText()가 티어 문구 앞에 ` — `로 이어 한 줄 정지 컷에 들어가게 한다. */
 function choiceSkimBeatLine(info) {
   const skim = Number(info && info.skim) || 0;
   const visits = Number(info && info.visits) || 1;
-  if (skim >= 3) return `…다른 답을 ${skim}번 스쳤다. 그만큼 망설인 끝에 고른 말이다.`;
-  if (skim === 2) return '…다른 답을 두 번 스쳤다. 결국 고른 건 이 말이다.';
-  if (skim === 1) return '…다른 답을 한 번 스쳤다. 결국 고른 건 이 말이다.';
-  if (visits >= 2) return '…이 선택을 다시 마주했다. 이번엔 이 말로 간다.';
+  if (skim >= 3) return `…다른 답 ${skim}번 스침`;
+  if (skim === 2) return '…다른 답 두 번 스침';
+  if (skim === 1) return '…다른 답 한 번 스침';
+  if (visits >= 2) return '…다시 마주한 선택';
   return '';
 }
 function skimToast(info) {
@@ -4248,7 +4261,7 @@ function openCharProfile(cid) {
   const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
   const html = `
     <div class="cp-sheet">
-      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_25" alt="쿄돌 새 기준 일러스트">
+      <img class="cp-ref" src="${esc(p.refIllust)}?v=v2_26" alt="쿄돌 새 기준 일러스트">
       <div class="cp-note">${esc(p.note)}</div>
       <div class="cp-grid">
         <div class="cp-row"><span>나이 · 역할</span><b>${p.age}세 · ${esc(p.role)}</b></div>
@@ -4460,10 +4473,15 @@ function renderStory(c) {
   if ($('vnBg').dataset.src !== sceneBg) { $('vnBg').src = sceneBg; $('vnBg').dataset.src = sceneBg; }
   const stageEl = $('stageBox');
   const toneCls = toneClassOf(sc);
+  // v2.26 — 기억 회상 세피아 사진 모드: 회상 씬(sc.memory)에만 무대 세피아 톤 + 시점 스탬프 배지
+  const memStamp = memoryStampOf(sc);
   if (stageEl) {
-    stageEl.className = `vn-stage char-${c.id} mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${toneCls}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
+    stageEl.className = `vn-stage char-${c.id} mood-${sc.mood || 'noon'} bg-${sc.bg || 'campus'}${toneCls}${memStamp ? ' memory-scene' : ''}${sc.failFlash ? ' fail-flash' : ''}${p.ended ? ' is-ended' : ''}${vnUiHidden ? ' ui-hidden' : ''}`;
     stageEl.dataset.tone = toneCls ? sc.tone : '';
+    stageEl.dataset.memory = memStamp;
   }
+  const memStampEl = $('memoryStamp');
+  if (memStampEl) { memStampEl.hidden = !memStamp; memStampEl.textContent = memStamp; }
   // v2.5 극야 전용 아날로그 라디오 주파수 배지 — tone을 조율 상태로 매핑 (쿄돌 루트에서는 hidden)
   updateRadioFreqChip(c, sc, toneCls ? sc.tone : '', scId);
   vnAudio.setScene(sc.mood || 'noon');
@@ -4658,12 +4676,15 @@ function renderStory(c) {
   applyPersonaAccent(sil ? c.id : personaAccentChar(line.who, c.id)); // v2.16 — 현재 루트/화자 퍼스널컬러로 화면 전체 톤 전환
   // 관찰 단서 수집 — 그 줄을 실제로 읽었을 때 기록된다 (자동 단서)
   if (!sil && line.clue) acquireClue(c.id, line.clue, p);
-  $('speakerName').textContent = (sil ? (sil.kind === 'silence' ? '⏱ 침묵 · ' : '') : '') + (line.who || c.name);
+  const innerLine = isInnerLine(line); // v2.26 — 괄호 지문/속마음은 이름표 숨김 + 이탤릭 서술
+  const narrLine = line.who === '나레이터';
+  $('speakerName').textContent = (narrLine || innerLine) ? '' : ((sil ? (sil.kind === 'silence' ? '⏱ 침묵 · ' : '') : '') + (line.who || c.name));
   const dbox = $('dialogueBox');
   // 화자 정체성별 네임플레이트 분기(v2.4) — 침묵·반응 줄은 전용 스타일을 쓰므로 비운다
-  dbox.dataset.who = sil ? '' : (line.who || c.name);
-  dbox.classList.toggle('is-narrator', line.who === '나레이터');
-  dbox.classList.toggle('is-mine', line.who === '나');
+  dbox.dataset.who = sil ? '' : (narrLine ? '' : (line.who || c.name));
+  dbox.classList.toggle('is-narrator', narrLine);
+  dbox.classList.toggle('is-inner', innerLine); // v2.26 — 지문·속마음 줄(이름표 숨김 · 이탤릭 서술)
+  dbox.classList.toggle('is-mine', line.who === '나' && !innerLine);
   dbox.classList.toggle('is-silence', !!sil && sil.kind !== 'react');
   dbox.classList.toggle('is-bubble', bubbleMode); // v2.24 — 말풍선 누적 컷 줄(.is-cut·.is-word와 배타)
   // v2.17 — "한 줄 컷" 내레이션(14차 이식 아이디어): line.cut 또는 6자 이하 나레이터 한 줄(「톡.」 등)
@@ -5237,14 +5258,14 @@ function choiceBeatLine(cid, tier) {
   return table[lv] || table[2] || '…';
 }
 /* v2.25 — 스친 기억(choiceSkimBeatLine)이 있어도 기존 호감도 티어 비트 문구가 통째로 사라지지 않게 한 줄에 병기한다.
-   예: `…다른 답을 두 번 스쳤다. 결국 고른 건 이 말이다. 한 마디 건넸을 뿐인데, 괜히 마음이 가볍다.`
+   v2.26 — 두 문구를 ` — `로 이어 길이를 줄인다. 예: `…다른 답 두 번 스침 — 한 마디 건넸을 뿐인데, 괜히 마음이 가볍다.`
    스친 기록이 없으면 기존처럼 티어 비트 문구만 쓴다(두 정보가 모두 살아 있다). */
 function choiceBeatText(cid, tier, info) {
   const tierLine = choiceBeatLine(cid, tier);
   const skimLine = choiceSkimBeatLine(info);
   if (!skimLine) return tierLine;
   const tail = String(tierLine || '').replace(/^[…\s]+/, '').trim();
-  return tail ? `${skimLine} ${tail}` : skimLine;
+  return tail ? `${skimLine} — ${tail}` : skimLine;
 }
 let vnChoiceBeat = null, vnChoiceBeatTimer = null, vnChoiceBeatToken = 0;
 function choiceBeatAllowed(ch) {

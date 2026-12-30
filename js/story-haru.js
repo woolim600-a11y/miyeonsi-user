@@ -326,6 +326,7 @@ export const HARU_STORY = {
     g2_4: {
       day: 2, ch: 'G2', title: '제2회 · 0호 테이프', place: '스튜디오 · 끝까지 듣지 못한 테이프',
       bg: 'campus', mood: 'night', img: 'serious', tone: 'tense',
+      memory: '3년 전 · 10월 31일', // v2.26 — 기억 회상 세피아 사진 모드(3년 전 0호의 마지막 방송 테이프)
       lines: [
         { who: '나레이터', text: '테이프를 끝까지 듣지는 않았다. 극야가 3분쯤에서 멈췄고, 나는 그 손을 붙잡지 않았다.' },
         { who: '극야', text: '…여기까지 하자. 이건 옛날 방송이야. 지금 우리 방송이랑 상관없어.' },
