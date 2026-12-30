@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_27";
-import { HARU_STORY } from "./story-haru.js?v=v2_27";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_27";
-import { vnAudio } from "./audio.js?v=v2_27";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_27";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_27";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_27";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_27";
+} from "./defaults.js?v=v2_27_2";
+import { HARU_STORY } from "./story-haru.js?v=v2_27_2";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_27_2";
+import { vnAudio } from "./audio.js?v=v2_27_2";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_27_2";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_27_2";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_27_2";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_27_2";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -262,9 +262,17 @@ function positionChoiceCondTip() {
   const tip = choiceCondTipEl(); const box = $('vnChoices');
   const host = tip && tip.parentElement;
   if (!tip || !box || !host) return;
-  const hr = host.getBoundingClientRect(), cr = box.getBoundingClientRect();
-  if (!hr.height || !cr.height) return;
-  tip.style.bottom = `${Math.max(0, Math.round(hr.bottom - cr.top + 9))}px`;
+  const hr = host.getBoundingClientRect();
+  if (!hr.height) return;
+  // v2.27.2 — 선택지가 대사창 아래로 내려와, 툴팁 바를 선택지 바로 위에 띄우면 대사창 글자를 가린다.
+  // 대신 지금 보이는 하단 스택의 맨 위(대사창, 온도 배너가 떠 있으면 그 위) 위쪽 — 캐릭터 영역 — 에 띄운다.
+  const anchors = [$('tierShiftBanner'), $('dialogueBox')]
+    .filter(el => el && !el.hidden && el.offsetHeight > 0)
+    .map(el => el.getBoundingClientRect())
+    .filter(r => r.height > 0 && r.top > 0);
+  if (!anchors.length) return;
+  const top = Math.min.apply(null, anchors.map(r => r.top));
+  tip.style.bottom = `${Math.max(0, Math.round(hr.bottom - top + 9))}px`;
 }
 function hideChoiceCondTip() {
   const tip = choiceCondTipEl();
@@ -6453,6 +6461,23 @@ $('authGoogleBtn').addEventListener('click', doGoogleAuth);
 $('authCloseBtn').addEventListener('click', closeAuthModal);
 $('authBack').addEventListener('click', (e) => { if (e.target === $('authBack')) closeAuthModal(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('authBack').classList.contains('open')) closeAuthModal(); });
+/* v2.27.2 — 모바일 Safari 하단 잘림 수정: 보이는 뷰포트 높이(visualViewport 우선)를 --vn-vh로 내려
+   .vn-stage가 주소창·하단 바 뒤로 밀리지 않게 한다. (CSS 폴백: 100dvh, 미지원 시 100vh) */
+function setVnViewportHeight() {
+  try {
+    const vv = window.visualViewport;
+    const h = Math.round((vv && vv.height) || window.innerHeight || 0);
+    if (h > 0) document.documentElement.style.setProperty('--vn-vh', `${h}px`);
+  } catch (_) { /* CSS 100dvh/100vh 폴백 */ }
+}
+setVnViewportHeight();
+window.addEventListener('resize', setVnViewportHeight);
+window.addEventListener('orientationchange', () => setTimeout(setVnViewportHeight, 120));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', setVnViewportHeight);
+  window.visualViewport.addEventListener('scroll', setVnViewportHeight);
+}
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pauseChoiceTimer(); return; }
   renderAll();

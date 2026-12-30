@@ -77,7 +77,11 @@
   animation: none;
 }
 .vn-stage {
-  position: relative; width: 100%; height: 100dvh; min-height: 100vh;
+  position: relative; width: 100%;
+  /* v2.27.2 — 모바일 Safari 하단 잘림 수정: 기존 `min-height: 100vh`가 100dvh를 덮어써 주소창·하단 바 뒤로 무대가 밀려났다.
+     이제 보이는 높이 그대로만 쓴다: 탈폴백 100vh → 100dvh(주소창·툴바 제외) → JS 실측(--vn-vh = visualViewport/innerHeight). */
+  height: 100vh; height: 100dvh; height: var(--vn-vh, 100dvh);
+  min-height: 0; max-height: 100dvh; max-height: var(--vn-vh, 100dvh);
   overflow: hidden; background: #0c1628; color: #fff;
   display: flex; flex-direction: column; justify-content: flex-end;
   isolation: isolate;
@@ -1625,9 +1629,9 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 .choice-legend .cl-item[data-dir="observe"] i { background: #6fd0ff; box-shadow: 0 0 5px rgba(111,208,255,.7); }
 .choice-legend .cl-item[data-dir="calm"] i    { background: #a9a7ff; box-shadow: 0 0 5px rgba(169,167,255,.7); }
 
-/* ③ 선택지가 있을 때 마지막 말풍선 꼬리(아래로 3px)와 대사창 사이 호흡 확보
-   — 18차 관찰: 최종 선택지 4개에서 8~10px로 밀착. .vn-bottom gap(8px) + 여기 8px = 16px(모바일 14px) */
-#vnChoices:not(:empty) { margin-bottom: 8px; }
+/* ③ 선택지가 있을 때 마지막 말풍선 꼬리(아래로 3px)와 아래 컨트롤 바 사이 호흡 확보
+   — v2.27.2: 선택지가 대사창 아래로 내려가며, 꼬리 밑 여백은 컨트롤 바 쪽에만 둔다 */
+#vnChoices:not(:empty) { margin-bottom: 6px; }
 
 @media (max-width: 480px) {
   .choice-btn[data-dir] { padding-left: 17px; }
@@ -1635,7 +1639,7 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
   .choice-legend { gap: 6px; font-size: 9px; padding: 0 2px; }
   .choice-legend .cl-title { display: none; }
   .choice-legend .cl-item { gap: 3px; }
-  #vnChoices:not(:empty) { margin-bottom: 8px; }
+  #vnChoices:not(:empty) { margin-bottom: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dialogue.is-beat .line-text { animation: none; }
@@ -1732,7 +1736,7 @@ html[data-vn-dlg="light"] .dialogue.is-drafting .line-text { color: #5b5a86; }
 }
 
 /* ③ 선택지 조건 공용 툴팁 바: 선택지 묶음 바로 위에 하나만 떠서 2번째 이후 선택지에서도 위 버튼을 가리지 않는다.
-   위치(top 여백)는 positionChoiceCondTip()이 #vnChoices 실측으로 맞춘다. 표시는 호버·포커스·ⓘ 탭(.cond-open). */
+   위치(bottom 여백)는 positionChoiceCondTip()이 대사창 윗선 실측으로 맞춘다(v2.27.2: 선택지가 대사창 아래로 내려가 대사 글자를 가리지 않게). 표시는 호버·포커스·ⓘ 탭(.cond-open). */
 .choice-cond-tip {
   position: absolute; left: 50%; transform: translateX(-50%); z-index: 7;
   width: calc(100% - 24px); max-width: 760px;
@@ -1963,4 +1967,31 @@ html[data-vn-dlg="light"] .dialogue.is-inner:not(.is-cut):not(.is-beat):not(.is-
 
 @media (prefers-reduced-motion: reduce) {
   .vn-memory-layer { transition: none; }
+}
+
+/* ============================================================
+   v2.27.2 — ① 대사창 → 선택지 읽기 순서(마크업 순서 변경) ② 모바일 Safari 하단 잘림 수정
+   쿄돌 제보(2026-12-30): 선택지가 대사창보다 위에 떠서 "이 장부는 두 사람 거예요."를 읽기 전에
+   선택지가 먼저 보였고, 모바일 Safari에서는 대사창 아랫부분·컨트롤 바가 하단 바 뒤로 잘렸다.
+   ============================================================ */
+/* ① 이제 .vn-bottom 순서는 대사창 → (타이머·범례·조건 툴팁) → 선택지 → 컨트롤 바.
+   선택지가 대사창 아래로 내려온 만큼 대사창 아래 첫 요소에 작은 호흡을 준다. */
+#dialogueBox + .choice-timer:not([hidden]),
+#dialogueBox + .choice-legend:not([hidden]) { margin-top: 2px; }
+/* 선택지가 없을 때도 대사창→컨트롤 바 간격은 .vn-bottom gap이 유지한다 */
+
+/* ② 짧은 높이(주소창 있는 모바일 Safari 390×664 등): 대사창·선택지·컨트롤 바가 무대 밖으로
+   밀리지 않도록 세로 리듬을 압축한다. 무대 높이는 100dvh / --vn-vh(JS 실측)로 보이는 만큼만 쓴다. */
+@media (max-width: 480px) and (max-height: 720px) {
+  .vn-bottom { gap: 5px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .dialogue { min-height: 84px; padding: 12px 13px 8px; }
+  .dialogue .line-text { min-height: 2.5em; line-height: 1.6; }
+  .dialogue .speaker { top: -11px; height: 24px; font-size: calc(12px * var(--vn-font-scale, 1)); }
+  .choices { gap: 8px; }
+  .choice-btn { min-height: 44px; padding: 9px 12px; }
+  .choice-legend { font-size: 8.5px; }
+  .vn-ctrl { height: 34px; }
+  /* 선택지가 3~4개인 짧은 화면에서도 캐릭터 얼굴이 대사창 위로 보이게 스프라이트를 올리고 줄인다 */
+  .vn-stage .sprite-wrap { padding-bottom: 300px; }
+  .vn-stage .sprite { max-height: 40vh; }
 }
