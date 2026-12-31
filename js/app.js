@@ -558,6 +558,7 @@ function hideSceneTransition() {
 }
 function showSceneTransition(cid, sc) {
   if (currentView !== 'play' || !sc || vnUiHidden) return;
+  hideScenePlaceStamp(); // v2.32 — 앞 장면의 시간·장소 스탬프가 전환 카드와 겹쳐 보이지 않게 먼저 정리
   const el = $('sceneTransition'); if (!el) return;
   const c = getChar(cid);
   const place = String(sc.place || '').trim();
@@ -612,6 +613,7 @@ function hideChapterTitleCard() {
 }
 function showChapterTitleCard(cid, sc) {
   if (currentView !== 'play' || !sc || vnUiHidden) return false;
+  hideScenePlaceStamp(); // v2.32 — 앞 장면의 시간·장소 스탬프가 챕터 카드와 겹쳐 보이지 않게 먼저 정리
   if (!vnDraftMotionOk()) { hideChapterTitleCard(); return false; } // reduced-motion: 즉시 숨김
   const el = $('chapterCard'); if (!el) return false;
   const n = chapterNumOf(sc);
