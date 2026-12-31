@@ -253,6 +253,15 @@ function isInnerLine(line) {
   // v2.29 — 반각 (…) 외에 전각 괄호 （…）로 감싼 지문도 같은 이탤릭 서술로 안전 대응
   return (t.startsWith('(') && t.endsWith(')')) || (t.startsWith('（') && t.endsWith('）'));
 }
+/* v2.33 — "괄호형 행동 지시" 나레이터 지문 판정(30회차 · 『Golden Hour』 이식):
+   나레이터 줄 전체를 괄호 (…)／（…）로 감싼 연출 지문 1줄(예 `(수첩을 펼쳐, 지금까지 모은 관찰 단서를 다시 살펴보자.)`).
+   주인공 '나'의 괄호 속마음(isInnerLine · 이탤릭)과 구분해, 이름표 없이 왼쪽 얇은 선이 있는
+   절제된 연출 지문 톤(.is-dir · 비이탤릭 세리프)으로 보여 준다. 컷·단어 컷·말풍선과는 배타. */
+function isStageDirLine(line) {
+  if (!line || line.who !== '나레이터') return false;
+  const t = String(line.text || '').trim();
+  return (t.startsWith('(') && t.endsWith(')')) || (t.startsWith('（') && t.endsWith('）'));
+}
 /* v2.17 — "한 줄 컷" 내레이션 판정(14차 이식 아이디어): line.cut === true(명시) 또는 6자 이하의 짧은 나레이터 한 줄(예: g1_1 「톡.」) */
 function isCutLine(line) {
   if (!line || typeof line !== 'object') return false;
@@ -282,7 +291,14 @@ function positionChoiceCondTip() {
   // v2.29.1 — 선택지는 다시 대사창 위. 툴팁 바는 #vnChoices 실측으로 선택지 묶음 바로 위에 띄운다.
   const hr = host.getBoundingClientRect(), cr = box.getBoundingClientRect();
   if (!hr.height || !cr.height) return;
-  tip.style.bottom = `${Math.max(0, Math.round(hr.bottom - cr.top + 9))}px`;
+  // v2.33 — '다시 살펴보기' 버튼이 보이면 선택지 바로 위가 아니라 그 버튼 위로 올려 겹치지 않게 한다
+  let anchorTop = cr.top;
+  const rcWrap = $('recheckWrap');
+  if (rcWrap && !rcWrap.hidden) {
+    const rb = rcWrap.getBoundingClientRect();
+    if (rb.height > 0) anchorTop = Math.min(anchorTop, rb.top);
+  }
+  tip.style.bottom = `${Math.max(0, Math.round(hr.bottom - anchorTop + 9))}px`;
 }
 function hideChoiceCondTip() {
   const tip = choiceCondTipEl();
@@ -292,6 +308,7 @@ function hideChoiceCondTip() {
 function showChoiceCondTip(cond, num) {
   const tip = choiceCondTipEl();
   if (!tip || !cond) return;
+  collapseRecheckPanel(); // v2.33 — 선택지 조건 툴팁 바가 '다시 살펴보기' 패널과 겹치지 않게 패널을 접는다
   // v2.24 — 어느 선택지의 조건인지 공용 바에 번호를 병기한다 (예: `1번 선택지 ⓘ 호감도 60 이상 · 성공 분기`)
   const n = Math.round(Number(num) || 0);
   const numHtml = n > 0 ? `<span class="cct-num">${n}번 선택지</span>` : '';
@@ -4741,6 +4758,89 @@ function applyChoiceHook(cid, scId, li, on) {
   el.hidden = false;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
+/* ---------- v2.33 — '다시 살펴보기' (30회차 · 『Nine years』 '다시 살펴보기' 루프 선택지 이식) ----------
+   단서·기억 체크 장면에서 이미 지나온 정보를 진행·호감도·플래그 변화 없이 다시 열람하는 읽기 전용 보조 버튼.
+   - 기억 체크 장면(sc.memoryCheck · sc.deduce): 선택지가 열린 마지막 줄에서 그 추리 대상의 단서 3칸
+     (이미 얻은 단서만 라벨 표시 · 아직 못 얻은 칸은 '아직 발견하지 못한 단서')과 확정 문구(TARGET_CONFIRMED)를 보여 준다.
+   - 일반 단서 장면: 이 장면에서 지금까지 얻은 단서(줄 · 선택지)를 ● 라벨 + 경로(씬 관찰/직접 관찰)로 보여 준다.
+   - 어떤 저장 값도 쓰지 않는다(acquireClue · applyAff · flags 변경 0) — 순수 조회. 정답·힌트를 새로 알려 주지 않는다.
+   - 버튼은 .vn-bottom 첫 자리(선택지·대사창 위)에 작게 우측 정렬 · 패널은 줄/장면이 바뀌면 접힌 상태로 돌아간다. */
+let recheckOpenKey = '';
+function hideRecheck() {
+  recheckOpenKey = '';
+  const wrap = $('recheckWrap'), btn = $('recheckBtn'), panel = $('recheckPanel');
+  if (wrap) wrap.hidden = true;
+  if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.dataset.key = ''; }
+  if (panel) { panel.hidden = true; panel.innerHTML = ''; panel.dataset.key = ''; }
+}
+/* v2.33 — 패널만 접는다(버튼은 유지) — 선택지 조건 툴팁 바(showChoiceCondTip)가 뜼을 때 겹침 방지 */
+function collapseRecheckPanel() {
+  if (!recheckOpenKey) return;
+  recheckOpenKey = '';
+  const btn = $('recheckBtn'), panel = $('recheckPanel');
+  if (panel) panel.hidden = true;
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function recheckRowsOf(cid, sc, lines, li, p) {
+  if (!sc || !p) return null;
+  const cat = clueCatalogOf(cid);
+  if (sc.memoryCheck && sc.deduce) {
+    const t = sc.deduce;
+    const d = DEDUCTIONS[t];
+    if (!d) return null;
+    const rows = [1, 2, 3].map(n => {
+      const id = `${t}-${n}`;
+      const got = hasClue(p, id);
+      const c = cat[id] || {};
+      return { got, label: got ? (c.label || '관찰 단서') : '아직 발견하지 못한 단서', via: got ? (c.via === 'choice' ? '직접 관찰' : '씬 관찰') : '' };
+    });
+    const confirmed = deduced(cid, t) ? (TARGET_CONFIRMED[t] || '') : '';
+    return { kind: 'memory', title: `기억 체크 · ${d.title}`, sub: `단서 ${rows.filter(r => r.got).length}/3`, rows, confirmed };
+  }
+  const rows = [];
+  const add = (clue) => {
+    if (!clue || !clue.id || !hasClue(p, clue.id) || rows.some(r => r.id === clue.id)) return;
+    const c = cat[clue.id] || {};
+    rows.push({ id: clue.id, got: true, label: clue.label || c.label || '관찰 단서', via: (clue.via || c.via) === 'choice' ? '직접 관찰' : '씬 관찰' });
+  };
+  const arr = Array.isArray(lines) ? lines : [];
+  const upto = Math.min(Math.max(0, Number(li) || 0), Math.max(0, arr.length - 1));
+  for (let i = 0; i <= upto; i++) add(arr[i] && arr[i].clue);
+  sceneChoices(sc, cid).forEach(ch => { if (ch) add(ch.clue); });
+  if (!rows.length) return null;
+  return { kind: 'clue', title: '이 장면의 관찰 단서', sub: `${rows.length}개`, rows, confirmed: '' };
+}
+function renderRecheckPanelHtml(info) {
+  const rows = info.rows.map(r => `<li class="rc-row${r.got ? ' got' : ' missing'}"><span class="rc-dot" aria-hidden="true">${r.got ? '●' : '○'}</span><span class="rc-txt">${esc(r.label)}</span>${r.via ? `<span class="rc-via">${esc(r.via)}</span>` : ''}</li>`).join('');
+  return `<div class="rc-head"><span class="rc-title">${esc(info.title)}</span>${info.sub ? `<span class="rc-sub">${esc(info.sub)}</span>` : ''}</div><ul class="rc-rows">${rows}</ul>${info.confirmed ? `<div class="rc-confirmed">📌 ${esc(info.confirmed)}</div>` : ''}<div class="rc-foot">이미 지나온 기록만 다시 보여요 · 진행·호감도 변화 없음</div>`;
+}
+function applyRecheck(cid, scId, sc, lines, li, p, on) {
+  const wrap = $('recheckWrap'), btn = $('recheckBtn'), panel = $('recheckPanel');
+  if (!wrap || !btn || !panel) return;
+  const info = on ? recheckRowsOf(cid, sc, lines, li, p) : null;
+  if (!info) { hideRecheck(); return; }
+  const key = `${cid}|${scId}|${li}|${info.kind}`;
+  wrap.hidden = false;
+  btn.dataset.key = key;
+  if (panel.dataset.key !== key) {
+    recheckOpenKey = ''; // 새 줄·장면에서는 패널을 접힌 상태로 시작한다
+    panel.dataset.key = key;
+    panel.innerHTML = renderRecheckPanelHtml(info);
+  }
+  const open = recheckOpenKey === key;
+  panel.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const label = btn.querySelector('.rc-label');
+  if (label) label.textContent = info.kind === 'memory' ? '다시 살펴보기 · 기억 체크 단서' : '다시 살펴보기 · 이 장면의 단서';
+  btn.onclick = (ev) => {
+    if (ev && ev.stopPropagation) ev.stopPropagation(); // 대사창 클릭(진행)으로 번지지 않는다
+    recheckOpenKey = (recheckOpenKey === key) ? '' : key;
+    const nowOpen = recheckOpenKey === key;
+    panel.hidden = !nowOpen;
+    btn.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+    if (nowOpen) hideChoiceCondTip(); // 조건 툴팁 바가 패널과 겹치지 않게 정리
+  };
+}
 
 function renderStory(c) {
   // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
@@ -4766,6 +4866,7 @@ function renderStory(c) {
     $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
     $('vnChoices').innerHTML = '';
     hideChoiceHook(); // v2.32 — 스토리 없는 캐릭터: 이전 선택지 속마음 훅 정리
+    hideRecheck(); // v2.33 — 스토리 없는 캐릭터: 다시 살펴보기 정리
     $('hiddenNotice').style.display = 'none';
     $('dialogueNext').style.display = 'none';
     $('compatChip').textContent = '상성 미판정';
@@ -4981,6 +5082,7 @@ function renderStory(c) {
     const bnext = $('dialogueNext'); if (bnext) bnext.style.display = 'none';
     const bchoices = $('vnChoices'); if (bchoices) { bchoices.innerHTML = ''; bchoices.classList.remove('pending'); }
     hideChoiceHook(); // v2.32 — 선택 직후 정지 컷에서는 속마음 훅 숨김
+    hideRecheck(); // v2.33 — 선택 직후 정지 컷에서는 다시 살펴보기 숨김
     const bprops = $('vnPropLayer'); if (bprops) bprops.innerHTML = '';
     const blegend = $('choiceLegend'); if (blegend) { blegend.hidden = true; blegend.innerHTML = ''; }
     stopDraftTyping();
@@ -5029,6 +5131,7 @@ function renderStory(c) {
   // 관찰 단서 수집 — 그 줄을 실제로 읽었을 때 기록된다 (자동 단서)
   if (!sil && line.clue) acquireClue(c.id, line.clue, p);
   const innerLine = isInnerLine(line); // v2.26 — 괄호 지문/속마음은 이름표 숨김 + 이탤릭 서술
+  const dirLine = isStageDirLine(line); // v2.33 — 괄호형 행동 지시 나레이터(연출 지문 · .is-dir)
   const narrLine = line.who === '나레이터';
   $('speakerName').textContent = (narrLine || innerLine) ? '' : ((sil ? (sil.kind === 'silence' ? '⏱ 침묵 · ' : '') : '') + (line.who || c.name));
   const dbox = $('dialogueBox');
@@ -5036,13 +5139,14 @@ function renderStory(c) {
   dbox.dataset.who = sil ? '' : (narrLine ? '' : (line.who || c.name));
   dbox.classList.toggle('is-narrator', narrLine);
   dbox.classList.toggle('is-inner', innerLine); // v2.26 — 지문·속마음 줄(이름표 숨김 · 이탤릭 서술)
+  dbox.classList.toggle('is-dir', dirLine); // v2.33 — 괄호형 행동 지시 나레이터(이름표 숨김 · 왼쪽 얇은 선의 연출 지문)
   dbox.classList.toggle('is-mine', line.who === '나' && !innerLine);
   dbox.classList.toggle('is-silence', !!sil && sil.kind !== 'react');
   dbox.classList.toggle('is-bubble', bubbleMode); // v2.24 — 말풍선 누적 컷 줄(.is-cut·.is-word와 배타)
   // v2.17 — "한 줄 컷" 내레이션(14차 이식 아이디어): line.cut 또는 6자 이하 나레이터 한 줄(「톡.」 등)
-  dbox.classList.toggle('is-cut', !bubbleMode && (!sil || sil.kind === 'react') && isCutLine(line));
+  dbox.classList.toggle('is-cut', !bubbleMode && !dirLine && (!sil || sil.kind === 'react') && isCutLine(line));
   // v2.23 — "한 단어 컷": 한 단어짜리 컷 줄은 더 큰 글자·박동 연출(.is-word)
-  dbox.classList.toggle('is-word', !bubbleMode && (!sil || sil.kind === 'react') && isWordCutLine(line));
+  dbox.classList.toggle('is-word', !bubbleMode && !dirLine && (!sil || sil.kind === 'react') && isWordCutLine(line));
   dbox.classList.remove('is-drafting', 'is-beat');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
@@ -5064,6 +5168,8 @@ function renderStory(c) {
   if (legendBox) { legendBox.hidden = true; legendBox.innerHTML = ''; }
   // v2.32 — 주요 선택지 앞 주인공 속마음 훅 1줄(#choiceHook · 타이머/범례 위): 마지막 줄이 뜨는 순간 페이드 인 → 타이핑이 끝나면 선택지가 이어서 열린다
   applyChoiceHook(c.id, scId, li, !p.ended && !sil && atLastLine && hasChoices);
+  // v2.33 — '다시 살펴보기' 소형 보조 버튼: 기억 체크 장면은 선택지가 열린 마지막 줄에서 · 일반 단서 장면은 이 장면의 단서를 얻은 뒤부터
+  applyRecheck(c.id, scId, sc, lines, li, p, !p.ended && (!sil || sil.kind === 'react') && (sc.memoryCheck ? (atLastLine && hasChoices) : true));
   // v2.16 — 선택지 소품 사진 프레임 레이어(장면 전환 시 이전 프레임 정리)
   const propLayer = $('vnPropLayer');
   if (propLayer) propLayer.innerHTML = '';
@@ -6009,6 +6115,7 @@ function resetVnTransient() {
   hideClueGainToast(); // v2.31 — 화면 이탈·불러오기·초기화 시 단서 획득 토스트 정리
   hideScenePlaceStamp(); // v2.32 — 화면 이탈·불러오기·초기화 시 장면 시간·장소 스탬프 정리
   hideChoiceHook(); // v2.32 — 화면 이탈·불러오기·초기화 시 선택지 속마음 훅 정리
+  hideRecheck(); // v2.33 — 화면 이탈·불러오기·초기화 시 다시 살펴보기 정리
   vnJumping = false;
   if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }
   vnSilence = null;

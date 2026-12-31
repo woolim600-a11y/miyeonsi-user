@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_32">
+<link rel="stylesheet" href="css/vn.css?v=v2_33">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -742,6 +742,11 @@
       <div id="endingContainer" style="display:none;"></div>
 
       <div class="vn-bottom">
+        <!-- v2.33 — '다시 살펴보기' (30회차 · 『Nine years』 이식): 단서·기억 체크 장면에서 이미 얻은 단서를 진행 변화 없이 다시 열람하는 소형 보조 버튼 + 읽기 전용 패널. 선택지·대사창 위(.vn-bottom 첫 자리)에 우측 정렬로 작게 -->
+        <div class="recheck-wrap" id="recheckWrap" hidden>
+          <button class="recheck-btn" id="recheckBtn" type="button" aria-expanded="false" aria-controls="recheckPanel"><span class="rc-ic" aria-hidden="true">↺</span><span class="rc-label">다시 살펴보기</span></button>
+          <div class="recheck-panel" id="recheckPanel" role="note" aria-label="다시 살펴보기 · 이미 얻은 단서" hidden></div>
+        </div>
         <!-- v2.12 호감도 온도 전환 배너 — 20단위 5단계 구간을 넘나들 때 잠깐 표시 -->
         <div class="tier-shift-banner" id="tierShiftBanner" role="status" aria-live="polite" hidden></div>
         <!-- v2.32 — 주요 선택지 앞 주인공 속마음 훅 1줄(선택지 노출 직전 · 타이머/범례 위 · pointer-events none) -->
@@ -1309,6 +1314,6 @@
   })();
 </script>
 <script type="module" src="js/audio.js?v=v2_29"></script>
-<script type="module" src="js/app.js?v=v2_32"></script>
+<script type="module" src="js/app.js?v=v2_33"></script>
 </body>
 </html>
