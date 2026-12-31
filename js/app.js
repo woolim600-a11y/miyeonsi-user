@@ -447,6 +447,100 @@ function applySceneTimeChip(sc) {
   el.title = `가상 시간대 · ${t.label}`;
 }
 
+/* ---------- v2.32 — 장면 시간·장소 스탬프 한 줄(29회차 · 『Nine years』 시간·장소 스탬프 이식) ----------
+   새 씬(또는 시간·장소가 바뀌는 씬)에 들어올 때 무대 상단 안전 영역에 `◇ 요일 · 장소 · 시간대` 한 줄을
+   약 2초 은은하게 페이드 인/아웃(#scenePlaceStamp · pointer-events:none · aria-hidden)으로 보여 준다.
+   데이터는 새로 만들지 않고 기존 #sceneTimeChip(sceneTimeOf)과 sc.place 를 그대로 재사용한다.
+   예: place '도서관 게시판 · 목요일' + mood noon → '목요일 · 도서관 게시판 · 점심' */
+function sceneStampWhenWord(w, timeLabel) {
+  const s = String(w || '').trim();
+  if (!s) return false;
+  if (/^(월|화|수|목|금|토|일)요일$/.test(s)) return true;
+  if (/^\d{1,2}:\d{2}$/.test(s)) return true;
+  if (/^\d{1,2}시(\s*\d{1,2}분)?$/.test(s)) return true;
+  if (/^\d{1,2}분$/.test(s)) return true;
+  if (/^\d{1,2}월$/.test(s) || /^\d{1,2}일$/.test(s)) return true;
+  return !!(timeLabel && s.includes(timeLabel));
+}
+function sceneStampTextOf(sc) {
+  if (!sc || typeof sc !== 'object') return '';
+  const raw = String(sc.place || '').trim().split(/\s*·\s*/).map(s => s.trim()).filter(Boolean);
+  const mainPlace = raw[0] || '';
+  const t = sceneTimeOf(sc); // #sceneTimeChip 과 같은 시간대 판정
+  let time = t ? String(t.label || '') : '';
+  const when = [];
+  raw.slice(1).forEach(seg => {
+    const words = seg.split(/\s+/).filter(Boolean);
+    if (!words.length || !words.every(w => sceneStampWhenWord(w, time))) return; // 부제(? 재미·설명)는 넣지 않는다
+    words.forEach(w => {
+      if (time && w.includes(time)) { time = w; return; } // '점심시간' 처럼 시간대 말이 붙어 있으면 시간 자리로
+      when.push(w);
+    });
+  });
+  const whenText = when.join(' ');
+  const timeInWhen = !!(time && when.includes(time)); // '10월 31일 밤' 처럼 때 안에 이미 들어간 시간대는 겹치므로 뺀다
+  return [whenText, mainPlace, timeInWhen ? '' : time].filter(Boolean).join(' · ');
+}
+const SCENE_STAMP_MS = 2000; // 표시 유지(페이드 인 .35s + 유지 + 페이드 아웃 .38s)
+let sceneStampKey = '', sceneStampDelayTimer = null, sceneStampTimer = null, sceneStampFadeTimer = null;
+function hideScenePlaceStamp() {
+  clearTimeout(sceneStampDelayTimer); clearTimeout(sceneStampTimer); clearTimeout(sceneStampFadeTimer);
+  sceneStampDelayTimer = sceneStampTimer = sceneStampFadeTimer = null;
+  const el = $('scenePlaceStamp'); if (!el) return;
+  el.classList.remove('show');
+  el.hidden = true;
+  el.innerHTML = '';
+}
+/* 상단 안전 영역 배치 — HUD 아래에서 시작해, 가로로 겹치는 히든 배너·단서 토스트·사운드 캡션·회상 스탬프의 아래로 내린다 */
+function positionScenePlaceStamp(el) {
+  const stage = $('stageBox'); if (!stage || !el) return;
+  const sr = stage.getBoundingClientRect();
+  const hud = stage.querySelector('.vn-hud');
+  let top = hud ? Math.round(hud.getBoundingClientRect().bottom - sr.top + 8) : 66;
+  const me = el.getBoundingClientRect();
+  ['hiddenNotice', 'clueGainToast', 'soundCaption', 'memoryStamp'].forEach(id => {
+    const o = $(id); if (!o || o.hidden) return;
+    if (o.style && o.style.display === 'none') return;
+    const r = o.getBoundingClientRect();
+    if (r.height <= 0 || r.width <= 0) return;
+    if (r.right <= me.left || r.left >= me.right) return; // 가로로 겹치지 않으면 그대로 둔다(데스크톱 좌우 캡션·스탬프)
+    const below = Math.round(r.bottom - sr.top + 8);
+    if (below > top) top = below;
+  });
+  el.style.top = `${Math.max(56, top)}px`;
+}
+function showScenePlaceStamp(cid, sc) {
+  if (currentView !== 'play' || !sc || vnUiHidden) return false;
+  const el = $('scenePlaceStamp'); if (!el) return false;
+  const text = sceneStampTextOf(sc);
+  if (!text) return false;
+  el.innerHTML = `<span class="sps-mark" aria-hidden="true">◇</span><span class="sps-text">${esc(text)}</span>`;
+  el.hidden = false;
+  positionScenePlaceStamp(el);
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(sceneStampTimer); clearTimeout(sceneStampFadeTimer);
+  sceneStampTimer = setTimeout(() => {
+    sceneStampTimer = null;
+    el.classList.remove('show');
+    sceneStampFadeTimer = setTimeout(() => { sceneStampFadeTimer = null; el.hidden = true; el.innerHTML = ''; }, 380);
+  }, SCENE_STAMP_MS);
+  return true;
+}
+/* 새 장면 진입 시 호출 — 챕터 타이틀 카드·장면 전환 카드가 먼저 뜨면 그 카드가 끝난 뒤에 이어서 띄운다(겹침 0) */
+function scheduleScenePlaceStamp(cid, scId, sc, delayMs) {
+  clearTimeout(sceneStampDelayTimer); sceneStampDelayTimer = null;
+  clearTimeout(sceneStampTimer); clearTimeout(sceneStampFadeTimer);
+  const run = () => {
+    sceneStampDelayTimer = null;
+    if (currentView !== 'play' || activeCharId !== cid || vnUiHidden) return;
+    const p2 = state.progress && state.progress[cid];
+    if (!p2 || p2.scene !== scId || p2.ended) return; // 기다리는 사이 다른 장면으로 넘어갔으면 띄우지 않는다
+    showScenePlaceStamp(cid, sc);
+  };
+  if (delayMs > 0) sceneStampDelayTimer = setTimeout(run, delayMs);
+  else run();
+}
+
 /* ---------- v2.18 — 장면 전환 전면 카드(15차 이식 아이디어) + 히든 대사 배너 상단 배치(15차 지적) ----------
    - showSceneTransition: 새 장면에 들어올 때 '시간·장소'를 #215 퍼스널컬러 톤의 전면 카드로 1.3초 짧게 보여 준다.
      포인터를 막지 않는 장식 레이어(pointer-events:none · aria-hidden)라 대사 진행·선택지 터치에 영향이 없다.
@@ -880,6 +974,12 @@ function positionClueGainToast(el) {
   if (hn && hn.style.display !== 'none' && hn.getBoundingClientRect().height > 0) {
     const nb = Math.round(hn.getBoundingClientRect().bottom - sr.top + 8);
     if (nb > top) top = nb;
+  }
+  // v2.32 — 장면 시간·장소 스탬프가 머무는 중이면 그 아래로 내려 겹치지 않게 한다
+  const sp = $('scenePlaceStamp');
+  if (sp && !sp.hidden && sp.getBoundingClientRect().height > 0) {
+    const sb = Math.round(sp.getBoundingClientRect().bottom - sr.top + 8);
+    if (sb > top) top = sb;
   }
   el.style.top = `${Math.max(56, top)}px`;
 }
@@ -2511,7 +2611,8 @@ function toast(msg) {
   const el = $('toast'); if (!el) return;
   const m = String(msg ?? '');
   const isClue = /^📓\s*관찰 단서/.test(m);
-  // v2.15 — 관찰 단서 획득 카드는 화면 정중앙(반투명 카드 · 자동 페이드 3.2초 · 탭/클릭으로 바로 닫기)
+  // v2.15 — 관찰 단서 획득 카드(화면 정중앙 · 반투명 카드 · 자동 페이드 3.2초 · 탭/클릭 닫기). v2.31부터 본선은 showClueGainFeedback(#clueGainToast)이고
+  //   이 분기는 그 함수가 없는 정적 하네스 폴백(toast('📓 관찰 단서 — …'))에서만 쓰인다. (v2.32 주석 정리)
   clearTimeout(toast._t); clearTimeout(toast._t2);
   toast._fade = isClue ? 500 : 220; // clue-toast transition 0.5s · 일반 toast transition 0.2s
   el.classList.toggle('clue-toast', isClue);
@@ -4318,7 +4419,7 @@ function switchView(name) {
   if (name !== prevView) clearToast(); // v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리
   if (hydrationWait) toast('기록을 불러오는 중이에요. 잠시만 기다려 주세요.');
   if (name !== 'shop') lastView = name;
-  if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); vnLastBgmKind = ''; hideSoundCaption(); } // v2.25 — 플레이 이탈 시 사운드 캡션·BGM 무드 기억 정리
+  if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); vnLastBgmKind = ''; hideSoundCaption(); sceneStampKey = ''; } // v2.25 — 플레이 이탈 시 사운드 캐녕·BGM 무드 기억 정리 (v2.32 sceneStampKey 초기화 → 다시 들어올 때 스탬프 재표시)
   currentView = name;
   // v2.31 — 홈·스토리에서 플레이로 막 들어온 첫 렌더에 챕터 타이틀 카드를 허용(새 챕터를 처음 여는 순간에만)
   if (name === 'play' && prevView !== 'play') playEnteredJustNow = true;
@@ -4599,6 +4700,46 @@ function applyPersonaAccent(charId) {
   const stage = $('stageBox'); if (stage) stage.dataset.persona = key;
 }
 
+/* ---------- v2.32 — 주요 선택지 앞 주인공 속마음 훅 1줄(29회차 누적 후보 · 27차 보너스) ----------
+   타이머가 걸린 하이라이트 선택지(실제 timer: 7 장면 — 극야 g2_4·g3_1·g7_2 · 쿄돌 k6_1·k7_2)와
+   주요 분기·최종 선택지(g4_1·g5_5·g6_5·g7_4 · k4_1·k5_5·k6_4·k7_4)가 열리기 직전, 선택지 상단
+   (#choiceHook · 타이머/범례 위)에 주인공 1인칭 속마음 한 줄을 은은하게 보여 준다.
+   정답·호감도 힌트가 아니라 “숨 고르기” 한 줄 — 주인공의 평서 내면 목소리(반말)로만 쓴다. */
+const CHOICE_HOOKS = {
+  'haru|g2_4': '숨 한 번 고르자. 지금 말이 오래 남을 것 같다.',
+  'haru|g3_1': '빗소리만 크다. 지금 입을 열면 다 들릴 텐데.',
+  'haru|g4_1': '들킨 건 그쪽인데, 왜 내가 더 조심스러울까.',
+  'haru|g5_5': '도서관 열람실이라니. 선배 얼굴을 보며 물어야겠다.',
+  'haru|g6_5': '12분의 첫 줄이다. 천천히, 숨부터 고르자.',
+  'haru|g7_2': '재생 버튼이 유난히 멀다. 손끝이 먼저 떨린다.',
+  'haru|g7_4': '이 한 마디로 결판이 난다. 후회 없이, 솔직하게.',
+  'kyodol|k4_1': '지우다 만 이름이 남았다. 무슨 말부터 꺼낼까.',
+  'kyodol|k5_5': '두 이름이 나란히 적혔다. 다음 말은 조심하자.',
+  'kyodol|k6_1': '열두 칸의 어둠이다. 서두르면 안 보일 것 같다.',
+  'kyodol|k6_4': '이 한 문장이 3년을 끝맺는다. 가볍게 못 고른다.',
+  'kyodol|k7_2': '울컥할 것 같다. 지금은 손이 먼저 움직인다.',
+  'kyodol|k7_4': '쌓아 온 것들이 이 한 마디에 걸렸다. 솔직해지자.'
+};
+function choiceHookOf(cid, scId) { return CHOICE_HOOKS[`${cid}|${scId}`] || ''; }
+function hideChoiceHook() {
+  const el = $('choiceHook'); if (!el) return;
+  el.classList.remove('show');
+  el.hidden = true;
+  el.innerHTML = '';
+  el.dataset.key = '';
+}
+function applyChoiceHook(cid, scId, li, on) {
+  const el = $('choiceHook'); if (!el) return;
+  const text = on ? choiceHookOf(cid, scId) : '';
+  if (!text) { if (!el.hidden || el.innerHTML) hideChoiceHook(); else el.dataset.key = ''; return; }
+  const key = `${cid}|${scId}|${li}`;
+  if (el.dataset.key === key && !el.hidden) return; // 같은 줄을 다시 그릴 때는 페이드를 다시 돌리지 않는다
+  el.dataset.key = key;
+  el.innerHTML = `<span class="chk-ic" aria-hidden="true">💭</span><span class="chk-text">${esc(text)}</span>`;
+  el.hidden = false;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+
 function renderStory(c) {
   // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
   if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
@@ -4622,6 +4763,7 @@ function renderStory(c) {
     $('dialogueBox').dataset.who = '';
     $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
     $('vnChoices').innerHTML = '';
+    hideChoiceHook(); // v2.32 — 스토리 없는 캐릭터: 이전 선택지 속마음 훅 정리
     $('hiddenNotice').style.display = 'none';
     $('dialogueNext').style.display = 'none';
     $('compatChip').textContent = '상성 미판정';
@@ -4691,6 +4833,8 @@ function renderStory(c) {
   // v2.31 — 챕터가 바뀌는 첫 진입이면 일반 장면 전환 카드 대신 'CHAPTER n + 장 제목' 챕터 타이틀 카드를 보여 준다
   //  (스토리 진행으로 장이 바뀔 때 · 홈/스토리에서 플레이로 막 들어와 새 챕터를 처음 열 때)
   const chapterCardWanted = !p.ended && chapterFirstEntry && (allowSceneCard || enteredPlayNow);
+  const sceneChangedForCard = stKey !== sceneCardKey;
+  const transitionWillShow = sceneChangedForCard && allowSceneCard && !p.ended && !chapterCardWanted;
   if (stKey !== sceneCardKey) {
     sceneCardKey = stKey;
     if (allowSceneCard && !p.ended && !chapterCardWanted) showSceneTransition(c.id, sc);
@@ -4758,6 +4902,17 @@ function renderStory(c) {
     hn.innerHTML = '';
   }
 
+  // v2.32 — 새 장면(시간·장소가 바뀐 장면 포함) 진입에 상단 시간·장소 한 줄 스탬프.
+  //   히든 대사 배너를 먼저 배치한 뒤(바로 위) 불러, 배너가 보이면 스탬프가 그 아래로 내려가게 한다(겹침 0).
+  //   챕터 타이틀 카드(1.34초)나 장면 전환 카드(1.3초)가 먼저 뜨면 그 카드가 끝난 뒤에 이어서 띄운다.
+  const sceneStampNow = sceneStampTextOf(sc);
+  const sceneStampKeyNow = `${c.id}|${scId}|${sceneStampNow}`;
+  if (!p.ended && sceneStampNow && sceneStampKeyNow !== sceneStampKey) {
+    sceneStampKey = sceneStampKeyNow;
+    const sceneStampDelay = (chapterCardWanted && vnDraftMotionOk()) ? (CHAPTER_CARD_MS + 440) : (transitionWillShow ? 1360 : 0);
+    scheduleScenePlaceStamp(c.id, scId, sc, sceneStampDelay);
+  }
+
   // 엔딩 카드
   if (p.ended) {
     const e = endingById(p.endingId) || endingsOf(c.id)[0];
@@ -4823,6 +4978,7 @@ function renderStory(c) {
     $('dialogueText').textContent = beat.text || '…';
     const bnext = $('dialogueNext'); if (bnext) bnext.style.display = 'none';
     const bchoices = $('vnChoices'); if (bchoices) { bchoices.innerHTML = ''; bchoices.classList.remove('pending'); }
+    hideChoiceHook(); // v2.32 — 선택 직후 정지 컷에서는 속마음 훅 숨김
     const bprops = $('vnPropLayer'); if (bprops) bprops.innerHTML = '';
     const blegend = $('choiceLegend'); if (blegend) { blegend.hidden = true; blegend.innerHTML = ''; }
     stopDraftTyping();
@@ -4904,6 +5060,8 @@ function renderStory(c) {
   // v2.21 — 선택지 말의 방향 범례(선택지가 없을 때는 숨김)
   const legendBox = $('choiceLegend');
   if (legendBox) { legendBox.hidden = true; legendBox.innerHTML = ''; }
+  // v2.32 — 주요 선택지 앞 주인공 속마음 훅 1줄(#choiceHook · 타이머/범례 위): 마지막 줄이 뜨는 순간 페이드 인 → 타이핑이 끝나면 선택지가 이어서 열린다
+  applyChoiceHook(c.id, scId, li, !p.ended && !sil && atLastLine && hasChoices);
   // v2.16 — 선택지 소품 사진 프레임 레이어(장면 전환 시 이전 프레임 정리)
   const propLayer = $('vnPropLayer');
   if (propLayer) propLayer.innerHTML = '';
@@ -5847,6 +6005,8 @@ function resetVnTransient() {
   hideSceneTransition(); // v2.18 — 화면 이탈·불러오기·초기화 시 장면 전환 카드도 정리
   hideChapterTitleCard(); // v2.31 — 화면 이탈·불러오기·초기화 시 챕터 타이틀 카드 정리
   hideClueGainToast(); // v2.31 — 화면 이탈·불러오기·초기화 시 단서 획득 토스트 정리
+  hideScenePlaceStamp(); // v2.32 — 화면 이탈·불러오기·초기화 시 장면 시간·장소 스탬프 정리
+  hideChoiceHook(); // v2.32 — 화면 이탈·불러오기·초기화 시 선택지 속마음 훅 정리
   vnJumping = false;
   if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }
   vnSilence = null;

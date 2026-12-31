@@ -2087,3 +2087,63 @@ html[data-vn-dlg="light"] .dialogue.is-inner:not(.is-cut):not(.is-beat):not(.is-
   .vn-stage .sprite-wrap { padding-bottom: 300px; }
   .vn-stage .sprite { max-height: 40vh; }
 }
+
+/* ============================================================
+   v2.32 — 29회차 정기 자동 개선 (『Nine years』 시간·장소 스탬프 이식 + 선택지 앞 속마음 훅)
+     ① 장면 시간·장소 스탬프 한 줄 (#scenePlaceStamp · 무대 상단 안전 영역 · 약 2초 페이드 인/아웃)
+     ② 주요 선택지 앞 주인공 속마음 훅 1줄 (#choiceHook · 선택지 타이머/범례 위 · 슬림 1줄)
+   ============================================================ */
+
+/* ① 장면 시간·장소 스탬프 — 새 씬(시간·장소가 바뀌는 씬) 진입 때 상단 안전 영역(HUD 아래)에
+   `◇ 요일 · 장소 · 시간대` 한 줄을 은은하게 띄웠다가 2초 뒤 사라진다. 터치를 막지 않는다(pointer-events:none).
+   겹침 방지는 JS(positionScenePlaceStamp)가 히든 배너·단서 토스트·사운드 캡션·회상 스탬프의 아래로 내려서 맞춘다. */
+.scene-place-stamp {
+  position: absolute; left: 50%; top: 78px; transform: translateX(-50%) translateY(-6px);
+  z-index: 7; max-width: min(calc(100vw - 24px), 560px); height: 28px; padding: 0 13px;
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+  background: rgba(8,16,34,.66); border: 1px solid rgba(255,255,255,.2);
+  box-shadow: 0 8px 20px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  color: #dfeaff; font-size: 11.5px; font-weight: 800; letter-spacing: .05em; line-height: 1;
+  pointer-events: none; white-space: nowrap; overflow: hidden;
+  opacity: 0; transition: opacity .35s ease, transform .35s cubic-bezier(.22,.8,.36,1);
+}
+.scene-place-stamp[hidden] { display: none; }
+.scene-place-stamp.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.scene-place-stamp .sps-mark { flex: 0 0 auto; color: var(--accent-2, #a6dcff); opacity: .8; font-size: 9px; }
+.scene-place-stamp .sps-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vn-stage.ui-hidden .scene-place-stamp { opacity: 0; }
+@media (max-width: 480px) {
+  .scene-place-stamp { height: 26px; padding: 0 11px; font-size: 11px; letter-spacing: .03em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-place-stamp { transition: none; transform: translateX(-50%); }
+}
+
+/* ② 선택지 앞 속마음 훅 — 주요 분기·하이라이트 선택지가 열리기 직전, 선택지 상단(타이머/범례 위)에
+   주인공 1인칭 속마음 한 줄을 슬림하게 페이드 인. 선택지 배치(.vn-bottom)와 터치를 바꾸지 않는다. */
+.choice-hook {
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 13px;
+  background: linear-gradient(135deg, rgba(10,18,36,.62), rgba(18,30,56,.46));
+  border: 1px solid rgba(255,255,255,.14);
+  color: #e3ecfd; font-size: 11.5px; font-weight: 700; letter-spacing: .005em; line-height: 1.35;
+  pointer-events: none; opacity: 0; transition: opacity .4s ease;
+}
+.choice-hook[hidden] { display: none; }
+.choice-hook.show { opacity: 1; }
+.choice-hook .chk-ic { flex: 0 0 auto; font-size: 11px; opacity: .85; }
+.choice-hook .chk-text {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", Georgia, serif; font-style: italic; font-weight: 600;
+}
+.vn-stage.ui-hidden .choice-hook { opacity: 0; }
+@media (max-width: 480px) {
+  .choice-hook { padding: 5px 10px; font-size: 11px; border-radius: 11px; gap: 6px; }
+}
+@media (max-width: 480px) and (max-height: 720px) {
+  .choice-hook { padding: 4px 9px; font-size: 10.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-hook { transition: none; }
+}

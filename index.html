@@ -386,9 +386,9 @@
 
   .toast { position: fixed; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%) translateY(16px); background: rgba(24,36,56,0.92); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: 0.2s; z-index: 100; white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  /* v2.15 — 관찰 단서 획득 카드: 회의록 결정 #5대로 화면 중앙~중상단(눈에 잘 띄는 곳)에 반투명 카드로 띄우고
-     캐릭터 얼굴(머리 위)은 가리지 않는다 · 자동 페이드 + 탭/클릭으로 바로 닫기 */
-  /* v2.16 — #215 결정 #5: 관찰 단서 카드는 화면 시선 정중앙(50% / 50%)에 반투명 글래스 카드로 띄운다 (자동 페이드 3.2s · 탭/클릭 닫기 유지) */
+  /* v2.15~v2.16 — 관찰 단서 카드(화면 시선 정중앙 50%/50% · 반투명 글래스 · 자동 페이드 3.2s · 탭/클릭 닫기).
+     v2.31부터 단서 피드백 본선은 상단 다크+골드 글래스 토스트(#clueGainToast · showClueGainFeedback)이고,
+     이 .toast.clue-toast 규칙은 그 함수가 없는 정적 하네스 폴백(toast('📓 관찰 단서 — …')) 전용으로만 남는다. (v2.32 주석 정리) */
   .toast.clue-toast {
     top: 50%; bottom: auto;
     transform: translate(-50%, -50%) translateY(10px) scale(.96);
@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_31">
+<link rel="stylesheet" href="css/vn.css?v=v2_32">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -725,6 +725,8 @@
       <div class="memory-stamp" id="memoryStamp" aria-hidden="true" hidden></div>
       <!-- v2.31 — 단서 획득 토스트: 단서를 얻는 순간 상단 중상단에 다크+골드 글래스 1줄(🔍 단서 획득 · 라벨 n/전체) -->
       <div class="clue-gain-toast" id="clueGainToast" role="status" aria-live="polite" hidden></div>
+      <!-- v2.32 — 장면 시간·장소 스탬프 한 줄(29회차 · 『Nine years』 이식): 새 장면 진입 때 무대 상단 안전 영역에 은은하게 약 2초(◇ 요일 · 장소 · 시간대 · pointer-events none · 장식 레이어 aria-hidden) -->
+      <div class="scene-place-stamp" id="scenePlaceStamp" aria-hidden="true" hidden></div>
 
       <div class="sprite-wrap"><img class="sprite vn-sprite--alpha" id="vnSprite" src="assets/geukya-default.webp?v=geukya7" width="864" height="1152" loading="lazy" decoding="async" alt="극야"></div>
       <div class="vn-fx-layer" id="vnFxLayer" aria-hidden="true"></div>
@@ -742,6 +744,8 @@
       <div class="vn-bottom">
         <!-- v2.12 호감도 온도 전환 배너 — 20단위 5단계 구간을 넘나들 때 잠깐 표시 -->
         <div class="tier-shift-banner" id="tierShiftBanner" role="status" aria-live="polite" hidden></div>
+        <!-- v2.32 — 주요 선택지 앞 주인공 속마음 훅 1줄(선택지 노출 직전 · 타이머/범례 위 · pointer-events none) -->
+        <div class="choice-hook" id="choiceHook" role="note" aria-label="주인공 속마음" hidden></div>
         <!-- 하이라이트 장면 전용 선택지 타이머(7초) — 일반 선택지에서는 hidden -->
         <div class="choice-timer" id="choiceTimer" role="timer" aria-live="off" aria-label="선택지 타이머" hidden>
           <span class="ct-label">⏱ 선택까지</span>
@@ -1305,6 +1309,6 @@
   })();
 </script>
 <script type="module" src="js/audio.js?v=v2_29"></script>
-<script type="module" src="js/app.js?v=v2_31"></script>
+<script type="module" src="js/app.js?v=v2_32"></script>
 </body>
 </html>
