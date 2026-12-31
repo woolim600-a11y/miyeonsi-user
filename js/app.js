@@ -455,6 +455,7 @@ function applySceneTimeChip(sc) {
      선택지 결과·침묵 반응 후)에서만 sceneCardAllow를 세우고, 저장 슬롯 불러오기·이어하기 복귀·새로고침 후 재개·챕터 맵
      이동(opts.card=false)·프롤로그 스킵(opts.card=false)·되감기에서는 억제한다. renderStory가 허용 플래그를 한 번만 소비한다. */
 let sceneCardKey = '', sceneCardTimer = null, sceneCardAllow = false;
+let playEnteredJustNow = false; // v2.31 — 홈·스토리에서 플레이로 막 들어온 첫 렌더(챕터 타이틀 카드 허용 플래그 · renderStory가 1회 소비)
 function hideSceneTransition() {
   clearTimeout(sceneCardTimer); sceneCardTimer = null;
   sceneCardAllow = false; // v2.19 — 화면 이탈·불러오기·초기화 시 대기 중인 허용 플래그도 함께 내린다
@@ -491,6 +492,47 @@ function positionHiddenNotice(el) {
   if (!stage || !hud) return;
   const sr = stage.getBoundingClientRect(), hr = hud.getBoundingClientRect();
   el.style.top = `${Math.max(56, Math.round(hr.bottom - sr.top + 6))}px`;
+}
+
+/* ---------- v2.31 — 챕터 타이틀 카드(28회차 · 『Rainy Night Visitor』 CHAPTER 카드 이식) ----------
+   장이 바뀌는 첫 진입에만 CHAPTER n + 장 제목을 1.3초 페이드 인/아웃으로 보여 준다(클릭 시 즉시 스킵).
+   prefers-reduced-motion이면 띄우지 않고 즉시 숨긴다(vnDraftMotionOk). 이때는 일반 장면 전환 카드도 겹치지 않게 건너뛴다. */
+const CHAPTER_CARD_MS = 1000; // 페이드 인 .34s + 유지 + 페이드 아웃 .34s ≈ 1.34초 표시
+let chapterCardTimer = null, chapterCardFadeTimer = null;
+function chapterNumOf(sc) {
+  const n = Number(String((sc && sc.ch) || '').replace(/[^0-9]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+function chapterTitleOf(sc) {
+  const raw = String((sc && sc.title) || '').trim();
+  const i = raw.indexOf(' · ');
+  return i >= 0 ? raw.slice(i + 3).trim() : raw; // '제4장 · 폐쇄 통보문' → '폐쇄 통보문'
+}
+function hideChapterTitleCard() {
+  clearTimeout(chapterCardTimer); clearTimeout(chapterCardFadeTimer);
+  chapterCardTimer = null; chapterCardFadeTimer = null;
+  const el = $('chapterCard'); if (!el) return;
+  el.classList.remove('show');
+  el.hidden = true;
+  el.innerHTML = '';
+}
+function showChapterTitleCard(cid, sc) {
+  if (currentView !== 'play' || !sc || vnUiHidden) return false;
+  if (!vnDraftMotionOk()) { hideChapterTitleCard(); return false; } // reduced-motion: 즉시 숨김
+  const el = $('chapterCard'); if (!el) return false;
+  const n = chapterNumOf(sc);
+  if (!n) return false;
+  const route = routeMetaOf(cid).label || '';
+  el.innerHTML = `<div class="ch-card"><span class="ch-kicker">CHAPTER ${n}</span><span class="ch-rule" aria-hidden="true"></span><strong class="ch-title">${esc(chapterTitleOf(sc) || sc.title || '')}</strong>${route ? `<span class="ch-route">${esc(route)}</span>` : ''}</div>`;
+  el.hidden = false;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(chapterCardTimer); clearTimeout(chapterCardFadeTimer);
+  chapterCardTimer = setTimeout(() => {
+    chapterCardTimer = null;
+    el.classList.remove('show');
+    chapterCardFadeTimer = setTimeout(() => { chapterCardFadeTimer = null; el.hidden = true; el.innerHTML = ''; }, 420);
+  }, CHAPTER_CARD_MS);
+  return true;
 }
 
 /* ---------- 장면 메타: 세부 챕터(Ch.1-1 · Ch.1-2 …) + 전체 진행률 (캐릭터별 캐시) ----------
@@ -607,6 +649,13 @@ function markSceneSeen(cid, scId) {
 function clearChapterSeen(cid) {
   chapterSeenCache[cid] = {};
   try { localStorage.removeItem(chapterSeenKey(cid)); } catch (e) { console.warn('[miyeonsi] chapter seen clear', e); }
+}
+/* v2.31 — 이 챕터에 열람한 장면이 하나라도 있는가(챕터 첫 진입 판정 · 캐릭터별 localStorage 격리) */
+function chapterSeenAny(cid, chKey) {
+  if (!cid || !chKey || !hasStory(cid)) return false;
+  const seen = loadChapterSeen(cid);
+  const scs = storyOf(cid).scenes || {};
+  return Object.keys(scs).some(id => seen[id] && (scs[id].ch || `Ch.${scs[id].day || 1}`) === chKey);
 }
 /* ---------- 스마트 기독 스킵(읽은 줄 기록) — v2.9 · 백로그 #75 · Katawa Shoujo 참고 ----------
    - "지나간 줄"을 캐릭터별로 localStorage(`miyeonsi_readlines_v1_${charId}`)에 장면별 읽은 줄 수({ 장면ID: n })로 저장한다.
@@ -777,7 +826,9 @@ function acquireClue(cid, clue, p) {
   flags.clues[clue.id] = 1;
   if (clueTargetOf(clue.id) === 'M') flags.memos[clue.id] = 1;
   saveProgress();
-  toast(`📓 관찰 단서 — ${clue.label}`);
+  // v2.31 — 단서 획득 피드백: 상단 다크+골드 글래스 토스트 1줄 + HUD 카운터(정적 하네스에는 이 함수가 없어 기존 toast로 폴백)
+  if (typeof showClueGainFeedback === 'function') showClueGainFeedback(cid, clue, p);
+  else toast(`📓 관찰 단서 — ${clue.label}`);
   return true;
 }
 function clueIdsOf(p) {
@@ -786,6 +837,70 @@ function clueIdsOf(p) {
 }
 function clueCountOf(p, target) {
   return clueIdsOf(p).filter(id => clueTargetOf(id) === target).length;
+}
+/* v2.31 — 관찰 단서 진행(n/전체) — 관찰 노트 「수집 n/total」과 같은 정의(메모·크로스오버 제외). 캐릭터별 격리 */
+function clueProgressOf(cid, p) {
+  const cat = clueCatalogOf(cid);
+  const isNote = id => !['M', 'X'].includes(clueTargetOf(id));
+  const total = Object.keys(cat).filter(isNote).length;
+  const got = clueIdsOf(p).filter(k => cat[k] && isNote(k)).length;
+  return { got, total };
+}
+/* v2.31 — 상단 HUD 관찰 단서 카운터(현재 루트 전용) */
+function updateClueCounter(cid, p) {
+  const chip = $('hudClueChip'); if (!chip) return;
+  const cg = clueProgressOf(cid, p || ensureProg(cid));
+  if (!cg.total) { chip.hidden = true; return; }
+  chip.hidden = false;
+  const num = $('hudClueNum'); if (num) num.textContent = cg.got;
+  const tot = $('hudClueTotal'); if (tot) tot.textContent = cg.total;
+  chip.classList.toggle('is-complete', cg.got >= cg.total);
+  chip.title = `이 루트에서 모은 관찰 단서 ${cg.got} / ${cg.total} · 관찰 노트에서 추리`;
+}
+/* ---------- v2.31 — 단서 획득 토스트(28회차 · 『Rainy Night Visitor』 이식) ----------
+   단서를 처음 얻는 순간 플레이 무대 상단 중앙(HUD 바로 아래 · 히든 대사 배너가 떠 있으면 그 아래)에
+   다크+골드 글래스 1줄 `🔍 단서 획득 · 라벨 n/전체`를 2.2초 띄운다. v2.15 정중앙 단서 카드(toast.clue-toast)를 대체.
+   pointer-events:none(대사·선택지 터치를 막지 않음) · reduced-motion에서는 페이드 없이 정지 표시. */
+const CLUE_GAIN_TOAST_MS = 2200;
+let clueGainTimer = null, clueGainFadeTimer = null;
+function hideClueGainToast() {
+  clearTimeout(clueGainTimer); clearTimeout(clueGainFadeTimer);
+  clueGainTimer = null; clueGainFadeTimer = null;
+  const el = $('clueGainToast'); if (!el) return;
+  el.classList.remove('show');
+  el.hidden = true;
+  el.textContent = '';
+}
+function positionClueGainToast(el) {
+  const stage = $('stageBox'); if (!stage || !el) return;
+  const sr = stage.getBoundingClientRect();
+  const hud = stage.querySelector('.vn-hud');
+  let top = hud ? Math.round(hud.getBoundingClientRect().bottom - sr.top + 8) : 66;
+  const hn = $('hiddenNotice');
+  if (hn && hn.style.display !== 'none' && hn.getBoundingClientRect().height > 0) {
+    const nb = Math.round(hn.getBoundingClientRect().bottom - sr.top + 8);
+    if (nb > top) top = nb;
+  }
+  el.style.top = `${Math.max(56, top)}px`;
+}
+function showClueGainFeedback(cid, clue, p) {
+  if (!clue || !clue.id) return;
+  const pp = p || ensureProg(cid);
+  updateClueCounter(cid, pp);
+  updateDrawerSceneInfo();
+  if (currentView !== 'play' || vnUiHidden) return;
+  const el = $('clueGainToast'); if (!el) return;
+  const cg = clueProgressOf(cid, pp);
+  el.innerHTML = `<span class="cgt-k">🔍 단서 획득</span><span class="cgt-sep" aria-hidden="true">·</span><span class="cgt-label">${esc(clue.label || '관찰 단서')}</span>${cg.total ? `<span class="cgt-n">${cg.got}/${cg.total}</span>` : ''}`;
+  positionClueGainToast(el);
+  el.hidden = false;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(clueGainTimer); clearTimeout(clueGainFadeTimer);
+  clueGainTimer = setTimeout(() => {
+    clueGainTimer = null;
+    el.classList.remove('show');
+    clueGainFadeTimer = setTimeout(() => { clueGainFadeTimer = null; el.hidden = true; el.textContent = ''; }, 320);
+  }, CLUE_GAIN_TOAST_MS);
 }
 function deducedMap() { const m = metaRaw().deduced; return isPlainObj(m) ? m : {}; }
 function deduced(cid, target) { return !!deducedMap()[`${cid}:${target}`]; }
@@ -2419,6 +2534,7 @@ function dismissToast() {
   toast._t2 = setTimeout(() => { toast._t2 = null; resetToastDom(el); }, toast._fade || 220);
 }
 $('toast')?.addEventListener('click', dismissToast);
+$('chapterCard')?.addEventListener('click', () => hideChapterTitleCard()); // v2.31 — 챕터 타이틀 카드 클릭 시 즉시 스킵
 /* v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리한다 (저장·해금 토스트가 다른 탭에 남지 않도록) */
 function clearToast() {
   const el = $('toast'); if (!el) return;
@@ -2797,6 +2913,11 @@ function applyUserDocSnapshot(d, userUid) {
   state.unlocks = d.unlocks || emptyUnlocks();
   state.progress = d.progress || {};
   userHydrated = true;
+  // v2.31 — 코인 확정·캐시(첫 페인트 단일 소스): 문서의 progress.meta.coins를 확정 값으로 캐시에 기록
+  coinsConfirmed = true;
+  coinsProvisional = null;
+  coinsOwnerUid = userUid || '';
+  cacheCoins(coinsDisplayValue(), coinsOwnerUid);
   if (d.betaSlate99Granted !== true) applyBetaSlate99Grant(userUid, d);
   return true;
 }
@@ -3449,7 +3570,7 @@ function resetStoryAndSlots() {
   closeVnDrawer();
   closeChapterMap();
   saveProgress({ immediate: true });
-  if (currentView !== 'play') switchView('play'); else renderAll();
+  if (currentView !== 'play') switchView('play'); else { playEnteredJustNow = true; renderAll(); } // v2.31 — 초기화 직후에도 새 Ch.1 챕터 타이틀 카드
   toast('스토리와 세이브 슬롯이 초기화되었습니다.');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -4050,6 +4171,50 @@ function cacheSlates(n, ownerUid) {
   } catch (e) { /* noop */ }
 }
 function slatesDisplayKnown() { return slatesConfirmed || !!slatesProvisional || slatesFallback; }
+/* v2.31 — 첫 페인트 코인 단일 소스(27차 라이브 관찰: 홈 진입 첫 스냅샷 🪙 0 → 65 깜빡임)
+   - 원인: index.html 기본값 0 → app.js 부팅 renderTop()이 빈 state.progress 기준 0을 쓰고,
+     Firestore 사용자 문서(progress.meta.coins)가 늦게 도착해 renderAll()이 65로 바꿔 그렸다(슬레이트 v2.22와 같은 형태).
+   - 수정: 슬레이트와 같은 '서버 문서로 확인한 값 + 소유자 uid' 캐시(miyeonsi_last_coins_v1 / _meta_v1).
+     ① index.html 말미 인라인 스크립트가 같은 소유자 캐시가 있으면 app.js 로드 전에 세 자리(#coinBalance·#coinBalance2·#vnCoinHud)를 그 값으로 그린다.
+     ② 부팅 primeCachedCoins()가 캐시를 provisional로 잡아 두어 renderTop()이 0으로 덮지 않는다.
+     ③ Firestore 문서 도착(applyUserDocSnapshot)이 값을 확정하고 캐시를 갱신한다. 다른 계정이면 캐시 폐기.
+     캐시가 없는 미초기화 신규 유저만 기본값 0을 그대로 즉시 렌더한다. */
+const COINS_CACHE_KEY = 'miyeonsi_last_coins_v1';
+const COINS_META_KEY = 'miyeonsi_last_coins_meta_v1';
+let coinsConfirmed = false;   // Firestore 문서(또는 서버 반영 변동)로 확정된 값인가
+let coinsProvisional = null;  // 첫 페인트용 캐시 레코드 { n, uid, at } — 같은 소유자일 때만 사용
+let coinsOwnerUid = '';       // coinsConfirmed/coinsProvisional 값의 주인 uid
+function parseCoinsInt(v) {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > SAVE_COINS_MAX) return null;
+  return Math.floor(n);
+}
+function readCoinsCache() {
+  try {
+    const raw = localStorage.getItem(COINS_CACHE_KEY);
+    const n = parseCoinsInt(raw);
+    if (n === null) return null;
+    let uid = '', at = 0;
+    try {
+      const meta = JSON.parse(localStorage.getItem(COINS_META_KEY) || 'null');
+      if (meta && typeof meta === 'object') { uid = typeof meta.uid === 'string' ? meta.uid : ''; at = Number(meta.at) || 0; }
+    } catch (e) { /* 메타가 깨져 있으면 소유자 미상으로 본다 */ }
+    return { n, uid, at };
+  } catch (e) { return null; }
+}
+function cacheCoins(n, ownerUid) {
+  const v = parseCoinsInt(n);
+  if (v === null) return;
+  try { localStorage.setItem(COINS_CACHE_KEY, String(v)); } catch (e) { /* noop */ }
+  try { if (ownerUid) localStorage.setItem(COINS_META_KEY, JSON.stringify({ uid: String(ownerUid), at: Date.now() })); } catch (e) { /* noop */ }
+}
+/* 화면에 그릴 코인 값 — 확정 전에는 같은 소유자 캐시, 캐시도 없으면 기본값(getMeta().coins=0) */
+function coinsDisplayValue() {
+  if (coinsConfirmed) return getMeta().coins;
+  if (coinsProvisional) return coinsProvisional.n;
+  return getMeta().coins;
+}
 function renderTop() {
   const t = safeTitle(state.settings?.title);
   $('headerTitle').textContent = t;
@@ -4065,10 +4230,12 @@ function renderTop() {
   }
   if (slatesConfirmed) cacheSlates(state.slates, slatesOwnerUid || uid || ''); // 확정된 값만 캐시에 기록
   const m = getMeta();
-  $('coinBalance').textContent = m.coins;
-  const vc = $('vnCoinHud'); if (vc) vc.textContent = m.coins;
+  const coinsShown = coinsDisplayValue(); // v2.31 — 확정 전에는 같은 소유자 캐시로 그려 0 → n 깜빡임을 막는다
+  $('coinBalance').textContent = coinsShown;
+  const vc = $('vnCoinHud'); if (vc) vc.textContent = coinsShown;
   const vs = $('vnSlateHud'); if (vs) vs.textContent = slateShown;
-  const c2 = $('coinBalance2'); if (c2) c2.textContent = m.coins;
+  const c2 = $('coinBalance2'); if (c2) c2.textContent = coinsShown;
+  if (coinsConfirmed) cacheCoins(coinsShown, coinsOwnerUid || uid || ''); // v2.31 — 확정된 값만 캐시에 기록
   const inv = $('invSummary'); if (inv) inv.textContent = `세이브 ${m.inv.save} · 질문권 ${m.inv.question}`;
   const isc = $('invSaveCount'); if (isc) isc.textContent = m.inv.save;
   const iqc = $('invQuestionCount'); if (iqc) iqc.textContent = m.inv.question;
@@ -4153,6 +4320,8 @@ function switchView(name) {
   if (name !== 'shop') lastView = name;
   if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); vnLastBgmKind = ''; hideSoundCaption(); } // v2.25 — 플레이 이탈 시 사운드 캡션·BGM 무드 기억 정리
   currentView = name;
+  // v2.31 — 홈·스토리에서 플레이로 막 들어온 첫 렌더에 챕터 타이틀 카드를 허용(새 챕터를 처음 여는 순간에만)
+  if (name === 'play' && prevView !== 'play') playEnteredJustNow = true;
   // 첫 스토리 입장 시 노말 카드 「첫 만남」 자동 해금 (첫 만남 장면 도달 연동)
   if (name === 'play') {
     const cc = getChar(activeCharId);
@@ -4217,7 +4386,7 @@ function renderHome() {
   renderCharGrid();
   setWorkUI(!!jobTimer, 0);
   const m = getMeta();
-  $('coinBalance2').textContent = m.coins;
+  $('coinBalance2').textContent = coinsDisplayValue(); // v2.31 — 첫 페인트 캐시 값과 같은 단일 소스
   $('invSummary').textContent = `세이브 ${m.inv.save} · 질문권 ${m.inv.question}`;
   $('limitedBody').textContent = LIMITED_NOTICE.body;
 }
@@ -4389,11 +4558,15 @@ function updateDrawerSceneInfo() {
   const radio = rf && !rf.hidden ? `📻 ${$('rfMhz')?.textContent || '10.0'} MHz · ${$('rfStatus')?.textContent || ''}` : '';
   const compat = $('compatChip')?.textContent || '';
   const m = getMeta();
+  // v2.31 — 관찰 단서 카운터(현재 루트 전용 · n/전체)를 드로어 장면 정보에도 함께 보여 준다(모바일 HUD 칩의 짝)
+  const cidD = activeCharId;
+  const cgD = hasStory(cidD) ? clueProgressOf(cidD, ensureProg(cidD)) : { got: 0, total: 0 };
   box.innerHTML = `
     ${ch ? `<div class="ds-chapter">${esc(ch)}</div>` : ''}
     ${(tm || pl) ? `<div class="ds-meta">${esc([tm, pl].filter(Boolean).join(' · '))}</div>` : ''}
     ${radio ? `<div class="ds-meta">${esc(radio)}</div>` : ''}
-    <div class="ds-meta">${esc(compat)} · 🪙 코인 <b>${m.coins}</b> · 🎟 슬레이트 <b>${state.slates}</b></div>`;
+    ${cgD.total ? `<div class="ds-meta">📓 관찰 단서 <b>${cgD.got}</b> / ${cgD.total}</div>` : ''}
+    <div class="ds-meta">${esc(compat)} · 🪙 코인 <b>${coinsDisplayValue()}</b> · 🎟 슬레이트 <b>${state.slates}</b></div>`;
 }
 /* ---------- v2.16 — 캐릭터 퍼스널컬러 화면 전체 톤 (#215) ----------
    극야(haru)=시안·블루 #5cb8f5 계열 · 쿄돌(kyodol)=웜 골드·단풍 #f4a43a 계열.
@@ -4429,6 +4602,8 @@ function applyPersonaAccent(charId) {
 function renderStory(c) {
   // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
   if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
+  const enteredPlayNow = playEnteredJustNow; // v2.31 — 홈·스토리에서 플레이로 막 들어온 첫 렌더(챕터 카드 1회 허용)
+  playEnteredJustNow = false;
   hideChoiceCondTip(); // v2.23 — 장면이 바뀌면 이전 화면의 선택지 조건 툴팁 바 정리(정지 컷 분기 포함)
   applyPersonaAccent(c.id); // v2.16 — 루트 기본 퍼스널컬러 (아래에서 화자에 맞춰 다시 덮어쓴다)
   const endEl = $('endingContainer');
@@ -4440,6 +4615,8 @@ function renderStory(c) {
     $('vnSprite').className = 'sprite';
     $('vnSprite').dataset.expr = '';
     $('sceneLabel').textContent = '준비 중';
+    const rcNs = $('hudRouteChip'); if (rcNs) rcNs.hidden = true; // v2.31 — 스토리 없는 캐릭터는 라우트/단서 칩 숨김
+    const ccNs = $('hudClueChip'); if (ccNs) ccNs.hidden = true;
     applySceneTimeChip(null);
     $('speakerName').textContent = c.name;
     $('dialogueBox').dataset.who = '';
@@ -4460,6 +4637,9 @@ function renderStory(c) {
   const p = ensureProg(c.id);
   const scId = p.scene;
   const sc = story.scenes[scId] || story.scenes[story.start];
+  // v2.31 — 챕터 첫 진입 판정: 이 장면을 열람 기록에 남기기 전에 '이 챕터를 본 적 있는지'를 본다(캐릭터별 localStorage)
+  const chKeyOfScene = sc.ch || `Ch.${sc.day || 1}`;
+  const chapterFirstEntry = !chapterSeenAny(c.id, chKeyOfScene);
   markSceneSeen(c.id, scId); // 챕터 타임라인 열람 기록 (캐릭터별 localStorage 격리)
   // 게이트 장면을 해금판으로 실제 열람했으면 별도 표시 (잠금판 열람과 구분 — XO-3 완료 판정)
   if (sc.unlockIf && gateOk(sc.unlockIf)) markSceneUnlocked(c.id, scId);
@@ -4487,6 +4667,16 @@ function renderStory(c) {
   captionBgmChange(sc.mood || 'noon'); // v2.25 — BGM 무드(낮/노을/밤)가 바뀐 장면에서만 2초 사운드 캡션
   const sm = sInfo.meta[scId] || { index: 1, total: sInfo.seq.length, label: sc.ch || '' };
   const chChip = $('chapterChip'); if (chChip) chChip.textContent = sc.ch ? `${sm.label || sc.ch} · ${sc.title || ''}` : '';
+  // v2.31 — 상단 HUD 라우트/챕터 표시: 루트명 + Ch.n(장이 바뀌면 갱신 · 480px 이하에서는 Ch.n만)
+  const rcEl = $('hudRouteChip');
+  if (rcEl) {
+    rcEl.hidden = false;
+    const rcNum = chapterNumOf(sc);
+    const rnEl = $('hudRouteName'); if (rnEl) rnEl.textContent = routeMetaOf(c.id).label;
+    const rchEl = $('hudRouteChapter'); if (rchEl) rchEl.textContent = rcNum ? `Ch.${rcNum}` : '';
+    rcEl.dataset.ch = sc.ch || '';
+    rcEl.title = `현재 루트 · ${routeMetaOf(c.id).label}${sc.title ? ` · ${sc.title}` : ''}`;
+  }
   applySceneTimeChip(sc);
   const spFill = $('sceneProgressFill'), spLabel = $('sceneProgressLabel');
   if (spFill) spFill.style.width = `${Math.round(((sm.index || 1) / (sm.total || sInfo.seq.length)) * 1000) / 10}%`;
@@ -4498,10 +4688,14 @@ function renderStory(c) {
   const stKey = `${c.id}:${scId}`;
   const allowSceneCard = sceneCardAllow;
   sceneCardAllow = false;
+  // v2.31 — 챕터가 바뀌는 첫 진입이면 일반 장면 전환 카드 대신 'CHAPTER n + 장 제목' 챕터 타이틀 카드를 보여 준다
+  //  (스토리 진행으로 장이 바뀔 때 · 홈/스토리에서 플레이로 막 들어와 새 챕터를 처음 열 때)
+  const chapterCardWanted = !p.ended && chapterFirstEntry && (allowSceneCard || enteredPlayNow);
   if (stKey !== sceneCardKey) {
     sceneCardKey = stKey;
-    if (allowSceneCard && !p.ended) showSceneTransition(c.id, sc);
+    if (allowSceneCard && !p.ended && !chapterCardWanted) showSceneTransition(c.id, sc);
   }
+  if (chapterCardWanted) showChapterTitleCard(c.id, sc);
   $('affinityFill').style.width = `${Math.max(0, Math.min(100, p.aff))}%`;
   $('affinityText').textContent = p.aff;
   // v2.10 — HUD 호감도 5단계 온도 라벨(경계 · 낯섦 · 호기심 · 친근 · 설렘)
@@ -4522,6 +4716,7 @@ function renderStory(c) {
   chip.textContent = m.mbti ? `상성: ${compat.tone} · ${compat.diff}` : '상성 미설정';
   chip.className = `compat-chip compat-${m.mbti ? compat.tone : '미설정'} on-dark`;
   updateDrawerSceneInfo(); // v2.15 — HUD에서 접은 장면 정보를 ≡ 메뉴 상단에 반영
+  updateClueCounter(c.id, p); // v2.31 — 상단 HUD 관찰 단서 카운터(n/전체 · 현재 루트 전용)
 
   // 히든 대사 배너
   const hn = $('hiddenNotice');
@@ -5650,6 +5845,8 @@ function resetVnTransient() {
   vnBubbles = null; renderVnBubbles(null, 0, ''); // v2.24 — 말풍선 누적 컷 상태·DOM 정리
   clearReactCut(); // v2.20 — 화면 이탈·불러오기·초기화 시 리액션 컷 클래스도 정리
   hideSceneTransition(); // v2.18 — 화면 이탈·불러오기·초기화 시 장면 전환 카드도 정리
+  hideChapterTitleCard(); // v2.31 — 화면 이탈·불러오기·초기화 시 챕터 타이틀 카드 정리
+  hideClueGainToast(); // v2.31 — 화면 이탈·불러오기·초기화 시 단서 획득 토스트 정리
   vnJumping = false;
   if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }
   vnSilence = null;
@@ -6584,6 +6781,7 @@ function resetUserState() {
   state.orders = [];
   lastLocalUpdatedAt = 0;
   userHydrated = false;
+  coinsConfirmed = false; // v2.31 — 진행이 비면 같은 소유자 코인 캐시(provisional)로 이어 그려 0 깜빡임 방지
   pendingPlayRequest = false;
 }
 function cleanupUserSubs() {
@@ -6607,6 +6805,11 @@ syncVnControls();
   const c = readSlatesCache();
   if (c && c.uid) { slatesProvisional = c; slatesOwnerUid = c.uid; state.slates = c.n; }
 })();
+// v2.31 — 첫 페인트 코인: 같은 소유자 캐시를 provisional로 잡아 renderTop이 0으로 덮지 않게 한다(캐시 없으면 기본값 0)
+(function primeCachedCoins() {
+  const c = readCoinsCache();
+  if (c && c.uid) { coinsProvisional = c; coinsOwnerUid = c.uid; }
+})();
 renderAll();
 renderAuthArea();
 
@@ -6629,6 +6832,9 @@ onAuthStateChanged(auth, async (user) => {
     slatesProvisional = null; slatesConfirmed = false; slatesOwnerUid = ''; state.slates = DEFAULT_SLATES; slatesFallback = false;
   }
   slatesConfirmed = false; // 이 계정의 문서로 다시 확정하기 전까지는 캐시(provisional)만 표시
+  // v2.31 — 코인 캐시도 같은 규칙: 다른 계정이면 즉시 폐기, 같은 계정이면 문서 도착까지 캐시를 보여 준다
+  if (coinsOwnerUid && coinsOwnerUid !== user.uid) { coinsProvisional = null; coinsConfirmed = false; coinsOwnerUid = ''; }
+  coinsConfirmed = false;
   cleanupUserSubs(); resetUserState(); renderAll();
   let ud = null;
   try { ud = await ensureUserDoc(user.uid); }

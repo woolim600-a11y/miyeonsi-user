@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_30">
+<link rel="stylesheet" href="css/vn.css?v=v2_31">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -681,6 +681,8 @@
       <div class="vn-hud">
         <div class="hud-left">
           <button class="vn-icon-btn" id="backFromPlayBtn" aria-label="홈으로">←</button>
+          <!-- v2.31 — 상단 라우트/챕터 표시: 현재 루트명 + 챕터(장이 바뀌면 갱신 · 480px 이하에서는 Ch.n만) -->
+          <span class="hud-chip hud-route-chip" id="hudRouteChip" title="현재 루트 · 챕터"><span class="rc-route" id="hudRouteName">심야 주파수 10PM</span><span class="rc-sep" aria-hidden="true">·</span><span class="rc-ch" id="hudRouteChapter">Ch.1</span></span>
           <div class="hud-extra" hidden>
             <span class="hud-chip day-chip" id="chapterChip">Ch.1 · 첫 만남</span>
             <span class="hud-chip time-chip" id="sceneTimeChip" title="가상 시간대">🌅 아침</span>
@@ -698,6 +700,8 @@
           </div>
         </div>
         <div class="hud-right">
+          <!-- v2.31 — 관찰 단서 카운터(현재 루트 전용 · n/전체): 단서를 얻을 때마다 갱신(480px 이하에서는 드로어·토스트에 표시) -->
+          <span class="hud-chip clue-chip" id="hudClueChip" title="이 루트에서 모은 관찰 단서"><span class="cc-ic" aria-hidden="true">📓</span><span class="cc-l">관찰 단서</span><b id="hudClueNum">0</b>/<span id="hudClueTotal">12</span></span>
           <span class="hud-chip slate-chip" title="보유 슬레이트">🎟 <b id="vnSlateHud">0</b></span>
           <div class="hud-chip aff-chip" data-aff-tier="2"><span class="heart">♥</span><div class="aff-track"><div class="aff-bar" id="affinityFill" style="width:20%;"></div></div><span id="affinityText">20</span><span class="aff-tier" id="affinityTier" data-level="2" data-tier="awkward" title="호감도 20~39 · 낯섦">🌫️ 낯섦</span></div>
           <div class="hud-extra" hidden>
@@ -711,12 +715,16 @@
 
       <!-- v2.18 — 장면 전환 전면 카드(15차 이식): 새 장면에 들어올 때 시간·장소를 퍼스널컬러 톤으로 1.3초 짧게 보여 준다. v2.19 — 스토리 진행으로 들어온 새 장면에서만 표시(이어하기·불러오기·새로고침 재개에서는 억제) -->
       <div class="scene-transition" id="sceneTransition" aria-hidden="true"></div>
+      <!-- v2.31 — 챕터 타이틀 카드: 장이 바뀌는 첫 진입에만 CHAPTER n + 장 제목을 1.25초 페이드로 보여 준다(클릭 시 즉시 스킵 · reduced-motion 즉시 숨김) -->
+      <div class="chapter-card" id="chapterCard" aria-hidden="true" hidden></div>
       <!-- v2.18 — 랜덤 히든 대사 배너(15차 지적 #3): 하단 대사·선택지 터치 영역과 분리해 상단 HUD 아래에 절대 배치. v2.19 — z-index 9로 장면 전환 카드(z8)보다 위에 두어 동시 발생 시 가려지지 않는다 -->
       <div id="hiddenNotice" class="hidden-banner" style="display:none;"></div>
       <!-- v2.25 — 사운드 캡션: BGM 무드 전환·주요 효과음 때 화면 구석에 약 2초 표시(무음·소리 못 듣는 환경 배려 · 장식 레이어 aria-hidden) -->
       <div class="sound-caption" id="soundCaption" aria-hidden="true" hidden></div>
       <!-- v2.26 — 기억 회상 씬 시점 스탬프 배지(회상 씬에만 표시 · 무대 상단 안전 영역 · 장식 레이어 aria-hidden) -->
       <div class="memory-stamp" id="memoryStamp" aria-hidden="true" hidden></div>
+      <!-- v2.31 — 단서 획득 토스트: 단서를 얻는 순간 상단 중상단에 다크+골드 글래스 1줄(🔍 단서 획득 · 라벨 n/전체) -->
+      <div class="clue-gain-toast" id="clueGainToast" role="status" aria-live="polite" hidden></div>
 
       <div class="sprite-wrap"><img class="sprite vn-sprite--alpha" id="vnSprite" src="assets/geukya-default.webp?v=geukya7" width="864" height="1152" loading="lazy" decoding="async" alt="극야"></div>
       <div class="vn-fx-layer" id="vnFxLayer" aria-hidden="true"></div>
@@ -1277,7 +1285,26 @@
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" aria-hidden="true"></div>
 <input type="file" id="saveImportFile" class="save-import-input" accept="application/json,.json" aria-hidden="true" tabindex="-1" hidden>
 
+<!-- v2.31 — 첫 페인트 코인 단일 소스: 서버 문서로 확정해 둔 코인(miyeonsi_last_coins_v1 + 소유자 uid)이 있으면
+     app.js 로드 전부터 홈 배너·코인 칩 세 자리를 그 값으로 그린다(홈 진입 첫 스냅샷 🪙 0 → 65 깜빡임 제거).
+     캐시가 없는 신규 유저만 HTML 기본값 0을 그대로 즉시 렌더한다. -->
+<script>
+  (function () {
+    try {
+      var v = localStorage.getItem('miyeonsi_last_coins_v1');
+      var meta = null;
+      try { meta = JSON.parse(localStorage.getItem('miyeonsi_last_coins_meta_v1') || 'null'); } catch (e2) { meta = null; }
+      var n = (v === null || v === '') ? NaN : Number(v);
+      if (meta && typeof meta.uid === 'string' && meta.uid && isFinite(n) && n >= 0 && n <= 999999) {
+        var s = String(Math.floor(n));
+        var e1 = document.getElementById('coinBalance'); if (e1) e1.textContent = s;
+        var e2 = document.getElementById('coinBalance2'); if (e2) e2.textContent = s;
+        var e3 = document.getElementById('vnCoinHud'); if (e3) e3.textContent = s;
+      }
+    } catch (e) {}
+  })();
+</script>
 <script type="module" src="js/audio.js?v=v2_29"></script>
-<script type="module" src="js/app.js?v=v2_30"></script>
+<script type="module" src="js/app.js?v=v2_31"></script>
 </body>
 </html>

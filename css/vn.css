@@ -223,6 +223,15 @@
   color: #fff; font-size: 11.5px; font-weight: 800; white-space: nowrap; letter-spacing: .01em;
 }
 .hud-chip b { font-weight: 800; }
+/* v2.31 — 상단 HUD 라우트/챕터 칩(왼쪽 · 루트명 + Ch.n) · 관찰 단서 카운터 칩(오른쪽 · n/전체) */
+.hud-chip[hidden] { display: none !important; }
+.hud-route-chip { gap: 5px; }
+.hud-route-chip .rc-route { color: var(--accent-2, #a6dcff); font-weight: 800; }
+.hud-route-chip .rc-sep { opacity: .45; }
+.hud-route-chip .rc-ch { font-variant-numeric: tabular-nums; }
+.clue-chip { gap: 4px; }
+.clue-chip .cc-l { font-weight: 700; color: #dfe9ff; }
+.clue-chip.is-complete { border-color: rgba(255,205,120,.7); color: #ffe9b8; }
 .day-chip { background: linear-gradient(135deg, rgba(92,184,245,.72), rgba(244,134,176,.66)); border-color: rgba(255,255,255,.42); }
 .place-chip { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; color: #eaf2ff; font-weight: 700; }
 .aff-chip .heart { color: #ff86b4; font-size: 12px; }
@@ -317,12 +326,40 @@
 @media (max-width: 480px) {
   .hidden-banner { width: calc(100vw - 16px); }
   .scene-transition .st-card { padding: 20px; border-radius: 20px; gap: 7px; }
+  /* v2.31 — 챕터 타이틀 카드: 모바일에서는 여백을 줄여 제목이 화면 안에 들어오게 */
+  .chapter-card { padding: 14px; }
+  .chapter-card .ch-kicker { font-size: 11px; letter-spacing: .34em; text-indent: .34em; }
+  .chapter-card .ch-title { font-size: clamp(26px, 8vw, 34px); }
+  .chapter-card .ch-route { font-size: 10.5px; letter-spacing: .1em; }
   .scene-transition .st-route { font-size: 10.5px; letter-spacing: .08em; }
   .scene-transition .st-place { font-size: 24px; }
   .scene-transition .st-meta { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-transition.show .st-card { animation: none; }
+}
+
+/* v2.31 — 챕터 타이틀 카드(28회차 · 『Rainy Night Visitor』 CHAPTER 카드 이식): 장이 바뀌는 첫 진입 때만
+   미니멀한 시네마틱 카드(CHAPTER n + 장 제목)를 1.25초 페이드 인/아웃으로 보여 준다. 클릭하면 즉시 스킵. */
+.chapter-card {
+  position: absolute; inset: 0; z-index: 8; pointer-events: auto; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: radial-gradient(ellipse at center, rgba(4,10,22,.5), rgba(4,10,22,.12) 58%, rgba(4,10,22,0) 78%);
+  opacity: 0; transition: opacity .34s ease;
+}
+.chapter-card[hidden] { display: none; }
+.chapter-card.show { opacity: 1; }
+.chapter-card .ch-card { display: flex; flex-direction: column; align-items: center; gap: 11px; text-align: center; max-width: min(92vw, 640px); }
+.chapter-card .ch-kicker { font-size: 12.5px; font-weight: 800; letter-spacing: .42em; text-indent: .42em; color: var(--accent-2, #a6dcff); text-shadow: 0 2px 14px rgba(0,0,0,.55); }
+.chapter-card .ch-rule { width: 54px; height: 2px; border-radius: 999px; background: linear-gradient(90deg, var(--accent, #5cb8f5), var(--accent-2, #a6dcff)); opacity: .9; }
+.chapter-card .ch-title {
+  font-family: "Jua", "Pretendard", sans-serif; font-weight: 400;
+  font-size: clamp(30px, 4vw, 46px); line-height: 1.2; letter-spacing: .01em; color: #f8fbff;
+  text-shadow: 0 4px 30px rgba(0,0,0,.62), 0 0 26px var(--accent-glow, rgba(92,184,245,.4));
+}
+.chapter-card .ch-route { font-size: 11.5px; font-weight: 800; letter-spacing: .14em; color: rgba(222,236,255,.78); }
+@media (prefers-reduced-motion: reduce) {
+  .chapter-card { transition: none; }
 }
 
 /* 선택지 : 떠오르는 유리 말풍선 카드 (v2.20 — 가볍고 세련된 말풍선 톤 · 17차 이식 아이디어 ①) */
@@ -618,7 +655,9 @@
 .vn-stage.ui-hidden .vn-hud,
 .vn-stage.ui-hidden .vn-bottom,
 .vn-stage.ui-hidden .hidden-banner,
-.vn-stage.ui-hidden .scene-transition { opacity: 0; pointer-events: none; }
+.vn-stage.ui-hidden .scene-transition,
+.vn-stage.ui-hidden .chapter-card,
+.vn-stage.ui-hidden .clue-gain-toast { opacity: 0; pointer-events: none; }
 .vn-stage.ui-hidden .vn-unhide { display: grid; place-items: center; }
 .vn-hud, .vn-bottom, .hidden-banner { transition: opacity .25s ease; }
 /* v2.30 — 3초 미조작 몰입 모드(26차 『Morningbelle』 $0 이식): 플레이 화면에서 3초 동안 입력이 없으면 상단 HUD를 은은하게 옅게(.30) 만든다.
@@ -838,6 +877,9 @@
   .vn-stage .sprite-wrap { padding-bottom: 176px; }
   .vn-stage .sprite { max-height: 52vh; max-width: 92%; }
   .vn-hud { padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 18px; gap: 5px; }
+  /* v2.31 — 모바일 HUD는 한 줄 유지: 라우트 칩은 'Ch.n'만, 관찰 단서 칩은 드로어·토스트로 대체 */
+  .hud-route-chip .rc-route, .hud-route-chip .rc-sep { display: none; }
+  .clue-chip { display: none; }
   /* 터치 영역 보강 — HUD 칩·아이콘 버튼·추리 선택지·보조 버튼 최소 34~44px */
   .hud-chip { height: 34px; padding: 0 10px; font-size: 11px; }
   .aff-chip .aff-track { width: 48px; }
@@ -1970,6 +2012,33 @@ html[data-vn-dlg="light"] .vn-stage #dialogueBox.is-bubble .line-text { color: r
 .vn-stage.memory-scene .memory-stamp::before { content: "◈"; margin-right: 5px; font-size: 9px; opacity: .85; letter-spacing: 0; }
 .memory-stamp[hidden] { display: none; }
 .vn-stage.ui-hidden .memory-stamp { opacity: 0; }
+
+/* v2.31 — 단서 획득 토스트(28회차 · 『Rainy Night Visitor』 단서 피드백 이식): 상단 중상단 다크+골드 글래스 1줄.
+   `🔍 단서 획득 · 라벨 n/전체` — pointer-events:none(대사·선택지 터치를 막지 않는다) · 자동 페이드 2.2초 */
+.clue-gain-toast {
+  position: absolute; left: 50%; top: 70px; transform: translateX(-50%) translateY(-8px);
+  z-index: 9; max-width: min(calc(100vw - 28px), 520px); height: 34px;
+  display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border-radius: 999px;
+  background: linear-gradient(135deg, rgba(14,22,40,.9), rgba(24,28,44,.84));
+  border: 1px solid rgba(232,182,88,.58);
+  box-shadow: 0 10px 26px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,255,255,.1), 0 0 18px rgba(232,182,88,.16);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  color: #ffe6b0; font-size: 12.5px; font-weight: 800; letter-spacing: .01em; line-height: 1;
+  opacity: 0; pointer-events: none; transition: opacity .3s ease, transform .3s cubic-bezier(.22,.8,.36,1);
+  white-space: nowrap; overflow: hidden;
+}
+.clue-gain-toast[hidden] { display: none; }
+.clue-gain-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.clue-gain-toast .cgt-k { flex: 0 0 auto; color: #ffd98a; }
+.clue-gain-toast .cgt-sep { flex: 0 0 auto; opacity: .55; }
+.clue-gain-toast .cgt-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #fff7e6; }
+.clue-gain-toast .cgt-n { flex: 0 0 auto; margin-left: 2px; padding: 3px 7px; border-radius: 999px; background: rgba(232,182,88,.18); border: 1px solid rgba(232,182,88,.45); color: #ffe2a4; font-size: 11px; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .clue-gain-toast { font-size: 11.5px; height: 32px; padding: 0 11px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clue-gain-toast { transition: none; transform: translateX(-50%); }
+}
 
 @media (max-width: 480px) {
   .memory-stamp { right: 10px; top: 50px; height: 24px; padding: 0 8px; font-size: calc(10px * var(--vn-font-scale, 1)); }
