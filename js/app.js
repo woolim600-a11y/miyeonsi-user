@@ -298,6 +298,12 @@ function positionChoiceCondTip() {
     const rb = rcWrap.getBoundingClientRect();
     if (rb.height > 0) anchorTop = Math.min(anchorTop, rb.top);
   }
+  // v2.33.1 — 속마음 훅 밴드(#choiceHook · v2.32)가 보이면 툴팁을 그 위로 올려 훅을 가리지 않게 한다(30차 P3 관찰)
+  const hookBand = $('choiceHook');
+  if (hookBand && !hookBand.hidden) {
+    const hb = hookBand.getBoundingClientRect();
+    if (hb.height > 0) anchorTop = Math.min(anchorTop, hb.top);
+  }
   tip.style.bottom = `${Math.max(0, Math.round(hr.bottom - anchorTop + 9))}px`;
 }
 function hideChoiceCondTip() {
