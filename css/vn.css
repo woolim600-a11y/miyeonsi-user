@@ -2227,3 +2227,53 @@ html[data-vn-dlg="light"] .dialogue.is-dir:not(.is-cut):not(.is-beat):not(.is-wo
 @media (prefers-reduced-motion: reduce) {
   .recheck-btn { transition: none; }
 }
+
+/* ============================================================
+   v2.34 — 31회차 정기 자동 개선 (아사 30차 『Room 404 Has No Key』 $0 이식)
+     ① 테이프·방송·녹음 줄 인라인 파형 배지 (.dialogue.is-signal · .line-row · .tape-wave)
+     ② 장면 시간·장소 스탬프 재진입 억제(sceneStampKey · JS만 · CSS 변경 없음)
+   ============================================================ */
+
+/* ① 파형 배지 — 대사창 첫 줄 왼쪽에 4막대 경량 파형을 인라인으로 세운다(장식 · aria-hidden · pointer-events none).
+   감싸는 .line-row 는 배지와 .line-text 를 나란히 두는 투명 flex 행(숨김이면 기존 블록과 같은 높이·여백).
+   kind 색: onair 골드 / rec 로즈 / tape 앰버 · 라이트·회상 세피아 종이에서는 짙은 잉크 톤. */
+.dialogue .line-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.dialogue .line-row .line-text { flex: 1 1 auto; min-width: 0; }
+.dialogue .tape-wave {
+  display: none; flex: 0 0 auto;
+  width: 20px; height: 14px;
+  align-items: flex-end; justify-content: space-between;
+  font-size: calc(15.5px * var(--vn-font-scale, 1));
+  margin-top: calc(4px + (1.72em - 14px) / 2);
+  pointer-events: none;
+}
+.dialogue .tape-wave[hidden] { display: none; }
+.dialogue.is-signal .tape-wave:not([hidden]) { display: inline-flex; }
+.dialogue .tape-wave i {
+  display: block; width: 3px; height: 100%; border-radius: 2px;
+  background: linear-gradient(180deg, #ffe3a8, #e3a94d);
+  transform-origin: 50% 100%;
+  animation: tapeWaveBars .9s ease-in-out infinite alternate;
+}
+.dialogue .tape-wave i:nth-child(1) { height: 45%; animation-duration: .82s; animation-delay: -.30s; }
+.dialogue .tape-wave i:nth-child(2) { height: 100%; animation-duration: .96s; animation-delay: -.55s; }
+.dialogue .tape-wave i:nth-child(3) { height: 65%; animation-duration: .74s; animation-delay: -.18s; }
+.dialogue .tape-wave i:nth-child(4) { height: 85%; animation-duration: .90s; animation-delay: -.42s; }
+.dialogue .tape-wave[data-kind="rec"] i { background: linear-gradient(180deg, #ffc4d8, #e57ea3); }
+.dialogue .tape-wave[data-kind="tape"] i { background: linear-gradient(180deg, #ffe0b0, #c99552); }
+@keyframes tapeWaveBars { from { transform: scaleY(.32); opacity: .78; } to { transform: scaleY(1); opacity: 1; } }
+/* 라이트 대화창·회상 세피아 종이 위 — 짙은 잉크 톤 막대로 대비 확보 */
+html[data-vn-dlg="light"] .dialogue .tape-wave i,
+#stageBox.memory-scene .dialogue .tape-wave i { background: linear-gradient(180deg, #c9912e, #8a5a1c); }
+html[data-vn-dlg="light"] .dialogue .tape-wave[data-kind="rec"] i,
+#stageBox.memory-scene .dialogue .tape-wave[data-kind="rec"] i { background: linear-gradient(180deg, #d06a8c, #9c3459); }
+html[data-vn-dlg="light"] .dialogue .tape-wave[data-kind="tape"] i,
+#stageBox.memory-scene .dialogue .tape-wave[data-kind="tape"] i { background: linear-gradient(180deg, #b5823a, #7a5220); }
+@media (max-width: 480px) {
+  .dialogue .line-row { gap: 7px; }
+  .dialogue .tape-wave { width: 18px; height: 12px; font-size: calc(14px * var(--vn-font-scale, 1)); margin-top: calc(4px + (1.66em - 12px) / 2); }
+  .dialogue .tape-wave i { width: 2.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialogue .tape-wave i { animation: none; opacity: 1; transform: none; }
+}

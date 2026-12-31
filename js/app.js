@@ -23,8 +23,8 @@ import {
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
 } from "./defaults.js?v=v2_29";
-import { HARU_STORY } from "./story-haru.js?v=v2_29";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_29";
+import { HARU_STORY } from "./story-haru.js?v=v2_34";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_34";
 import { vnAudio } from "./audio.js?v=v2_29";
 import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_29";
 import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_29";
@@ -261,6 +261,25 @@ function isStageDirLine(line) {
   if (!line || line.who !== '나레이터') return false;
   const t = String(line.text || '').trim();
   return (t.startsWith('(') && t.endsWith(')')) || (t.startsWith('（') && t.endsWith('）'));
+}
+/* v2.34 — 테이프·방송·녹음 줄 인라인 파형 배지(31회차 · 아사 30차 『Room 404 Has No Key』 $0 이식):
+   극야 루트(story-haru.js)의 기존 줄 가운데 방송·녹음·테이프 맥락에만 데이터 표시 `signal`을 달아 두고,
+   대사창 첫 줄 왼쪽에 4막대 파형 배지(.tape-wave)를 인라인으로 보여 준다. 문장·데이터 리라이트 0.
+   - kind: 'onair'(전파 송출 · 빨간불 · 주파수 멘트) · 'rec'(마이크 테스트 · 녹음 · 재생) · 'tape'(테이프 청취)
+   - 쿄돌 루트는 기록·장부·만년필 맥락이라 파형을 붙이지 않는다(cid !== 'haru' → 항상 '').
+   - 컷(.is-cut)·한 단어 컷(.is-word)·연출 지문(.is-dir)·말풍선(.is-bubble)과는 배타. */
+const SIGNAL_KINDS = { onair: '전파 송출', rec: '녹음', tape: '테이프' };
+function signalKindOf(cid, line) {
+  if (cid !== 'haru' || !line || typeof line !== 'object') return '';
+  const k = line.signal;
+  return (typeof k === 'string' && Object.prototype.hasOwnProperty.call(SIGNAL_KINDS, k)) ? k : '';
+}
+/* v2.34 — 파형 배지 정리(대사창 클래스·데이터 속성·배지 요소) — 정지 컷·무응답·스토리 없음·화면 이탈에서 호출 */
+function hideDialogueSignal() {
+  const dbox = $('dialogueBox');
+  if (dbox) { dbox.classList.remove('is-signal'); delete dbox.dataset.signal; }
+  const tw = $('dialogueTapeWave');
+  if (tw) { tw.hidden = true; tw.dataset.kind = ''; }
 }
 /* v2.17 — "한 줄 컷" 내레이션 판정(14차 이식 아이디어): line.cut === true(명시) 또는 6자 이하의 짧은 나레이터 한 줄(예: g1_1 「톡.」) */
 function isCutLine(line) {
@@ -505,10 +524,16 @@ function sceneStampTextOf(sc) {
   return [whenText, mainPlace, timeInWhen ? '' : time].filter(Boolean).join(' · ');
 }
 const SCENE_STAMP_MS = 2000; // 표시 유지(페이드 인 .35s + 유지 + 페이드 아웃 .38s)
-let sceneStampKey = '', sceneStampDelayTimer = null, sceneStampTimer = null, sceneStampFadeTimer = null;
+/* v2.34 — 스탬프 재진입 억제(30차 P3 관찰 ②): `charId:sceneId` 기준으로 '직전에 실제로 표시한 장면'을 기억해
+   홈→이어하기로 같은 장면에 다시 들어오면 같은 스탬프를 중복 표시하지 않는다.
+   - `sceneStampKey`     : 마지막으로 실제 표시한 장면 키(`${cid}:${scId}`) · 플레이 뷰를 나갔다 와도 유지
+   - `sceneStampPending` : 카드 뒤 지연 표시를 기다리는 장면 키(표시 전 이탈·장면 변경 시 비움)
+   새 장면 진입·캐릭터 전환(키의 cid가 다름)·처음부터 다시하기(sceneStampKey 초기화)에서만 다시 뜬다. */
+let sceneStampKey = '', sceneStampPending = '', sceneStampDelayTimer = null, sceneStampTimer = null, sceneStampFadeTimer = null;
 function hideScenePlaceStamp() {
   clearTimeout(sceneStampDelayTimer); clearTimeout(sceneStampTimer); clearTimeout(sceneStampFadeTimer);
   sceneStampDelayTimer = sceneStampTimer = sceneStampFadeTimer = null;
+  sceneStampPending = ''; // v2.34 — 대기 중 표시가 취소됐으니 '표시한 장면'으로 기록하지 않는다
   const el = $('scenePlaceStamp'); if (!el) return;
   el.classList.remove('show');
   el.hidden = true;
@@ -553,12 +578,15 @@ function showScenePlaceStamp(cid, sc) {
 function scheduleScenePlaceStamp(cid, scId, sc, delayMs) {
   clearTimeout(sceneStampDelayTimer); sceneStampDelayTimer = null;
   clearTimeout(sceneStampTimer); clearTimeout(sceneStampFadeTimer);
+  const stampKey = `${cid}:${scId}`; // v2.34 — 재진입 억제 기준 키(charId:sceneId)
+  const cancelPending = () => { if (sceneStampPending === stampKey) sceneStampPending = ''; };
   const run = () => {
     sceneStampDelayTimer = null;
-    if (currentView !== 'play' || activeCharId !== cid || vnUiHidden) return;
+    if (currentView !== 'play' || activeCharId !== cid || vnUiHidden) { cancelPending(); return; }
     const p2 = state.progress && state.progress[cid];
-    if (!p2 || p2.scene !== scId || p2.ended) return; // 기다리는 사이 다른 장면으로 넘어갔으면 띄우지 않는다
-    showScenePlaceStamp(cid, sc);
+    if (!p2 || p2.scene !== scId || p2.ended) { cancelPending(); return; } // 기다리는 사이 다른 장면으로 넘어갔으면 띄우지 않는다
+    if (showScenePlaceStamp(cid, sc)) sceneStampKey = stampKey; // v2.34 — 실제로 표시한 장면만 기억
+    cancelPending();
   };
   if (delayMs > 0) sceneStampDelayTimer = setTimeout(run, delayMs);
   else run();
@@ -3692,6 +3720,7 @@ function resetStoryAndSlots() {
   clearChapterSeen(cid);
   clearReadLines(cid); // v2.9 — 읽은 대사 기록도 현재 캐릭터만 초기화 (스마트 기독 스킵)
   clearSkimStore(cid); // v2.24 — 스쳐 본 답 기억(스킨 카운터)도 현재 캐릭터만 초기화
+  sceneStampKey = ''; // v2.34 — 처음부터 다시하기: 첫 장면 스탬프를 다시 보여 준다
   resetVnTransient();
   closeVnDrawer();
   closeChapterMap();
@@ -4444,7 +4473,7 @@ function switchView(name) {
   if (name !== prevView) clearToast(); // v2.13 — 화면을 옮기면 이전 화면의 토스트를 즉시 정리
   if (hydrationWait) toast('기록을 불러오는 중이에요. 잠시만 기다려 주세요.');
   if (name !== 'shop') lastView = name;
-  if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); vnLastBgmKind = ''; hideSoundCaption(); sceneStampKey = ''; } // v2.25 — 플레이 이탈 시 사운드 캐녕·BGM 무드 기억 정리 (v2.32 sceneStampKey 초기화 → 다시 들어올 때 스탬프 재표시)
+  if (name !== 'play') { resetVnTransient(); vnAudio.setActive(false); vnLastBgmKind = ''; hideSoundCaption(); } // v2.25 — 플레이 이탈 시 사운드 캐녕·BGM 무드 기억 정리 (v2.34 sceneStampKey는 유지 → 같은 장면 이어하기 재진입 시 스탬프 중복 억제)
   currentView = name;
   // v2.31 — 홈·스토리에서 플레이로 막 들어온 첫 렌더에 챕터 타이틀 카드를 허용(새 챕터를 처음 여는 순간에만)
   if (name === 'play' && prevView !== 'play') playEnteredJustNow = true;
@@ -4873,6 +4902,7 @@ function renderStory(c) {
     $('vnChoices').innerHTML = '';
     hideChoiceHook(); // v2.32 — 스토리 없는 캐릭터: 이전 선택지 속마음 훅 정리
     hideRecheck(); // v2.33 — 스토리 없는 캐릭터: 다시 살펴보기 정리
+    hideDialogueSignal(); // v2.34 — 스토리 없는 캐릭터: 파형 배지 정리
     $('hiddenNotice').style.display = 'none';
     $('dialogueNext').style.display = 'none';
     $('compatChip').textContent = '상성 미판정';
@@ -5015,9 +5045,9 @@ function renderStory(c) {
   //   히든 대사 배너를 먼저 배치한 뒤(바로 위) 불러, 배너가 보이면 스탬프가 그 아래로 내려가게 한다(겹침 0).
   //   챕터 타이틀 카드(1.34초)나 장면 전환 카드(1.3초)가 먼저 뜨면 그 카드가 끝난 뒤에 이어서 띄운다.
   const sceneStampNow = sceneStampTextOf(sc);
-  const sceneStampKeyNow = `${c.id}|${scId}|${sceneStampNow}`;
-  if (!p.ended && sceneStampNow && sceneStampKeyNow !== sceneStampKey) {
-    sceneStampKey = sceneStampKeyNow;
+  const sceneStampKeyNow = `${c.id}:${scId}`; // v2.34 — charId:sceneId 기준(같은 장면 재진입 중복 억제 · 새 장면·캐릭터 전환에만 표시)
+  if (!p.ended && sceneStampNow && sceneStampKeyNow !== sceneStampKey && sceneStampKeyNow !== sceneStampPending) {
+    sceneStampPending = sceneStampKeyNow;
     const sceneStampDelay = (chapterCardWanted && vnDraftMotionOk()) ? (CHAPTER_CARD_MS + 440) : (transitionWillShow ? 1360 : 0);
     scheduleScenePlaceStamp(c.id, scId, sc, sceneStampDelay);
   }
@@ -5081,6 +5111,7 @@ function renderStory(c) {
     const bdbox = $('dialogueBox');
     applyCharExpr(c.id, beat.expr || exprForLine(c.id, sc, { who: c.name, text: beat.text }));
     applyPersonaAccent(c.id);
+    hideDialogueSignal(); // v2.34 — 정지 컷에서는 파형 배지 정리
     bdbox.dataset.who = '';
     bdbox.className = 'dialogue is-narrator is-cut is-beat';
     $('speakerName').textContent = '';
@@ -5153,6 +5184,13 @@ function renderStory(c) {
   dbox.classList.toggle('is-cut', !bubbleMode && !dirLine && (!sil || sil.kind === 'react') && isCutLine(line));
   // v2.23 — "한 단어 컷": 한 단어짜리 컷 줄은 더 큰 글자·박동 연출(.is-word)
   dbox.classList.toggle('is-word', !bubbleMode && !dirLine && (!sil || sil.kind === 'react') && isWordCutLine(line));
+  // v2.34 — 테이프·방송·녹음 줄 인라인 파형 배지(.is-signal · .tape-wave): 극야 루트의 큐레이션된 줄에만 · 컷·단어 컷·지문·말풍선과 배타
+  const sigKind = sil ? '' : signalKindOf(c.id, line);
+  const signalOn = !!sigKind && !bubbleMode && !dirLine && !dbox.classList.contains('is-cut') && !dbox.classList.contains('is-word');
+  dbox.classList.toggle('is-signal', signalOn);
+  if (signalOn) dbox.dataset.signal = sigKind; else delete dbox.dataset.signal;
+  const tapeWaveEl = $('dialogueTapeWave');
+  if (tapeWaveEl) { tapeWaveEl.hidden = !signalOn; tapeWaveEl.dataset.kind = signalOn ? sigKind : ''; }
   dbox.classList.remove('is-drafting', 'is-beat');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
@@ -6110,6 +6148,7 @@ function resetVnTransient() {
   stopDraftTyping();
   if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
   $('dialogueBox')?.classList.remove('typing', 'is-drafting');
+  hideDialogueSignal(); // v2.34 — 화면 이탈·불러오기·초기화 시 파형 배지 정리
   clearTimeout(vnAutoTimer);
   clearChoiceTimer();
   dismissChoiceFeedback(); // v2.12 — 화면 이탈·불러오기·초기화 시 선택 피드백도 정리

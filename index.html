@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_33">
+<link rel="stylesheet" href="css/vn.css?v=v2_34">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -767,7 +767,11 @@
           <div class="scene-progress" aria-hidden="true"><span class="sp-fill" id="sceneProgressFill"></span></div>
           <span class="scene-progress-label" id="sceneProgressLabel" aria-hidden="true">1 / 38</span>
           <span class="speaker" id="speakerName">극야</span>
-          <p class="line-text" id="dialogueText"></p>
+          <!-- v2.34 — 테이프·방송·녹음 줄 인라인 파형 배지(31회차 · 4막대 .tape-wave · .is-signal일 때만 표시 · 장식 aria-hidden) -->
+          <div class="line-row">
+            <span class="tape-wave" id="dialogueTapeWave" aria-hidden="true" data-kind="" hidden><i></i><i></i><i></i><i></i></span>
+            <p class="line-text" id="dialogueText"></p>
+          </div>
           <span class="next-hint" id="dialogueNext">다음 ▾</span>
         </div>
         <!-- v2.15 몰입 모드 — 하단에는 핵심 컨트롤(AUTO · SKIP · LOG · HIDE)만, 나머지(⏭ 선택지 · 챕터 맵 · SAVE · LOAD · BGM · SFX)는 ≡ 메뉴로 접는다 -->
@@ -1314,6 +1318,6 @@
   })();
 </script>
 <script type="module" src="js/audio.js?v=v2_29"></script>
-<script type="module" src="js/app.js?v=v2_33"></script>
+<script type="module" src="js/app.js?v=v2_34"></script>
 </body>
 </html>
