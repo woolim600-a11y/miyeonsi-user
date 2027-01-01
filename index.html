@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_36">
+<link rel="stylesheet" href="css/vn.css?v=v2_37">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -1024,6 +1024,8 @@
     <div class="seg-tabs">
       <button class="seg-tab active" data-ctab="endings">엔딩 도감</button>
       <button class="seg-tab" data-ctab="cards">카드 컬렉션</button>
+      <!-- v2.37 — 텍스트 전용 「인물 노트」 탭: 기존 스토리·속마음에서 확인된 사실만 카드로 (읽기 전용) -->
+      <button class="seg-tab" data-ctab="notes">인물 노트</button>
       <button class="seg-tab" data-ctab="epilogue">에필로그</button>
     </div>
     <section id="ctabEndings">
@@ -1042,6 +1044,18 @@
         <p class="muted">플레이 선택·엔딩·MBTI 상성과 연동해 해금돼요. 잠긴 카드는 슬레이트로 직접 소장할 수 있어요.</p>
         <p class="muted" id="cardSummary" style="margin-top:6px;font-weight:800;color:var(--sky-deep);"></p>
         <div class="card-grid" id="cardGrid" style="margin-top:12px;"></div>
+      </div>
+    </section>
+    <section id="ctabNotes" style="display:none;">
+      <div class="panel">
+        <h3>인물 노트 <span class="sample-tag">텍스트 전용 · 읽기 전용</span></h3>
+        <p class="muted">스토리와 속마음에서 이미 확인된 사실만 담은 인물 카드예요. 진행·호감도·재화에는 영향을 주지 않아요.</p>
+        <div class="cnote-filter" id="cnoteFilter" role="group" aria-label="인물 필터">
+          <button class="cnote-fbtn" type="button" data-cnote="all" aria-pressed="true">전체</button>
+          <button class="cnote-fbtn" type="button" data-cnote="haru" aria-pressed="false">🎙 극야</button>
+          <button class="cnote-fbtn" type="button" data-cnote="kyodol" aria-pressed="false">🍁 쿄돌</button>
+        </div>
+        <div class="cnote-grid" id="charNotesGrid"></div>
       </div>
     </section>
     <section id="ctabEpilogue" style="display:none;">
@@ -1330,7 +1344,7 @@
     } catch (e) {}
   })();
 </script>
-<script type="module" src="js/audio.js?v=v2_36"></script>
-<script type="module" src="js/app.js?v=v2_36"></script>
+<script type="module" src="js/audio.js?v=v2_37"></script>
+<script type="module" src="js/app.js?v=v2_37"></script>
 </body>
 </html>

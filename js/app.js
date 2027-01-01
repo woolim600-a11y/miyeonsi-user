@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_36";
-import { HARU_STORY } from "./story-haru.js?v=v2_36";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_36";
-import { vnAudio } from "./audio.js?v=v2_36";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_36";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_36";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_36";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_36";
+} from "./defaults.js?v=v2_37";
+import { HARU_STORY } from "./story-haru.js?v=v2_37";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_37";
+import { vnAudio } from "./audio.js?v=v2_37";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_37";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_37";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_37";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_37";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -69,6 +69,7 @@ let selectedPackId = 'p5';
 let currentView = 'home';
 let lastView = 'home';
 let collectionTab = 'endings';
+let collectionNoteFilter = 'all'; // v2.37 — 도감 「인물 노트」 캐릭터 필터('all' | 'haru' | 'kyodol')
 let jobTimer = null;
 
 const $ = id => document.getElementById(id);
@@ -280,6 +281,13 @@ function hideDialogueSignal() {
   if (dbox) { dbox.classList.remove('is-signal'); delete dbox.dataset.signal; }
   const tw = $('dialogueTapeWave');
   if (tw) { tw.hidden = true; tw.dataset.kind = ''; }
+}
+/* v2.37 — 「나레이션 라벨」: 일반 나레이터 대사(.dialogue.is-narrator 중 연출 지문·컷·한 단어 컷·말풍선·침묵 반응이 아닌
+   서술 줄)의 빈 #speakerName 자리에 표시하는 루트/장르 고정 소형 대문자 라벨(33차 아사 『After Hours: Second Light』 $0 이식).
+   캐릭터 이름표·주인공 호칭(.is-mine)·연출 지문(.is-dir)과 배타 — 데이터·로직 변경 없이 텍스트/CSS만. */
+const NARRATION_LABELS = { haru: 'NIGHT BROADCAST', kyodol: 'AUTUMN LIBRARY' };
+function narrationLabelOf(cid) {
+  return (typeof cid === 'string' && Object.prototype.hasOwnProperty.call(NARRATION_LABELS, cid)) ? NARRATION_LABELS[cid] : '';
 }
 /* v2.17 — "한 줄 컷" 내레이션 판정(14차 이식 아이디어): line.cut === true(명시) 또는 6자 이하의 짧은 나레이터 한 줄(예: g1_1 「톡.」) */
 function isCutLine(line) {
@@ -5049,6 +5057,7 @@ function renderStory(c) {
     applySceneTimeChip(null);
     $('speakerName').textContent = c.name;
     $('speakerName').dataset.who = ''; // v2.35 — 스토리 없는 캐릭터: 호칭 갱신 대상 아님
+    $('dialogueBox').classList.remove('is-narrator', 'is-narr-label'); // v2.37 — 나레이션 라벨 잔상 정리
     $('dialogueBox').dataset.who = '';
     $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
     $('vnChoices').innerHTML = '';
@@ -5351,6 +5360,12 @@ function renderStory(c) {
   if (signalOn) dbox.dataset.signal = sigKind; else delete dbox.dataset.signal;
   const tapeWaveEl = $('dialogueTapeWave');
   if (tapeWaveEl) { tapeWaveEl.hidden = !signalOn; tapeWaveEl.dataset.kind = signalOn ? sigKind : ''; }
+  // v2.37 — 「나레이션 라벨」: 일반 나레이터 서술 줄의 빈 #speakerName 자리에만 루트 고정 소형 대문자 라벨
+  // (연출 지문 .is-dir · 컷 .is-cut · 한 단어 컷 .is-word · 말풍선 · 침묵 반응 · 속마음과 배타)
+  const narrLabel = narrLine ? narrationLabelOf(c.id) : '';
+  const narrLabelOn = !!narrLabel && !innerLine && !dirLine && !bubbleMode && !sil && !dbox.classList.contains('is-cut') && !dbox.classList.contains('is-word');
+  dbox.classList.toggle('is-narr-label', narrLabelOn);
+  if (narrLabelOn) spNameEl.textContent = narrLabel;
   dbox.classList.remove('is-drafting', 'is-beat');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
@@ -6378,7 +6393,7 @@ function closeVnLog() { logSummaryOpen = false; syncLogSummaryOpen(); $('vnLogBa
 function resetVnTransient() {
   stopDraftTyping();
   if (vnTyping) { clearInterval(vnTyping); vnTyping = null; }
-  $('dialogueBox')?.classList.remove('typing', 'is-drafting');
+  $('dialogueBox')?.classList.remove('typing', 'is-drafting', 'is-narr-label');
   hideDialogueSignal(); // v2.34 — 화면 이탈·불러오기·초기화 시 파형 배지 정리
   clearTimeout(vnAutoTimer);
   clearChoiceTimer();
@@ -6416,7 +6431,97 @@ function resetVnTransient() {
   syncVnControls();
 }
 
-/* ---------- 렌더: 도감 (엔딩 · 카드) — 캐릭터별 도감 전환 ---------- */
+/* ---------- 렌더: 도감 (엔딩 · 카드 · 인물 노트) — 캐릭터별 도감 전환 ---------- */
+/* v2.37 — 「인물 노트」 탭 데이터: 기존 스토리·속마음(POV)·공개 프로필에서 이미 확정된 사실만 담는다.
+   추리 정답(알레르기·기호·습관·약점)과 후반부 반전·히든 엔딩 스포일러는 넣지 않는다. 신규 이미지 0 · 텍스트만. */
+const CHAR_NOTES = {
+  haru: {
+    cid: 'haru', name: '극야', kicker: 'NIGHT BROADCAST', icon: '🎙', accent: 'night',
+    role: '2학년 · 방송부 · 밤 10시 DJ', route: '「심야 주파수 10PM」', sub: '12분의 목격자', mbti: 'ENFP',
+    summary: '사월의 밤, 매일 22시 12분짜리 방송을 혼자 켜 온 2학년 DJ. 말로는 다정하지만 방송을 앞두면 말수가 줄고, 손이 먼저 움직인다.',
+    profile: [
+      ['소속', '2학년 · 방송부'],
+      ['첫 만남', '사월 넷째 주 월요일 밤 9시 30분 · 방송부실 앞 복도 → 스튜디오'],
+      ['방송', '매일 밤 10시, 정확히 12분 — 「심야 주파수 10PM」']
+    ],
+    likes: [
+      '밤 10시의 12분짜리 방송. 오프닝 대본은 매일 밤 12분에 맞춰 다시 쓴다.',
+      '오래 남는 목소리와 손때 밴 대본, 스탠드 마이크와 헤드폰이 놓인 스튜디오.',
+      '말로는 다정하지만 방송을 앞두면 말수가 줄고, 손이 먼저 움직인다.'
+    ],
+    watch: [
+      '방송 전, 헤드폰을 끼우는 순서와 마이크를 다루는 손끝.',
+      '스튜디오 책상 위 대본·마커·간식의 작은 변화.',
+      '그가 말끝을 흐리거나, 유독 피하는 음식과 냄새.',
+      '단서 3개가 모이면 📓 관찰 노트에서 추리로 확정할 수 있어요.'
+    ],
+    quote: '오늘도 청취자는 한 명. …그 한 명이, 너였으면 좋겠다고 생각한 밤이 있어.'
+  },
+  kyodol: {
+    cid: 'kyodol', name: '쿄돌', kicker: 'AUTUMN LIBRARY', icon: '🍁', accent: 'autumn',
+    role: '19세 · 3학년 학생회장 · 도서관 도우미', route: '「열두 번째 서가」', sub: '낙엽 장서록', mbti: 'ISFP',
+    summary: '다정한데 어딘가 벽이 느껴지는 19세 학생회장 선배. 사람들 일에는 무심해 보이지만, 도서관의 마지막 기록만은 혼자서도 조용히 끝까지 적어 왔다.',
+    profile: [
+      ['소속', '3학년 · 학생회장 · 도서관 도우미'],
+      ['첫 만남', '시월 넷째 주 월요일 점심시간 · 도서관 대출대'],
+      ['기록', '폐쇄를 앞둔 구 서고 책을 한 권씩 적는 「낙엽 장서록」']
+    ],
+    likes: [
+      '조용한 도서관과 창가 셋째 자리 — 빗소리가 제일 잘 들리는 자리.',
+      '책을 정갈하게 다루는 손버릇과, 나중에 누가 읽을 기록을 정확히 남기는 일.',
+      '정중한 존댓말과 예의. 다정하게 굴어도 선을 넘는 건 다르다고 말한다.'
+    ],
+    watch: [
+      '책을 펼치기 전, 안경을 다루는 손과 책등을 살펴보세요.',
+      '그가 따라 마시는 커피의 색과 설탕 봉지의 개수를 눈여겨보세요.',
+      '식탁에서 그가 권하거나 슬쩍 피하는 간식을 기억해 두세요.',
+      '단서 3개가 모이면 📓 관찰 노트에서 추리로 확정할 수 있어요.'
+    ],
+    quote: '다정하게 굴는 건 어렵지 않아요. …그 선을 넘어오는 건, 조금 다르지만요.'
+  }
+};
+const CHAR_NOTE_ORDER = ['haru', 'kyodol'];
+/* 현재 캐릭터의 기록(호감도·엔딩·관찰 확정 수) — 순수 조회(저장·수정 없음) */
+function noteStatusOf(cid) {
+  const prog = state.progress && state.progress[cid];
+  const aff = (prog && typeof prog.aff === 'number' && isFinite(prog.aff)) ? Math.max(0, Math.min(100, Math.round(prog.aff))) : 20;
+  const got = getMeta().endings || {};
+  const ends = endingsOf(cid);
+  const endCount = ends.filter(e => got[e.id]).length;
+  return { aff, endCount, endTotal: ends.length, dCount: deducedCountOf(cid), dTotal: (DEDUCTION_TARGETS[cid] || []).length };
+}
+function charNoteCardHtml(cid) {
+  const n = CHAR_NOTES[cid]; if (!n) return '';
+  const st = noteStatusOf(cid);
+  const rows = n.profile.map(r => `<div class="cn-row"><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('');
+  const list = arr => arr.map(t => `<li>${esc(t)}</li>`).join('');
+  return `<article class="cnote-card cnote-${esc(n.accent)}" data-cnote-card="${esc(cid)}">` +
+    `<header class="cnote-head"><span class="cnote-ic" aria-hidden="true">${n.icon}</span>` +
+    `<div class="cnote-id"><span class="cnote-kicker">${esc(n.kicker)}</span>` +
+    `<h4 class="cnote-name">${esc(n.name)}</h4>` +
+    `<p class="cnote-role">${esc(n.role)}</p></div>` +
+    `<span class="cnote-mbti" title="MBTI">${esc(n.mbti)}</span></header>` +
+    `<p class="cnote-route">${esc(n.route)} <span>${esc(n.sub)}</span></p>` +
+    `<p class="cnote-summary">${esc(n.summary)}</p>` +
+    `<dl class="cnote-facts">${rows}</dl>` +
+    `<div class="cnote-sec"><h5>취향</h5><ul>${list(n.likes)}</ul></div>` +
+    `<div class="cnote-sec"><h5>관찰 포인트</h5><ul>${list(n.watch)}</ul></div>` +
+    `<blockquote class="cnote-quote">“${esc(n.quote)}”</blockquote>` +
+    `<footer class="cnote-status"><span>지금 기록</span> 호감도 <b>${st.aff}%</b> · 엔딩 <b>${st.endCount}/${st.endTotal}</b> · 관찰 확정 <b>${st.dCount}/${st.dTotal}</b></footer>` +
+    `</article>`;
+}
+function renderCharNotes() {
+  const grid = $('charNotesGrid'); if (!grid) return;
+  const f = (collectionNoteFilter === 'haru' || collectionNoteFilter === 'kyodol') ? collectionNoteFilter : 'all';
+  document.querySelectorAll('[data-cnote]').forEach(b => {
+    const on = b.dataset.cnote === f;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const ids = CHAR_NOTE_ORDER.filter(id => f === 'all' || id === f);
+  grid.dataset.filter = f;
+  grid.innerHTML = ids.map(id => charNoteCardHtml(id)).join('');
+}
 function renderCollectionChars() {
   const box = $('collectionCharTabs'); if (!box) return;
   box.innerHTML = '';
@@ -6426,7 +6531,7 @@ function renderCollectionChars() {
     b.type = 'button';
     b.className = 'seg-tab' + (c.id === cur ? ' active' : '');
     b.textContent = `${c.name} 도감`;
-    b.onclick = () => { collectionCharId = c.id; renderCollection(); };
+    b.onclick = () => { collectionCharId = c.id; if (collectionTab === 'notes') collectionNoteFilter = c.id; renderCollection(); };
     box.appendChild(b);
   });
 }
@@ -6436,9 +6541,11 @@ function renderCollection() {
   $('ctabEndings').style.display = collectionTab === 'endings' ? 'block' : 'none';
   $('ctabCards').style.display = collectionTab === 'cards' ? 'block' : 'none';
   const ep = $('ctabEpilogue'); if (ep) ep.style.display = collectionTab === 'epilogue' ? 'block' : 'none';
+  const nt = $('ctabNotes'); if (nt) nt.style.display = collectionTab === 'notes' ? 'block' : 'none'; // v2.37 — 「인물 노트」 탭
   if (collectionTab === 'endings') renderEndings();
   else if (collectionTab === 'cards') renderCards();
   else if (collectionTab === 'epilogue') renderEpiloguePanel();
+  else if (collectionTab === 'notes') renderCharNotes(); // v2.37
 }
 
 /* v2.15 — 해금 전 엔딩 스포일러 차단: 해금 전에는 제목만 노출(핵심 단서 단어는 ??로 마스킹)하고
@@ -7257,6 +7364,11 @@ document.querySelectorAll('.main-subtab').forEach(b => b.addEventListener('click
 /* v2.15 — 고객센터 미니 탭 (스트리머 입점안내 ↔ 제보·게시판) */
 document.querySelectorAll('#supportTabs [data-stab]').forEach(b => b.addEventListener('click', () => { supportTab = b.dataset.stab === 'feedback' ? 'feedback' : 'entry'; renderSupport(); }));
 document.querySelectorAll('[data-ctab]').forEach(b => b.addEventListener('click', () => { collectionTab = b.dataset.ctab; renderCollection(); }));
+/* v2.37 — 도감 「인물 노트」 캐릭터 필터(전체 · 극야 · 쿄돌) — 순수 다시 그리기(저장·진행 무변경) */
+document.querySelectorAll('[data-cnote]').forEach(b => b.addEventListener('click', () => {
+  collectionNoteFilter = (b.dataset.cnote === 'haru' || b.dataset.cnote === 'kyodol') ? b.dataset.cnote : 'all';
+  renderCharNotes();
+}));
 
 $('entrySubmitBtn').onclick = () => {
   if (!uid) { toast('연결 중이에요. 잠시 후 다시 시도해 주세요.'); return; }

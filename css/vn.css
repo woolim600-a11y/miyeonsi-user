@@ -2379,3 +2379,95 @@ html[data-vn-dlg="light"] .next-scene-preview .nsp-mark { color: #a06e1c; }
   .log-summary-toggle { transition: none; }
   .log-summary { animation: none; }
 }
+
+/* ============================================================
+   v2.37 — ① 「나레이션 라벨」
+   일반 나레이터 서술 줄(.dialogue.is-narrator.is-narr-label)의 빈 #speakerName 자리에
+   루트 고정 소형 대문자 라벨(예: 극야 NIGHT BROADCAST / 쿄돌 AUTUMN LIBRARY).
+   캐릭터 이름표·주인공 호칭(.is-mine)·연출 지문(.is-dir)·컷·한 단어 컷·말풍선과 배타.
+   낮은 톤의 작은 다크 글래스 알약 · pointer-events none · 모바일 390px 넘침 없음.
+   ============================================================ */
+.dialogue.is-narrator.is-narr-label .speaker {
+  display: inline-flex; align-items: center;
+  left: 16px; top: -10px; height: 20px; padding: 0 9px 0 10px;
+  border-radius: 999px;
+  background: rgba(10, 18, 36, .82);
+  border: 1px solid rgba(168, 192, 226, .32);
+  color: rgba(206, 220, 242, .82);
+  font-family: "Pretendard", "Noto Sans KR", sans-serif;
+  font-size: calc(9.5px * var(--vn-font-scale, 1));
+  font-weight: 800; letter-spacing: .16em; line-height: 1;
+  text-transform: uppercase; white-space: nowrap;
+  max-width: calc(100% - 36px); overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .22);
+  pointer-events: none; z-index: 2;
+}
+.vn-stage.char-haru .dialogue.is-narrator.is-narr-label .speaker { border-color: rgba(143, 190, 255, .36); color: rgba(200, 220, 250, .86); }
+.vn-stage.char-kyodol .dialogue.is-narrator.is-narr-label .speaker { border-color: rgba(232, 182, 88, .4); color: rgba(244, 224, 184, .88); }
+html[data-vn-dlg="light"] .vn-stage .dialogue.is-narrator.is-narr-label .speaker { background: rgba(255, 255, 255, .84); border-color: rgba(74, 91, 118, .28); color: #4a5b76; box-shadow: 0 3px 8px rgba(37, 125, 192, .12); }
+#stageBox.memory-scene .dialogue.is-narrator.is-narr-label .speaker { background: rgba(255, 246, 228, .88); border-color: rgba(122, 84, 44, .36); color: #5a4024; }
+@media (max-width: 480px) {
+  .dialogue.is-narrator.is-narr-label .speaker { left: 12px; top: -9px; height: 18px; padding: 0 7px 0 8px; font-size: calc(8.5px * var(--vn-font-scale, 1)); letter-spacing: .13em; max-width: calc(100% - 28px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialogue.is-narrator.is-narr-label .speaker { transition: none; }
+}
+
+/* ============================================================
+   v2.37 — ② 도감 「인물 노트」 탭 (텍스트 전용 · 읽기 전용 카드 · 캐릭터 필터)
+   ============================================================ */
+.cnote-filter { display: flex; gap: 6px; margin: 10px 0 12px; flex-wrap: wrap; }
+.cnote-fbtn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 13px;
+  border-radius: 999px; border: 1px solid rgba(92, 184, 245, .28); background: #f2f8ff; color: var(--sky-deep);
+  font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+}
+.cnote-fbtn:hover, .cnote-fbtn:focus-visible { border-color: rgba(92, 184, 245, .6); }
+.cnote-fbtn.active { background: linear-gradient(135deg, #4fa9e8, #8fc9f5); color: #fff; border-color: transparent; box-shadow: 0 4px 10px rgba(37, 125, 192, .22); }
+.cnote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.cnote-card {
+  min-width: 0; border-radius: 20px; padding: 16px 16px 14px; background: #fff;
+  border: 1.5px solid rgba(92, 184, 245, .24); display: flex; flex-direction: column; gap: 10px;
+}
+.cnote-card.cnote-autumn { border-color: rgba(214, 150, 46, .34); }
+.cnote-head { display: flex; align-items: flex-start; gap: 10px; }
+.cnote-ic { flex: 0 0 auto; font-size: 26px; line-height: 1; }
+.cnote-id { flex: 1; min-width: 0; }
+.cnote-kicker { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .16em; color: var(--sky-deep); }
+.cnote-autumn .cnote-kicker { color: #a06e1c; }
+.cnote-name { margin: 2px 0 0; font-family: "Jua", "Pretendard", sans-serif; font-size: 20px; line-height: 1.2; color: var(--ink); }
+.cnote-role { margin: 3px 0 0; font-size: 11.5px; font-weight: 700; color: var(--ink-soft); word-break: keep-all; }
+.cnote-mbti { flex: 0 0 auto; padding: 3px 9px; border-radius: 999px; background: #e3f3ff; color: var(--sky-deep); font-size: 10.5px; font-weight: 800; }
+.cnote-autumn .cnote-mbti { background: #fff3d9; color: #8c6400; }
+.cnote-route { margin: 0; font-size: 12px; font-weight: 800; color: var(--pink-deep); word-break: keep-all; }
+.cnote-route span { font-weight: 700; color: var(--ink-soft); }
+.cnote-summary { margin: 0; font-size: 12.8px; line-height: 1.62; color: var(--ink); word-break: keep-all; }
+.cnote-facts { margin: 0; display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; border-radius: 14px; background: #f4f8fd; }
+.cnote-autumn .cnote-facts { background: #fbf7ee; }
+.cnote-facts .cn-row { display: flex; gap: 8px; align-items: baseline; }
+.cnote-facts dt { flex: 0 0 44px; font-size: 10.5px; font-weight: 800; color: var(--sky-deep); }
+.cnote-autumn .cnote-facts dt { color: #a06e1c; }
+.cnote-facts dd { margin: 0; flex: 1; min-width: 0; font-size: 12px; font-weight: 700; line-height: 1.5; color: var(--ink); word-break: keep-all; }
+.cnote-sec h5 { margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--ink-soft); }
+.cnote-sec ul { margin: 0; padding-left: 15px; display: flex; flex-direction: column; gap: 3px; }
+.cnote-sec li { font-size: 12px; line-height: 1.55; color: var(--ink); word-break: keep-all; }
+.cnote-sec li::marker { color: #8fbbe0; }
+.cnote-autumn .cnote-sec li::marker { color: #d6a94c; }
+.cnote-quote { margin: 0; padding: 9px 12px; border-left: 3px solid rgba(244, 134, 176, .6); border-radius: 0 12px 12px 0; background: #fff6fa; font-size: 12px; font-weight: 700; line-height: 1.55; color: var(--pink-deep); word-break: keep-all; }
+.cnote-autumn .cnote-quote { border-left-color: rgba(214, 150, 46, .65); background: #fdf8ec; color: #8a5a12; }
+.cnote-status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 9px; border-top: 1px dashed rgba(120, 145, 180, .32); font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+.cnote-status span { padding: 2px 7px; border-radius: 999px; background: #eef4fb; color: var(--sky-deep); font-size: 10px; font-weight: 800; }
+.cnote-status b { color: var(--ink); font-weight: 800; }
+@media (max-width: 480px) {
+  #viewCollection .seg-tabs { gap: 4px; padding: 3px; }
+  #viewCollection .seg-tabs .seg-tab { font-size: 12px; padding: 0 3px; }
+  .cnote-filter { gap: 5px; margin: 8px 0 10px; }
+  .cnote-fbtn { min-height: 32px; padding: 0 11px; font-size: 11.5px; }
+  .cnote-grid { grid-template-columns: 1fr; gap: 10px; }
+  .cnote-card { padding: 14px 13px 12px; border-radius: 18px; }
+  .cnote-name { font-size: 18px; }
+  .cnote-facts dt { flex-basis: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cnote-fbtn { transition: none; }
+}
