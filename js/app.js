@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_37";
-import { HARU_STORY } from "./story-haru.js?v=v2_37";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_37";
-import { vnAudio } from "./audio.js?v=v2_37";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_37";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_37";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_37";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_37";
+} from "./defaults.js?v=v2_38";
+import { HARU_STORY } from "./story-haru.js?v=v2_38";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_38";
+import { vnAudio } from "./audio.js?v=v2_38";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_38";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_38";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_38";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_38";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -1744,6 +1744,7 @@ let noteDeduct = null;
 let noteReact = null;
 let noteReactTarget = null;
 let noteTab = 'deduce'; // v2.6 — 관찰 노트 미니 탭: 'deduce'(🔎 추리) | 'glossary'(📖 용어집)
+let noteFocusGot = false; // v2.38 — 증거 카드 그리드 「획득 단서 강조」 보기 토글(메모리 전용 · 저장값 무변경)
 function noteGlossaryOf(cid) {
   const g = GLOSSARY && GLOSSARY[cid];
   return (g && Array.isArray(g.terms)) ? g : { title: '', sub: '', terms: [] };
@@ -1828,11 +1829,17 @@ function renderNoteBook() {
     const d = DEDUCTIONS[t];
     const st = noteStateOf(p, t);
     const ids = [1, 2, 3].map(n => `${t}-${n}`);
-    const rows = ids.map(id => {
+    const rows = ids.map((id, idx) => {
       const has = hasClue(p, id);
       const label = cat[id] ? cat[id].label : '관찰 단서';
       const via = cat[id] && cat[id].via === 'choice' ? '직접 관찰' : '씬 관찰';
-      return `<li class="note-clue ${has ? 'got' : 'missing'}"><span class="nc-ic">${has ? '●' : '○'}</span><span class="nc-txt">${has ? esc(label) : '아직 발견하지 못한 단서'}</span>${has ? `<span class="nc-via">${esc(via)}</span>` : ''}</li>`;
+      /* v2.38 — 「증거 카드 그리드」 (34회차 아사 『The Fifth Person』 이식): 평문 줄 목록 → 텍스트 전용 증거 카드(이미지 0).
+         획득: 강조 테두리 · ● · 단서 라벨 · 획득 경로 요약 / 미획득: 흐린 잠금 카드 ○ · 미발견. 읽기 전용 표시만 바뀐다. */
+      return `<li class="note-clue evidence-card ${has ? 'got' : 'missing'}" data-clue-id="${esc(id)}"${has ? '' : ' title="아직 발견하지 못한 단서"'}>
+        <span class="ec-top"><span class="nc-ic" aria-hidden="true">${has ? '●' : '○'}</span><span class="ec-tag">증거 ${String(idx + 1).padStart(2, '0')}</span></span>
+        <span class="nc-txt">${has ? esc(label) : '미발견'}</span>
+        ${has ? `<span class="nc-via">${esc(via)}</span>` : ''}
+      </li>`;
     }).join('');
     const confirmed = deduced(cid, t)
       ? `<div class="note-confirmed">📌 ${esc(TARGET_CONFIRMED[t] || '')}</div>`
@@ -1854,7 +1861,7 @@ function renderNoteBook() {
         <span class="note-badge nb-${st.key}">${esc(st.label)}</span>
       </div>
       <div class="note-sub">${esc(TARGET_NOTE[t] || '')} · 단서 ${st.n}/3</div>
-      <ul class="note-clues">${rows}</ul>
+      <ul class="note-clues" aria-label="관찰 단서 증거 카드">${rows}</ul>
       ${confirmed}
       ${reactLine}
       ${action}
@@ -1867,7 +1874,14 @@ function renderNoteBook() {
       <div class="note-memo-title">🗒 관찰 메모 (추리가 아닌 기록)</div>
       ${memoIds.length ? `<ul>${memoIds.map(id => `<li>${esc(MEMO_CLUES[id] || id)}</li>`).join('')}</ul>` : '<p class="muted">아직 기록된 메모가 없어요. 씬에서 본 것을 지나치지 않으면 자동으로 남아요.</p>'}
     </div>`;
-  body.innerHTML = head + `<div class="note-cards">${cards}</div>` + memoBlock;
+  body.innerHTML = head + `<div class="note-evidence-bar"><span class="note-evidence-label">🧾 증거 카드 그리드</span><button class="note-focus-btn${noteFocusGot ? ' active' : ''}" id="noteFocusBtn" type="button" aria-pressed="${noteFocusGot ? 'true' : 'false'}">● 획득 단서 강조</button></div>` + `<div class="note-cards${noteFocusGot ? ' focus-got' : ''}">${cards}</div>` + memoBlock;
+  const nfb = $('noteFocusBtn');
+  if (nfb) nfb.onclick = () => {
+    noteFocusGot = !noteFocusGot; // v2.38 — 선택형 단서 강조 하이라이트 토글(보기 전용 · 저장값 무변경)
+    const nc = body.querySelector('.note-cards'); if (nc) nc.classList.toggle('focus-got', noteFocusGot);
+    nfb.classList.toggle('active', noteFocusGot);
+    nfb.setAttribute('aria-pressed', noteFocusGot ? 'true' : 'false');
+  };
   body.querySelectorAll('[data-deduce]').forEach(btn => {
     btn.onclick = () => { noteDeduct = btn.dataset.deduce; noteReact = null; noteReactTarget = null; renderNoteBook(); };
   });
@@ -3516,6 +3530,94 @@ function floatAff(delta) {
   }
 }
 
+/* ---------- v2.38 — 「신뢰 한 줄 토스트」 (35회차 · 아사 34차 『The Fifth Person』 $0 이식) ----------
+   선택지·추리 등으로 호감도 변화(aff diff ≠ 0)가 생긴 순간, 기존 하트 팝(#affFloatLayer .aff-float)과
+   겹치지 않는 상단 우측 보조 자리(HUD 아래 · aff-float 아래)에 인물 이름이 들어간 한 줄 문장을
+   약 1.6초 띄우고 부드럽게 지운다(#trustLineToast · pointer-events:none · role=status).
+   예: ✦ 극야와의 거리가 한 걸음 가까워졌어요 (+6) / ⋯ 쿄돌과의 거리가 조금 멀어졌어요 (-12)
+   숫자·호감도 계산·저장은 기존 applyAff 그대로 두고, 실제로 반영된 diff만 읽어 문구로 보여 준다.
+   prefers-reduced-motion에서는 전환(슬라이드·페이드) 없이 표시 후 즉시 정리한다. */
+const TRUST_LINE_TOAST_MS = 1600;
+let trustLineTimer = null, trustLineFadeTimer = null;
+function trustLineParticle(name) {
+  const s = String(name || '').trim();
+  if (!s) return '과';
+  const code = s.charCodeAt(s.length - 1);
+  if (code < 0xAC00 || code > 0xD7A3) return '과';
+  return ((code - 0xAC00) % 28) ? '과' : '와';
+}
+function trustLineBodyOf(cid, delta) {
+  const n = Number(delta) || 0;
+  if (!n) return '';
+  const c = getChar(cid || activeCharId);
+  const name = (c && c.name) ? String(c.name) : '';
+  const who = name ? `${name}${trustLineParticle(name)}의 거리` : '우리 사이의 거리';
+  const sign = n > 0 ? `+${n}` : `${n}`;
+  return n > 0 ? `${who}가 한 걸음 가까워졌어요 (${sign})` : `${who}가 조금 멀어졌어요 (${sign})`;
+}
+function prefersReducedMotion() {
+  try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+}
+function hideTrustLineToast() {
+  clearTimeout(trustLineTimer); clearTimeout(trustLineFadeTimer);
+  trustLineTimer = null; trustLineFadeTimer = null;
+  const el = $('trustLineToast'); if (!el) return;
+  el.classList.remove('show', 'up', 'down');
+  el.hidden = true;
+  el.textContent = '';
+}
+/* 상단 우측 보조 자리 — HUD 아래 · 하트 팝(aff-float) 아래에서 시작해, 가로로 겹치는 상단 요소가 있으면 그 아래로 내린다 */
+function positionTrustLineToast(el) {
+  const stage = $('stageBox'); if (!stage || !el) return;
+  const sr = stage.getBoundingClientRect();
+  const hud = stage.querySelector('.vn-hud');
+  let top = hud ? Math.round(hud.getBoundingClientRect().bottom - sr.top + 8) : 66;
+  const chip = $('affinityFill')?.closest('.aff-chip');
+  if (chip) {
+    const cr = chip.getBoundingClientRect();
+    const belowFloat = Math.round(cr.bottom - sr.top + 4 + 28 + 6); // aff-float(top=chip.bottom+4 · height 28) + 6
+    if (belowFloat > top) top = belowFloat;
+  }
+  el.style.top = `${Math.max(56, top)}px`;
+  const me = el.getBoundingClientRect();
+  const avoid = ['hiddenNotice', 'clueGainToast', 'scenePlaceStamp', 'soundCaption', 'memoryStamp'].map(id => $(id)).filter(Boolean);
+  const crystal = document.querySelector('#choiceCrystalLayer .choice-crystal');
+  if (crystal) avoid.push(crystal); // 선택 직후 우상단 「좋은 선택」 배지
+  avoid.forEach(o => {
+    if (o.hidden) return;
+    const cs = getComputedStyle(o);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    const r = o.getBoundingClientRect();
+    if (r.height <= 0 || r.width <= 0) return;
+    if (r.right <= me.left || r.left >= me.right) return; // 가로로 겹치지 않으면 그대로 둔다
+    // 세로 기준은 전환(translateY)을 무시한 레이아웃 박스로 잡아, 페이드·슬라이드 중에도 최종 위치가 겹치지 않게 한다
+    const below = Math.round(o.offsetTop + o.offsetHeight + 8);
+    if (below > top) top = below;
+  });
+  el.style.top = `${Math.max(56, top)}px`;
+}
+function showTrustLineToast(delta, cid) {
+  const n = Number(delta) || 0;
+  if (!n) return;
+  const el = $('trustLineToast'); if (!el) return;
+  if (currentView !== 'play' || vnUiHidden) return;
+  const body = trustLineBodyOf(cid, n);
+  if (!body) return;
+  el.innerHTML = `<span class="tlt-ic" aria-hidden="true">${n > 0 ? '✦' : '⋯'}</span> <span class="tlt-text">${esc(body)}</span>`;
+  el.classList.remove('up', 'down');
+  el.classList.add(n > 0 ? 'up' : 'down');
+  el.hidden = false;
+  positionTrustLineToast(el);
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(trustLineTimer); clearTimeout(trustLineFadeTimer);
+  trustLineTimer = setTimeout(() => {
+    trustLineTimer = null;
+    el.classList.remove('show');
+    if (prefersReducedMotion()) { hideTrustLineToast(); return; } // v2.38 — reduced-motion: 페이드 없이 즉시 정리
+    trustLineFadeTimer = setTimeout(() => { trustLineFadeTimer = null; el.hidden = true; el.textContent = ''; }, 300);
+  }, TRUST_LINE_TOAST_MS);
+}
+
 /* ---------- MBTI 상성 · 호감도 ---------- */
 /* ---------- v2.10 호감도 20단위 5단계 온도차 대사 시스템 ----------
    구간: 0~19 경계(Lv.1) · 20~39 낯섦(Lv.2) · 40~59 호기심(Lv.3) · 60~79 친근(Lv.4) · 80~100 설렘(Lv.5)
@@ -3574,10 +3676,13 @@ function applyAff(p, delta) {
     else if (compat.diff === '어려움') d = Math.round(d * 0.8);
   }
   const prevTier = getAffectionTier(p.aff);
+  const prevAff = Math.max(0, Math.min(100, Number(p.aff) || 0));
   p.aff = Math.max(0, Math.min(100, (Number(p.aff) || 0) + d));
+  const applied = p.aff - prevAff; // v2.38 — 실제로 반영된 호감도 diff(상한 100·하한 0 반영) — 신뢰 한 줄 토스트 문구용
   const nextTier = getAffectionTier(p.aff);
   if (d !== 0) {
     floatAff(d);
+    if (applied !== 0) showTrustLineToast(applied, activeCharId); // v2.38 — 신뢰 한 줄 토스트(기존 계산·저장 로직 무변경)
     if (d > 0) { vnAudio.playSfx('affup'); captionSfx('affup'); } // v2.25 — 사운드 캡션
   }
   // v2.12 — 호감도가 20단위 5단계 구간을 넘나들면 온도 전환 배너로 알려 준다
@@ -6404,6 +6509,7 @@ function resetVnTransient() {
   hideSceneTransition(); // v2.18 — 화면 이탈·불러오기·초기화 시 장면 전환 카드도 정리
   hideChapterTitleCard(); // v2.31 — 화면 이탈·불러오기·초기화 시 챕터 타이틀 카드 정리
   hideClueGainToast(); // v2.31 — 화면 이탈·불러오기·초기화 시 단서 획득 토스트 정리
+  hideTrustLineToast(); // v2.38 — 화면 이탈·불러오기·초기화·캐릭터 전환 시 신뢰 한 줄 토스트 정리
   hideScenePlaceStamp(); // v2.32 — 화면 이탈·불러오기·초기화 시 장면 시간·장소 스탬프 정리
   hideChoiceHook(); // v2.32 — 화면 이탈·불러오기·초기화 시 선택지 속마음 훅 정리
   hideRecheck(); // v2.33 — 화면 이탈·불러오기·초기화 시 다시 살펴보기 정리
@@ -7234,7 +7340,7 @@ $('setPlayerName')?.addEventListener('blur', (e) => applyPlayerNameField(e.targe
 $('setPlayerName')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyPlayerNameField(e.target, false); e.target.blur(); } });
 $('setResetBtn')?.addEventListener('click', () => { vnSettings = { ...VN_SETTINGS_DEFAULT }; onVnSettingsChanged(); const pnReset = $('setPlayerName'); if (pnReset) pnReset.value = ''; refreshPlayerSpeakerLabel(); toast('설정을 기본값으로 되돌렸어요.'); }); // v2.35 — 기본값 되돌리기는 호칭 입력칸도 비운다
 $('saveImportFile')?.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; try { e.target.value = ''; } catch {} handleSaveImportFile(f); });
-$('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); clearImmersionIdle(); }; // v2.30 — HIDE 중엔 몰입 모드 정지
+$('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); hideTrustLineToast(); pauseChoiceTimer(); clearImmersionIdle(); }; // v2.30 — HIDE 중엔 몰입 모드 정지 · v2.38 신뢰 토스트 정리
 $('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); resumeChoiceTimer(); scheduleImmersionIdle(); };
 /* v2.30 — 몰입 모드 입력 감지: 터치·마우스 이동·클릭·키·휠이 들어오면 즉시 복귀(옅어지기 전이면 3초 타이머 재시작) */
 ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel', 'touchstart'].forEach((ev) => {

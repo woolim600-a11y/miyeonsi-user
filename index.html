@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_37">
+<link rel="stylesheet" href="css/vn.css?v=v2_38">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -727,6 +727,8 @@
       <div class="memory-stamp" id="memoryStamp" aria-hidden="true" hidden></div>
       <!-- v2.31 — 단서 획득 토스트: 단서를 얻는 순간 상단 중상단에 다크+골드 글래스 1줄(🔍 단서 획득 · 라벨 n/전체) -->
       <div class="clue-gain-toast" id="clueGainToast" role="status" aria-live="polite" hidden></div>
+      <!-- v2.38 — 신뢰 한 줄 토스트: 호감도 변화(±) 때 상단 우측 보조 자리에 인물 이름이 들어간 한 줄 문장을 약 1.6초 표시(하트 팝과 비겹침 · pointer-events none · 장식 레이어) -->
+      <div class="trust-line-toast" id="trustLineToast" role="status" aria-live="polite" hidden></div>
       <!-- v2.32 — 장면 시간·장소 스탬프 한 줄(29회차 · 『Nine years』 이식): 새 장면 진입 때 무대 상단 안전 영역에 은은하게 약 2초(◇ 요일 · 장소 · 시간대 · pointer-events none · 장식 레이어 aria-hidden) -->
       <div class="scene-place-stamp" id="scenePlaceStamp" aria-hidden="true" hidden></div>
 
@@ -1344,7 +1346,7 @@
     } catch (e) {}
   })();
 </script>
-<script type="module" src="js/audio.js?v=v2_37"></script>
-<script type="module" src="js/app.js?v=v2_37"></script>
+<script type="module" src="js/audio.js?v=v2_38"></script>
+<script type="module" src="js/app.js?v=v2_38"></script>
 </body>
 </html>

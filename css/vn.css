@@ -1128,12 +1128,63 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .note-badge.nb-done { background: linear-gradient(135deg,#8fd0ff,#ff9ac4); color: #202a3a; }
 .note-badge.nb-ready { background: rgba(255,199,120,.22); color: #ffd79a; }
 .note-sub { font-size: 11px; font-weight: 700; color: #9fb3d1; }
-.note-clues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.note-clue { display: flex; align-items: center; gap: 6px; font-size: 12.2px; line-height: 1.45; color: #dce8f7; word-break: keep-all; }
-.note-clue .nc-ic { font-size: 9px; color: #7f93ad; }
-.note-clue.got .nc-ic { color: #8fd0ff; }
-.note-clue.missing .nc-txt { color: #7f8ea4; font-style: italic; }
-.note-clue .nc-via { margin-left: auto; font-size: 9.5px; font-weight: 800; color: #9fb3d1; white-space: nowrap; }
+.note-clues {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+/* v2.38 — 「증거 카드 그리드」 (35회차 · 아사 34차 『The Fifth Person』 $0 이식)
+   관찰 노트 대상 카드의 단서 3칸을 평문 줄 목록에서 텍스트 전용 증거 카드 그리드(반응형 2~3열 · 이미지 0)로 업그레이드.
+   획득: 강조 테두리 · ● 라벨 · 획득 경로 요약 / 미획득: 흐린 잠금 카드 ○ 미발견.
+   추리 보기·정답 판정·감점/가점·localStorage 구조는 무변경 — 표시(읽기 전용)만 바꾼다. */
+.note-evidence-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.note-evidence-label { font-size: 11.5px; font-weight: 800; letter-spacing: .02em; color: #cfe0f8; }
+.note-focus-btn {
+  flex: 0 0 auto; height: 26px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #cfe0f8;
+  font-family: inherit; font-size: 10.5px; font-weight: 800; letter-spacing: .01em; cursor: pointer; white-space: nowrap;
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.note-focus-btn:hover { background: rgba(255,255,255,.12); }
+.note-focus-btn.active { border-color: rgba(255,214,150,.72); background: rgba(255,200,120,.18); color: #ffe6b0; }
+.note-clue.evidence-card {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+  min-width: 0; min-height: 64px; padding: 8px 9px 7px; border-radius: 11px;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12);
+  font-size: 11.6px; line-height: 1.4; color: #dce8f7; word-break: keep-all;
+  transition: opacity .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.note-clue.evidence-card .ec-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.note-clue.evidence-card .ec-tag { font-size: 8.5px; font-weight: 800; letter-spacing: .08em; color: #7f93ad; white-space: nowrap; }
+.note-clue.evidence-card .nc-ic { font-size: 10px; line-height: 1; color: #7f93ad; }
+.note-clue.evidence-card .nc-txt { display: block; font-weight: 700; color: #eaf3ff; overflow-wrap: anywhere; }
+.note-clue.evidence-card .nc-via {
+  margin-top: auto; align-self: flex-start; padding: 1px 7px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; white-space: nowrap;
+  background: rgba(143,208,255,.16); border: 1px solid rgba(143,208,255,.4); color: #c8e8ff;
+}
+.note-clue.evidence-card.got {
+  background: linear-gradient(150deg, rgba(143,208,255,.17), rgba(255,154,196,.1));
+  border-color: rgba(143,208,255,.66);
+  box-shadow: inset 0 0 0 1px rgba(143,208,255,.16), 0 4px 12px rgba(0,0,0,.18);
+}
+.note-clue.evidence-card.got .nc-ic { color: #8fd0ff; }
+.note-clue.evidence-card.got .ec-tag { color: #a9d6fb; }
+.note-clue.evidence-card.missing {
+  background: rgba(255,255,255,.02); border: 1px dashed rgba(255,255,255,.18);
+}
+.note-clue.evidence-card.missing .nc-ic { color: #6c7c94; }
+.note-clue.evidence-card.missing .ec-tag { color: #63738c; }
+.note-clue.evidence-card.missing .nc-txt { color: #7f8ea4; font-style: italic; font-weight: 600; }
+/* 선택형 「획득 단서 강조」 토글 — 미획득 카드는 한층 흐리게, 획득 카드는 금빛 테두리로 강조(보기 전용) */
+.note-cards.focus-got .note-clue.evidence-card.missing { opacity: .34; }
+.note-cards.focus-got .note-clue.evidence-card.got { border-color: rgba(255,214,150,.78); box-shadow: 0 0 0 1px rgba(255,214,150,.22), 0 0 14px rgba(255,180,110,.2); }
+@media (max-width: 520px) {
+  .note-clues { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .note-clue.evidence-card { padding: 7px 8px 6px; font-size: 11px; }
+  .note-evidence-bar { margin-bottom: 6px; }
+}
+@media (max-width: 340px) { .note-clues { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .note-clue.evidence-card, .note-focus-btn { transition: none; } }
 .note-confirmed { font-size: 11.5px; font-weight: 800; color: #ffc0dc; background: rgba(244,134,176,.14); border-radius: 10px; padding: 6px 9px; }
 .note-deduce { align-self: flex-start; }
 .note-quiz { background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -2070,6 +2121,39 @@ html[data-vn-dlg="light"] .vn-stage #dialogueBox.is-bubble .line-text { color: r
 }
 @media (prefers-reduced-motion: reduce) {
   .clue-gain-toast { transition: none; transform: translateX(-50%); }
+}
+
+/* ---------- v2.38 — 「신뢰 한 줄 토스트」 (35회차 · 아사 34차 『The Fifth Person』 $0 이식) ----------
+   호감도 변화(aff diff ≠ 0)가 생긴 순간, 하트 팝(.aff-float · 호감도 칩 아래)과 겹치지 않는
+   상단 우측 보조 자리에 인물 이름이 들어간 한 줄을 약 1.6초 띄우고 부드럽게 지운다.
+   pointer-events:none · reduced-motion은 전환 없이 표시 후 즉시 정리 · HIDE(.ui-hidden)면 사라진다. */
+.trust-line-toast {
+  position: absolute; right: 14px; top: 78px; z-index: 9;
+  max-width: min(calc(100vw - 28px), 440px); height: 32px; padding: 0 13px;
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+  background: linear-gradient(135deg, rgba(14,22,40,.9), rgba(24,28,44,.84));
+  border: 1px solid rgba(143,208,255,.55);
+  box-shadow: 0 10px 24px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.1), 0 0 16px rgba(120,190,255,.16);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  color: #e6f1ff; font-size: 12px; font-weight: 800; letter-spacing: .01em; line-height: 1;
+  opacity: 0; transform: translateY(-6px); pointer-events: none;
+  transition: opacity .28s ease, transform .28s cubic-bezier(.22,.8,.36,1);
+  overflow: hidden;
+}
+.trust-line-toast[hidden] { display: none; }
+.trust-line-toast.show { opacity: 1; transform: translateY(0); }
+.trust-line-toast.up { border-color: rgba(255,170,210,.58); color: #ffe6f0; box-shadow: 0 10px 24px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.1), 0 0 16px rgba(255,130,180,.2); }
+.trust-line-toast.down { border-color: rgba(143,208,255,.58); color: #dbe9ff; }
+.trust-line-toast .tlt-ic { flex: 0 0 auto; font-size: 11px; line-height: 1; opacity: .9; }
+.trust-line-toast.up .tlt-ic { color: #ffc4dc; }
+.trust-line-toast.down .tlt-ic { color: #9fd4ff; }
+.trust-line-toast .tlt-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vn-stage.ui-hidden .trust-line-toast { opacity: 0; pointer-events: none; }
+@media (max-width: 480px) {
+  .trust-line-toast { right: 10px; height: 30px; padding: 0 11px; gap: 5px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trust-line-toast, .trust-line-toast.show { transition: none; transform: none; }
 }
 
 @media (max-width: 480px) {
