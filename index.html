@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_34">
+<link rel="stylesheet" href="css/vn.css?v=v2_35">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -600,6 +600,8 @@
     <section class="hero hero-cinema">
       <img class="hero-bg" id="heroBg" src="assets/bg-campus.webp?v=v2_29" width="756" height="1344" fetchpriority="high" decoding="async" alt="하늘색과 연분홍 스튜디오 배경">
       <img class="hero-char" id="heroChar" src="assets/dj-haru-secret.webp?v=geukya7" width="1086" height="1448" fetchpriority="high" decoding="async" alt="극야">
+      <!-- v2.35 「타이틀 리액트」 — 클리어 기록(meta.endings)에 반응하는 히어로 상태 배지(텍스트·CSS만 · 새 이미지 0 · 0/17이면 숨김) -->
+      <span class="hero-title-react" id="homeTitleReact" hidden></span>
       <div class="hero-in">
         <span class="hero-eyebrow">서사 v2 · 두 개의 루트 · 관점 전환 비주얼 노벨</span>
         <h1 id="heroTitle">팔레트 : 미연시</h1>
@@ -904,6 +906,12 @@
           <button class="vn-icon-btn" id="vnSettingsClose" type="button" aria-label="닫기">✕</button>
         </div>
         <div class="settings-body">
+          <!-- v2.35 「티켓 한 장」 — 주인공 호칭 1칸(대사창 화자명 라벨에만 적용 · 비우면 기본 '나') -->
+          <section class="set-group">
+            <label class="set-label" for="setPlayerName">🎫 주인공 호칭</label>
+            <input type="text" class="set-text" id="setPlayerName" maxlength="8" placeholder="예: 나" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="setPlayerNameHint">
+            <div class="set-hint" id="setPlayerNameHint">미입력 시 기본 '나'로 표시돼요. 대사창의 주인공 이름표에만 쓰여요.</div>
+          </section>
           <section class="set-group">
             <span class="set-label">글자 크기</span>
             <div class="set-seg" id="setFontSize" role="group" aria-label="글자 크기">
@@ -1317,7 +1325,7 @@
     } catch (e) {}
   })();
 </script>
-<script type="module" src="js/audio.js?v=v2_29"></script>
-<script type="module" src="js/app.js?v=v2_34"></script>
+<script type="module" src="js/audio.js?v=v2_35"></script>
+<script type="module" src="js/app.js?v=v2_35"></script>
 </body>
 </html>

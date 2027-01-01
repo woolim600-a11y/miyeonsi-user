@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_34";
-import { HARU_STORY } from "./story-haru.js?v=v2_34";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_34";
-import { vnAudio } from "./audio.js?v=v2_34";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_34";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_34";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_34";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_34";
+} from "./defaults.js?v=v2_35";
+import { HARU_STORY } from "./story-haru.js?v=v2_35";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_35";
+import { vnAudio } from "./audio.js?v=v2_35";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_35";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_35";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_35";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_35";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -1362,12 +1362,56 @@ function closePovReader() {
    4회차 — 통합 설정(⚙) · 관계·상태 대시보드(📊) · 프롤로그 스킵(⏭) · 세이브 JSON · 엔딩 카드(📸)
    ============================================================ */
 
+/* ============================================================
+   v2.35 — 「티켓 한 장」 주인공 호칭 (⚙ 설정 1칸 · 기본 '나')
+   - 대사창의 주인공 화자명 라벨에만 적용한다(본문 문장·LOG·관찰 노트는 건드리지 않음).
+   - 저장은 localStorage.miyeonsi_settings_v1.playerName · 표시는 항상 textContent(HTML 해석 없음).
+   - 특수 제어문자·HTML 태그·금지 문자열 제거 · 최대 8자(코드 포인트) · 비면 '나' 폴백.
+   ============================================================ */
+const PLAYER_NAME_DEFAULT = '나';
+const PLAYER_NAME_MAX = 8;
+/* 쓸 수 없는 금지 문자열은 코드 포인트로 보관한다(배포 파일에 원문 표기 0) — 소문자로 대조 */
+const PLAYER_NAME_BLOCK = [
+  [0xC815, 0xC6B0, 0xB9BC],
+  [0xB9C8, 0xC2A4, 0xD130, 0xB2D8],
+  [0xC2A4, 0xD47C],
+  [0x53, 0x70, 0x6F, 0x6F, 0x6E],
+  [0x70, 0x6F, 0x6C, 0x61, 0x72, 0x5F, 0x6E, 0x69, 0x67, 0x68, 0x74],
+  [0x45, 0x44, 0x49, 0x54]
+].map(a => String.fromCharCode.apply(null, a).toLowerCase());
+function sanitizePlayerName(raw) {
+  let s = String(raw == null ? '' : raw);
+  // 제어문자 · 방향 제어 · 제로폭 문자 제거
+  s = s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '');
+  // script·style 블록은 내용째 제거하고, HTML 태그·꺾쇠는 중첩까지 반복 제거
+  s = s.replace(/<\s*(script|style)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
+  for (let i = 0; i < 8; i++) { const prev = s; s = s.replace(/<[^>]*>/g, '').replace(/[<>]/g, ''); if (s === prev) break; }
+  s = s.replace(/\s+/g, ' ').trim();
+  // 금지 문자열 제거(대소문자 무시 · 겹쳐 있어도 반복)
+  for (let k = 0; k < 8; k++) {
+    const low = s.toLowerCase(); let hit = false;
+    for (const w of PLAYER_NAME_BLOCK) { const at = w ? low.indexOf(w) : -1; if (at >= 0) { s = s.slice(0, at) + s.slice(at + w.length); hit = true; break; } }
+    if (!hit) break;
+  }
+  s = Array.from(s).slice(0, PLAYER_NAME_MAX).join('').replace(/\s+/g, ' ').trim();
+  return s;
+}
+function playerNameDisplay() { return sanitizePlayerName(vnSettings.playerName) || PLAYER_NAME_DEFAULT; }
+/* 설정에서 호칭이 바뀌면 지금 대사창의 주인공 이름표만 즉시 바꾼다(타이핑·진행 상태는 그대로) */
+function refreshPlayerSpeakerLabel() {
+  const el = $('speakerName'); if (!el) return;
+  if (el.dataset.who !== '나') return;
+  const dbox = $('dialogueBox');
+  el.textContent = (dbox && dbox.classList.contains('is-silence') ? '⏱ 침묵 · ' : '') + playerNameDisplay();
+}
+
 /* ---------- 통합 설정 (localStorage: miyeonsi_settings_v1) ---------- */
 const VN_SETTINGS_KEY = 'miyeonsi_settings_v1';
 const VN_FONT_SIZES = [100, 125, 150];
 const VN_SETTINGS_DEFAULT = {
   fontSize: 100, font: 'sans', dlgTheme: 'dark',
-  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false, choiceTimer: true, smartSkip: true, choiceCrystal: true
+  typingSpeed: 10, autoWait: 5, bgmVol: 80, sfxVol: 80, muted: false, choiceTimer: true, smartSkip: true, choiceCrystal: true,
+  playerName: '' // v2.35 「티켓 한 장」 주인공 호칭(빈 값 → '나')
 };
 let vnSettings = { ...VN_SETTINGS_DEFAULT };
 function vnClamp(v, lo, hi, dflt) { const n = Number(v); if (!Number.isFinite(n)) return dflt; return Math.max(lo, Math.min(hi, n)); }
@@ -1388,6 +1432,7 @@ function loadVnSettings() {
       if (typeof o.choiceTimer === 'boolean') out.choiceTimer = o.choiceTimer;
       if (typeof o.smartSkip === 'boolean') out.smartSkip = o.smartSkip;
       if (typeof o.choiceCrystal === 'boolean') out.choiceCrystal = o.choiceCrystal;
+      out.playerName = sanitizePlayerName(o.playerName); // v2.35 — 저장된 호칭도 다시 정리(태그·제어문자·금지 문자열 0)
     }
   } catch (e) { console.warn('[miyeonsi] settings load', e); }
   vnSettings = out;
@@ -1415,6 +1460,7 @@ function applyVnSettings() {
   try { vnAudio.setVolumes({ bgmVol: s.bgmVol, sfxVol: s.sfxVol, muted: s.muted }); } catch (e) { console.warn('[miyeonsi] audio volume', e); }
   syncVnControls();
   renderSettingsValues();
+  refreshPlayerSpeakerLabel(); // v2.35 — 호칭이 바뀌면 지금 대사창의 주인공 이름표를 즉시 갱신
 }
 function renderSettingsValues() {
   const s = vnSettings;
@@ -1425,6 +1471,7 @@ function renderSettingsValues() {
   const aw = $('setAutoWait'); if (aw) aw.value = String(s.autoWait);
   const bv = $('setBgmVol'); if (bv) bv.value = String(s.bgmVol);
   const sv = $('setSfxVol'); if (sv) sv.value = String(s.sfxVol);
+  const pn = $('setPlayerName'); if (pn && document.activeElement !== pn) pn.value = s.playerName || ''; // v2.35 — 입력 중(IME 조합)에는 필드를 건드리지 않는다
   const tv = $('setTypingVal'); if (tv) tv.textContent = typingSpeedLabel(s.typingSpeed);
   const av = $('setAutoVal'); if (av) av.textContent = autoWaitLabel(s.autoWait);
   const bvv = $('setBgmVolVal'); if (bvv) bvv.textContent = `${s.bgmVol}%`;
@@ -4522,6 +4569,48 @@ const HERO_COPY = {
     desc: ROUTE_META.kyodol.desc
   }
 };
+/* ============================================================
+   v2.35 — 「타이틀 리액트」: 홈 히어로가 클리어 기록(meta.endings)에 반응한다
+   - 새 이미지 0 · 텍스트·CSS만. 루트 엔딩 16(극야 8 · 쿄돌 8) + 히든 에필로그 1 = 17.
+   - 0/17이면 숨김(초기 화면 군더더기 0) · TRUE 달성 시 골드 · 전종에 가까울수록 톤 상승.
+   ============================================================ */
+const TITLE_REACT_TOTAL = 17;
+function titleReactRecord() {
+  const got = getMeta().endings || {};
+  let count = 0, trueDone = false;
+  ['haru', 'kyodol'].forEach(cid => {
+    endingsOf(cid).forEach(e => {
+      if (!got[e.id]) return;
+      count += 1;
+      if (e.rank === 'TRUE') trueDone = true;
+    });
+  });
+  EPILOGUE_ENDINGS.forEach(e => { if (got[e.id]) count += 1; });
+  return { count, total: TITLE_REACT_TOTAL, trueDone, all: count >= TITLE_REACT_TOTAL };
+}
+/* 상태별 배지 톤·문구 — 0: 숨김 / 1~16: tier 1~4 점점 올라감 / TRUE: is-true 골드 / 17: is-max 최고 골드 */
+function titleReactOf(rec) {
+  const r = rec || titleReactRecord();
+  const out = { show: false, tone: '', tier: 0, text: '', count: r.count, total: r.total };
+  if (r.count <= 0) return out;
+  out.show = true;
+  if (r.all) { out.tone = 'is-max'; out.tier = 4; out.text = `✦ 열일곱 개의 밤을 다 모았어요 · ${r.total}/${r.total}`; }
+  else if (r.trueDone) { out.tone = 'is-true'; out.tier = 4; out.text = `✦ 진실에 닿은 밤 · ${r.count}/${r.total}`; }
+  else {
+    out.tier = r.count >= 13 ? 4 : r.count >= 9 ? 3 : r.count >= 5 ? 2 : 1;
+    out.tone = 'tier-' + out.tier;
+    out.text = `✦ 엔딩 ${r.count}종 수집 · 다시 밤 10시로 돌아왔어요`;
+  }
+  return out;
+}
+function renderHomeTitleReact() {
+  const el = $('homeTitleReact'); if (!el) return;
+  const r = titleReactOf();
+  el.className = 'hero-title-react' + (r.show ? ' ' + r.tone : '');
+  el.dataset.tier = String(r.tier);
+  el.textContent = r.show ? r.text : '';
+  el.hidden = !r.show;
+}
 function renderHero() {
   const c = getChar(activeCharId) || getChar('haru');
   if (!c) return;
@@ -4533,6 +4622,7 @@ function renderHero() {
   // v2.17 — 「이야기 시작 ▶」 아래 시작 루트명 병기(활성 캐릭터 기준 · 14차 점검)
   const rn = $('heroRouteName');
   if (rn) rn.textContent = `${c.name} · ${routeMetaOf(c.id).label}`;
+  renderHomeTitleReact(); // v2.35 — 타이틀 리액트(클리어 기록에 반응하는 히어로 상태 배지)
 }
 function renderHome() {
   renderHero();
@@ -4897,6 +4987,7 @@ function renderStory(c) {
     const ccNs = $('hudClueChip'); if (ccNs) ccNs.hidden = true;
     applySceneTimeChip(null);
     $('speakerName').textContent = c.name;
+    $('speakerName').dataset.who = ''; // v2.35 — 스토리 없는 캐릭터: 호칭 갱신 대상 아님
     $('dialogueBox').dataset.who = '';
     $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
     $('vnChoices').innerHTML = '';
@@ -5115,6 +5206,7 @@ function renderStory(c) {
     bdbox.dataset.who = '';
     bdbox.className = 'dialogue is-narrator is-cut is-beat';
     $('speakerName').textContent = '';
+    $('speakerName').dataset.who = ''; // v2.35 — 정지 컷은 이름표 숨김
     $('dialogueText').textContent = beat.text || '…';
     const bnext = $('dialogueNext'); if (bnext) bnext.style.display = 'none';
     const bchoices = $('vnChoices'); if (bchoices) { bchoices.innerHTML = ''; bchoices.classList.remove('pending'); }
@@ -5170,7 +5262,12 @@ function renderStory(c) {
   const innerLine = isInnerLine(line); // v2.26 — 괄호 지문/속마음은 이름표 숨김 + 이탤릭 서술
   const dirLine = isStageDirLine(line); // v2.33 — 괄호형 행동 지시 나레이터(연출 지문 · .is-dir)
   const narrLine = line.who === '나레이터';
-  $('speakerName').textContent = (narrLine || innerLine) ? '' : ((sil ? (sil.kind === 'silence' ? '⏱ 침묵 · ' : '') : '') + (line.who || c.name));
+  // v2.35 — 「티켓 한 장」: 주인공('나') 화자명 라벨만 설정한 호칭으로 치환(빈 값 → '나') · dataset.who에 원래 화자를 남겨 호칭 변경 시 즉시 갱신
+  const rawWho = line.who || c.name;
+  const shownWho = rawWho === '나' ? playerNameDisplay() : rawWho;
+  const spNameEl = $('speakerName');
+  spNameEl.textContent = (narrLine || innerLine) ? '' : ((sil ? (sil.kind === 'silence' ? '⏱ 침묵 · ' : '') : '') + shownWho);
+  spNameEl.dataset.who = (narrLine || innerLine) ? '' : rawWho;
   const dbox = $('dialogueBox');
   // 화자 정체성별 네임플레이트 분기(v2.4) — 침묵·반응 줄은 전용 스타일을 쓰므로 비운다
   dbox.dataset.who = sil ? '' : (narrLine ? '' : (line.who || c.name));
@@ -5527,7 +5624,7 @@ function triggerSilence(cid, scId, sc) {
   if (cid === activeCharId) markCurrentLineRead();
   const silTier = affectionTierOf(cid);
   vnSilence = {
-    cid, scId,
+    cid, scId, kind: 'silence', // v2.35 — 무응답(침묵) 반응도 kind를 남겨 화자명 라벨이 `⏱ 침묵 · 나`로 표시된다(기존엔 kind가 없어 접두사가 빠졌다)
     lines: sc.silence.lines.map(l => ({ who: l.who, text: toneVariantText(l, silTier), expr: l.expr, cut: l.cut })),
     idx: 0,
     next: sc.silence.next || sc.next || null,
@@ -6885,7 +6982,13 @@ $('setMute')?.addEventListener('click', () => { vnSettings.muted = !vnSettings.m
 $('setChoiceTimer')?.addEventListener('click', () => { vnSettings.choiceTimer = !(vnSettings.choiceTimer !== false); onVnSettingsChanged(); toast(vnSettings.choiceTimer ? '⏱ 선택지 타이머 ON — 하이라이트 장면 선택지에 7초 제한이 걸려요.' : '⏱ 선택지 타이머 OFF — 시간 제한 없이 편하게 고를 수 있어요.'); });
 $('setSmartSkip')?.addEventListener('click', () => { vnSettings.smartSkip = !(vnSettings.smartSkip !== false); onVnSettingsChanged(); toast(vnSettings.smartSkip ? '⏭ 스마트 기독 스킵 ON — 이미 읽은 대사만 넘기고 새 대사에서 멈춰요.' : '⏭ 스마트 기독 스킵 OFF — SKIP이 모든 대사를 빠르게 넘겨요.'); });
 $('setChoiceCrystal')?.addEventListener('click', () => { vnSettings.choiceCrystal = !(vnSettings.choiceCrystal !== false); onVnSettingsChanged(); toast(vnSettings.choiceCrystal ? '✦ 선택 결과 크리스탈 ON — TRUE에 한 걸음 가까워지는 선택 뒤에 크리스탈이 반짝여요.' : '✦ 선택 결과 크리스탈 OFF — 표시 없이 플레이해요.'); });
-$('setResetBtn')?.addEventListener('click', () => { vnSettings = { ...VN_SETTINGS_DEFAULT }; onVnSettingsChanged(); toast('설정을 기본값으로 되돌렸어요.'); });
+/* v2.35 — 「티켓 한 장」 주인공 호칭 입력: 정리된 값이 다를 때만(태그·제어문자·초과분) 필드를 맞추고, 조합(IME) 중에는 건드리지 않는다 */
+const applyPlayerNameField = (el, composing) => { if (!el) return; const clean = sanitizePlayerName(el.value); vnSettings.playerName = clean; persistVnSettings(); if (!composing && el.value !== clean) el.value = clean; refreshPlayerSpeakerLabel(); };
+$('setPlayerName')?.addEventListener('input', (e) => applyPlayerNameField(e.target, !!(e.isComposing || e.inputType === 'insertCompositionText')));
+$('setPlayerName')?.addEventListener('compositionend', (e) => applyPlayerNameField(e.target, false));
+$('setPlayerName')?.addEventListener('blur', (e) => applyPlayerNameField(e.target, false));
+$('setPlayerName')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyPlayerNameField(e.target, false); e.target.blur(); } });
+$('setResetBtn')?.addEventListener('click', () => { vnSettings = { ...VN_SETTINGS_DEFAULT }; onVnSettingsChanged(); const pnReset = $('setPlayerName'); if (pnReset) pnReset.value = ''; refreshPlayerSpeakerLabel(); toast('설정을 기본값으로 되돌렸어요.'); }); // v2.35 — 기본값 되돌리기는 호칭 입력칸도 비운다
 $('saveImportFile')?.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; try { e.target.value = ''; } catch {} handleSaveImportFile(f); });
 $('btnHide').onclick = () => { vnUiHidden = true; $('stageBox')?.classList.add('ui-hidden'); pauseChoiceTimer(); clearImmersionIdle(); }; // v2.30 — HIDE 중엔 몰입 모드 정지
 $('btnUnhide').onclick = () => { vnUiHidden = false; $('stageBox')?.classList.remove('ui-hidden'); resumeChoiceTimer(); scheduleImmersionIdle(); };

@@ -69,6 +69,34 @@
   .hero-cinema .hero-route-note .hrn-k { height: 17px; padding: 0 6px; font-size: 9.5px; }
 }
 
+/* ---------- v2.35 「타이틀 리액트」 — 홈 히어로가 클리어 기록(meta.endings)에 반응하는 상태 배지 ----------
+   텍스트·CSS만(새 이미지 0) · 0/17이면 hidden · 전종에 가까울수록 톤이 은은하게 올라간다: 1~4 미스트 블루 → 5~8 로즈 → 9~12 앰버 → 13~16 딥 앰버 · TRUE 골드 · 17/17 최고 골드 */
+.hero-title-react {
+  position: absolute; top: 16px; left: 20px; z-index: 4;
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: calc(100% - 40px); padding: 5px 12px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 800; line-height: 1.35; letter-spacing: -.01em;
+  white-space: normal; word-break: keep-all; pointer-events: none;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: background-color .35s ease, border-color .35s ease, color .35s ease, box-shadow .35s ease;
+}
+.hero-title-react[hidden] { display: none !important; }
+.hero-title-react.tier-1 { background: rgba(18,38,66,.58); border: 1px solid rgba(143,208,255,.48); color: #cfe8ff; box-shadow: 0 4px 14px rgba(16,48,90,.28); }
+.hero-title-react.tier-2 { background: rgba(44,26,48,.55); border: 1px solid rgba(244,134,176,.55); color: #ffdcec; box-shadow: 0 4px 14px rgba(110,40,80,.3); }
+.hero-title-react.tier-3 { background: rgba(48,34,16,.58); border: 1px solid rgba(242,196,110,.66); color: #ffe6b4; box-shadow: 0 4px 16px rgba(120,80,16,.34); }
+.hero-title-react.tier-4 { background: rgba(54,36,12,.62); border: 1px solid rgba(240,182,74,.84); color: #ffe9bd; box-shadow: 0 5px 18px rgba(170,112,20,.4); }
+.hero-title-react.is-true { background: linear-gradient(135deg, rgba(255,231,164,.95), rgba(242,190,84,.92)); border: 1px solid rgba(255,244,214,.95); color: #5a3a00; box-shadow: 0 6px 20px rgba(226,164,54,.46), inset 0 1px 0 rgba(255,255,255,.6); }
+.hero-title-react.is-max { overflow: hidden; background: linear-gradient(135deg, #fff0c4 0%, #f6c453 48%, #e79a28 100%); border: 1px solid rgba(255,246,220,.98); color: #4a2f00; box-shadow: 0 0 18px rgba(244,185,66,.5), inset 0 1px 0 rgba(255,255,255,.7); }
+.hero-title-react.is-max::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.6) 50%, transparent 70%); transform: translateX(-120%); animation: titleReactSheen 2.8s ease-in-out .5s 2; }
+@keyframes titleReactSheen { to { transform: translateX(120%); } }
+@media (max-width: 480px) {
+  .hero-title-react { top: 12px; left: 14px; max-width: calc(100% - 28px); padding: 4px 10px; font-size: 10.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-title-react { transition: none; }
+  .hero-title-react.is-max::after { animation: none; opacity: 0; }
+}
+
 /* ---------- 풀스크린 플레이 스테이지 ---------- */
 #viewPlay { padding: 0; }
 #viewPlay.active {
@@ -986,6 +1014,10 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .set-seg button { flex: 1; min-height: 38px; padding: 0 6px; border-radius: 11px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #cfdcf3; font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; transition: background .14s ease, color .14s ease; }
 .set-seg button.active { background: linear-gradient(135deg, #6cc4fa, #f486b0); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(244,134,176,.32); }
 .set-range { width: 100%; height: 22px; margin: 0; accent-color: #f486b0; cursor: pointer; }
+/* v2.35 「티켓 한 장」 — ⚙ 설정 주인공 호칭 입력 1칸(다크 설정 모달 톤 · 최대 8자) */
+.set-text { display: block; width: 100%; height: 40px; margin-top: 6px; padding: 0 12px; border-radius: 11px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: #f2f7ff; font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: -.01em; outline: none; transition: border-color .14s ease, box-shadow .14s ease; }
+.set-text::placeholder { color: #7f93b3; font-weight: 700; }
+.set-text:focus { border-color: rgba(244,134,176,.8); box-shadow: 0 0 0 3px rgba(244,134,176,.22); }
 .set-ends { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: #8ea3c4; margin-top: -3px; }
 .set-mute-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .set-toggle { flex: 0 0 auto; min-width: 72px; height: 38px; border-radius: 999px; border: 1px solid rgba(255,255,255,.24); background: rgba(255,255,255,.08); color: #dfe9ff; font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
