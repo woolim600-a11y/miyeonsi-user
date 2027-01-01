@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_35">
+<link rel="stylesheet" href="css/vn.css?v=v2_36">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -774,7 +774,11 @@
             <span class="tape-wave" id="dialogueTapeWave" aria-hidden="true" data-kind="" hidden><i></i><i></i><i></i><i></i></span>
             <p class="line-text" id="dialogueText"></p>
           </div>
-          <span class="next-hint" id="dialogueNext">다음 ▾</span>
+          <!-- v2.36 — 「다음 장면 예고 줄」: 장 마지막 줄(다음 장·씬 경계 또는 엔딩 직전)에서만 대사창 하단 왼쪽에 다음 장면을 작고 은은하게 한 줄 예고(pointer-events none · 장식 레이어) -->
+          <div class="dialogue-foot">
+            <span class="next-scene-preview" id="nextScenePreview" role="note" aria-label="다음 장면 예고" hidden></span>
+            <span class="next-hint" id="dialogueNext">다음 ▾</span>
+          </div>
         </div>
         <!-- v2.15 몰입 모드 — 하단에는 핵심 컨트롤(AUTO · SKIP · LOG · HIDE)만, 나머지(⏭ 선택지 · 챕터 맵 · SAVE · LOAD · BGM · SFX)는 ≡ 메뉴로 접는다 -->
         <div class="vn-controls">
@@ -831,7 +835,8 @@
     <!-- LOG 백로그 -->
     <div class="vn-log-back" id="vnLogBack">
       <div class="vn-log-modal">
-        <div class="log-head"><strong>📖 지난 대사 (백로그)</strong><button class="vn-icon-btn" id="vnLogClose" aria-label="닫기">✕</button></div>
+        <div class="log-head"><strong>📖 지난 대사 (백로그)</strong><div class="log-head-actions"><!-- v2.36 — 「장면 요약 보기」: 지금 읽은 곳까지의 장면 상황 1~2줄 읽기 전용 미니 요약 토글 --><button class="log-summary-toggle" id="vnLogSummaryBtn" type="button" aria-expanded="false" aria-controls="vnLogSummary">📝 장면 요약</button><button class="vn-icon-btn" id="vnLogClose" aria-label="닫기">✕</button></div></div>
+        <div class="log-summary" id="vnLogSummary" role="note" aria-label="현재 장면 요약" hidden></div>
         <div class="log-list" id="vnLogList"></div>
       </div>
     </div>
@@ -1325,7 +1330,7 @@
     } catch (e) {}
   })();
 </script>
-<script type="module" src="js/audio.js?v=v2_35"></script>
-<script type="module" src="js/app.js?v=v2_35"></script>
+<script type="module" src="js/audio.js?v=v2_36"></script>
+<script type="module" src="js/app.js?v=v2_36"></script>
 </body>
 </html>

@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_35";
-import { HARU_STORY } from "./story-haru.js?v=v2_35";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_35";
-import { vnAudio } from "./audio.js?v=v2_35";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_35";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_35";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_35";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_35";
+} from "./defaults.js?v=v2_36";
+import { HARU_STORY } from "./story-haru.js?v=v2_36";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_36";
+import { vnAudio } from "./audio.js?v=v2_36";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_36";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_36";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_36";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_36";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -526,10 +526,24 @@ function sceneStampTextOf(sc) {
 const SCENE_STAMP_MS = 2000; // 표시 유지(페이드 인 .35s + 유지 + 페이드 아웃 .38s)
 /* v2.34 — 스탬프 재진입 억제(30차 P3 관찰 ②): `charId:sceneId` 기준으로 '직전에 실제로 표시한 장면'을 기억해
    홈→이어하기로 같은 장면에 다시 들어오면 같은 스탬프를 중복 표시하지 않는다.
-   - `sceneStampKey`     : 마지막으로 실제 표시한 장면 키(`${cid}:${scId}`) · 플레이 뷰를 나갔다 와도 유지
+   - `sceneStampKey`     : 마지막으로 실제로 표시한 장면 키(`${cid}:${scId}`) · 플레이 뷰 이탈·탭 내 새로고침에도 유지
    - `sceneStampPending` : 카드 뒤 지연 표시를 기다리는 장면 키(표시 전 이탈·장면 변경 시 비움)
-   새 장면 진입·캐릭터 전환(키의 cid가 다름)·처음부터 다시하기(sceneStampKey 초기화)에서만 다시 뜬다. */
-let sceneStampKey = '', sceneStampPending = '', sceneStampDelayTimer = null, sceneStampTimer = null, sceneStampFadeTimer = null;
+   새 장면 진입·캐릭터 전환(키의 cid가 다름)·처음부터 다시하기(sessionStorage 키 삭제)에서만 다시 뜬다.
+   v2.36 — 같은 탭에서 새로고침(F5)해도 같은 장면 스탬프가 다시 뜨지 않도록 sessionStorage(`miyeonsi_stamp_key_v1`)에 보관한다.
+   sessionStorage를 쓸 수 없는 환경(사생활 보호 모드 등)에서는 메모리 변수만으로 동작한다. */
+const SCENE_STAMP_STORE_KEY = 'miyeonsi_stamp_key_v1';
+function loadSceneStampKey() {
+  try { return (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(SCENE_STAMP_STORE_KEY)) || ''; } catch (e) { return ''; }
+}
+let sceneStampKey = loadSceneStampKey(), sceneStampPending = '', sceneStampDelayTimer = null, sceneStampTimer = null, sceneStampFadeTimer = null;
+function persistSceneStampKey(k) {
+  sceneStampKey = k || '';
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (sceneStampKey) sessionStorage.setItem(SCENE_STAMP_STORE_KEY, sceneStampKey);
+    else sessionStorage.removeItem(SCENE_STAMP_STORE_KEY);
+  } catch (e) {}
+}
 function hideScenePlaceStamp() {
   clearTimeout(sceneStampDelayTimer); clearTimeout(sceneStampTimer); clearTimeout(sceneStampFadeTimer);
   sceneStampDelayTimer = sceneStampTimer = sceneStampFadeTimer = null;
@@ -585,7 +599,7 @@ function scheduleScenePlaceStamp(cid, scId, sc, delayMs) {
     if (currentView !== 'play' || activeCharId !== cid || vnUiHidden) { cancelPending(); return; }
     const p2 = state.progress && state.progress[cid];
     if (!p2 || p2.scene !== scId || p2.ended) { cancelPending(); return; } // 기다리는 사이 다른 장면으로 넘어갔으면 띄우지 않는다
-    if (showScenePlaceStamp(cid, sc)) sceneStampKey = stampKey; // v2.34 — 실제로 표시한 장면만 기억
+    if (showScenePlaceStamp(cid, sc)) persistSceneStampKey(stampKey); // v2.34 — 실제로 표시한 장면만 기억 · v2.36 — sessionStorage에도 보관(새로고침 중복 억제)
     cancelPending();
   };
   if (delayMs > 0) sceneStampDelayTimer = setTimeout(run, delayMs);
@@ -3767,7 +3781,7 @@ function resetStoryAndSlots() {
   clearChapterSeen(cid);
   clearReadLines(cid); // v2.9 — 읽은 대사 기록도 현재 캐릭터만 초기화 (스마트 기독 스킵)
   clearSkimStore(cid); // v2.24 — 스쳐 본 답 기억(스킨 카운터)도 현재 캐릭터만 초기화
-  sceneStampKey = ''; // v2.34 — 처음부터 다시하기: 첫 장면 스탬프를 다시 보여 준다
+  persistSceneStampKey(''); // v2.34 — 처음부터 다시하기: 첫 장면 스탬프를 다시 보여 준다 · v2.36 — sessionStorage 키도 삭제
   resetVnTransient();
   closeVnDrawer();
   closeChapterMap();
@@ -4967,6 +4981,53 @@ function applyRecheck(cid, scId, sc, lines, li, p, on) {
   };
 }
 
+/* ---------- v2.36 — 「다음 장면 예고 줄」 (32회차 아사 『go back (고백)』 $0 이식) ----------
+   장의 마지막 줄(다음 장·씬 경계 씬 또는 엔딩 직전 줄)에서 대사창 하단 왼쪽에 다음 장면을 작고 은은하게 한 줄 예고한다.
+   - 다음 장이 바뀌는 경계 씬: `다음 · 제2회 0호 테이프` (다음 장면의 장 제목)
+   - 같은 장의 최종 선택 장면으로 이어질 때: `다음 · 최종 선택`
+   - 이 장면이 엔딩이거나 최종 선택 장면이면: `다음 · 엔딩`
+   스포일러 없이 다음 장/장면 이름만 보여 주며 진행·호감도·flags를 바꾸지 않는다(순수 조회 · pointer-events:none).
+   장면 전환 카드·챕터 카드(새 장면 첫 줄에 1.3초)와는 시점이 겹치지 않는다 — 이 줄은 장의 마지막 줄에만 뜬다. */
+function nextChapterLabelOf(sc) {
+  const raw = String((sc && sc.title) || '').trim();
+  const i = raw.indexOf(' · ');
+  return i >= 0 ? `${raw.slice(0, i)} ${raw.slice(i + 3).trim()}` : raw;
+}
+function nextScenePreviewOf(cid, sc) {
+  if (!sc || typeof sc !== 'object') return '';
+  const story = storyOf(cid);
+  if (!story || !story.scenes) return ''; // 스토리 없는 캐릭터
+  if (sc.ending) return '다음 · 엔딩'; // 이 장면이 곧 엔딩(배드 엔딩 직전 마지막 줄)
+  const scenes = story.scenes;
+  const exits = [];
+  if (sc.next) exits.push(sc.next);
+  (sc.choices || []).forEach(ch => { if (ch && ch.next) exits.push(ch.next); });
+  const nextIds = [...new Set(exits)].filter(id => scenes[id]);
+  if (!nextIds.length) return (Array.isArray(sc.choices) && sc.choices.length) ? '다음 · 엔딩' : ''; // 최종 선택 장면 → 엔딩
+  const curCh = sc.ch || '';
+  const nextScenes = nextIds.map(id => scenes[id]);
+  const other = nextScenes.find(ns => (ns.ch || '') && (ns.ch || '') !== curCh);
+  if (other) return `다음 · ${nextChapterLabelOf(other)}`; // 장 경계 — 다음 장 제목
+  const ns = nextScenes[0];
+  const finalChoice = ns && !ns.next && Array.isArray(ns.choices) && ns.choices.length && !ns.choices.some(c => c && c.next);
+  if (finalChoice) return '다음 · 최종 선택'; // 같은 장의 최종 선택 장면으로 이어짐
+  return '';
+}
+function hideNextScenePreview() {
+  const el = $('nextScenePreview'); if (!el) return;
+  el.hidden = true; el.innerHTML = ''; el.dataset.key = '';
+}
+function applyNextScenePreview(cid, scId, sc, li, on) {
+  const el = $('nextScenePreview'); if (!el) return;
+  const text = on ? nextScenePreviewOf(cid, sc) : '';
+  if (!text) { if (!el.hidden || el.innerHTML) hideNextScenePreview(); else el.dataset.key = ''; return; }
+  const key = `${cid}|${scId}|${li}`;
+  if (el.dataset.key === key && !el.hidden) return; // 같은 줄을 다시 그릴 때는 그대로 둔다
+  el.dataset.key = key;
+  el.innerHTML = `<span class="nsp-mark" aria-hidden="true">▸</span><span class="nsp-text">${esc(text)}</span>`;
+  el.hidden = false;
+}
+
 function renderStory(c) {
   // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
   if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
@@ -4993,6 +5054,7 @@ function renderStory(c) {
     $('vnChoices').innerHTML = '';
     hideChoiceHook(); // v2.32 — 스토리 없는 캐릭터: 이전 선택지 속마음 훅 정리
     hideRecheck(); // v2.33 — 스토리 없는 캐릭터: 다시 살펴보기 정리
+    hideNextScenePreview(); // v2.36 — 스토리 없는 캐릭터: 다음 장면 예고 줄 정리
     hideDialogueSignal(); // v2.34 — 스토리 없는 캐릭터: 파형 배지 정리
     $('hiddenNotice').style.display = 'none';
     $('dialogueNext').style.display = 'none';
@@ -5212,6 +5274,7 @@ function renderStory(c) {
     const bchoices = $('vnChoices'); if (bchoices) { bchoices.innerHTML = ''; bchoices.classList.remove('pending'); }
     hideChoiceHook(); // v2.32 — 선택 직후 정지 컷에서는 속마음 훅 숨김
     hideRecheck(); // v2.33 — 선택 직후 정지 컷에서는 다시 살펴보기 숨김
+    hideNextScenePreview(); // v2.36 — 선택 직후 정지 컷에서는 다음 장면 예고 숨김
     const bprops = $('vnPropLayer'); if (bprops) bprops.innerHTML = '';
     const blegend = $('choiceLegend'); if (blegend) { blegend.hidden = true; blegend.innerHTML = ''; }
     stopDraftTyping();
@@ -5311,6 +5374,8 @@ function renderStory(c) {
   applyChoiceHook(c.id, scId, li, !p.ended && !sil && atLastLine && hasChoices);
   // v2.33 — '다시 살펴보기' 소형 보조 버튼: 기억 체크 장면은 선택지가 열린 마지막 줄에서 · 일반 단서 장면은 이 장면의 단서를 얻은 뒤부터
   applyRecheck(c.id, scId, sc, lines, li, p, !p.ended && (!sil || sil.kind === 'react') && (sc.memoryCheck ? (atLastLine && hasChoices) : true));
+  // v2.36 — 「다음 장면 예고 줄」: 장 마지막 줄(또는 엔딩 직전 줄)에서만 대사창 하단에 다음 장/장면을 한 줄 예고(스포일러 없음 · 진행 무변경)
+  applyNextScenePreview(c.id, scId, sc, li, !p.ended && !sil && atLastLine);
   // v2.16 — 선택지 소품 사진 프레임 레이어(장면 전환 시 이전 프레임 정리)
   const propLayer = $('vnPropLayer');
   if (propLayer) propLayer.innerHTML = '';
@@ -6222,6 +6287,73 @@ function logSpeakerKind(h) {
   if (who === '쿄돌') return 'kyodol';
   return (h.charId || 'haru') === 'kyodol' ? 'kyodol' : 'geukya';
 }
+/* ---------- v2.36 — 「장면 요약 보기」 (32회차 아사 『go back (고백)』 $0 이식) ----------
+   LOG(지난 대사) 헤더의 보조 토글 `📝 장면 요약`으로 지금 읽은 곳까지의 장·장면 상황을 1~2줄 읽기 전용 미니 카드로 보여 준다.
+   - 스포일러 없는 현재 장의 상황 설명(CHAPTER_SUMMARIES · 장별 1~2문장) + 현재 장 제목 + 지금 위치(place)
+   - 캐릭터별 완전 격리(activeCharId · CHAPTER_SUMMARIES[cid]) · 순수 조회(진행·호감도·flags·저장값 변경 0)
+   - LOG를 열 때마다 접힌 상태로 시작하고 토글로 펼친다. 닫기·화면 이탈 시 접힘. */
+const CHAPTER_SUMMARIES = {
+  haru: {
+    G1: '전학 온 지 보름, 방송부 보조가 된 첫날 밤. 스튜디오에서 밤 10시 12분짜리 방송을 이끄는 극야와 첫인사를 나눈다.',
+    G2: '창고에서 예비 케이블을 찾다가 3년 전 날짜의 「0호 테이프」를 발견한다. 테이프에 담긴 목소리와 10월 31일의 흔적이 조금씩 겹쳐지기 시작한다.',
+    G3: '비 오는 수요일, 송출 도중 정확히 12초간 잡음이 끊긴다. 안테나와 대본 여백을 살피며 그 12초의 정체를 쫓는다.',
+    G4: '목요일, 혼자서 대본을 고쳐 읽던 극야의 낯선 모습을 목격한다. 라디오 너머 누군가 이 방송을 지켜보고 있다는 의심이 번진다.',
+    G5: '금요일 밤, 극야가 방송 전에 "나에 대해 아는 것"을 묻는다. 지금까지 모아 둔 관찰 단서로 답을 준비하는 세 번의 질문이 이어진다.',
+    G6: '토요일 밤, 한 달 치 로그가 22:00~22:12에만 찍힌 것을 알게 된다. 도서관 열두 번째 서가에서 3년 전의 흔적을 찾아 나선다.',
+    G7: '일요일, 방송부실의 마지막 밤. 12분짜리 마지막 방송을 앞두고 극야는 끝내 답을 듣겠다고 말한다.'
+  },
+  kyodol: {
+    K1: '전학 온 지 사흘, 도서관 도우미가 된 첫날. 대출대에서 만난 학생회장 선배 쿄돌은 다정하지만 어딘가 벽이 느껴지는 사람이다.',
+    K2: '대출 카드가 비어 있는 채 「열두 번째 서가 · 10월 31일 반납」으로 적힌 책 한 권. 3년 전 장부를 넘기며 반납되지 않은 책의 행방을 쫓는다.',
+    K3: '비 오는 수요일, 가을 낭독회 모집 공고가 붙고 쿄돌은 낭독회를 맡길 꺼려한다. 우산 한 자루를 나눠 쓰며 그의 속마음을 조금 알게 된다.',
+    K4: '구 서고 폐쇄와 폐기 예정을 알리는 통보문이 붙는다. 남아서 장서록 마지막 장을 채우는 밤 작업이 시작된다.',
+    K5: '금요일, 쿄돌이 기록 대조를 제안한다. 지금까지 모은 관찰 단서로 그가 숨긴 약점을 가려내는 세 번의 질문이 이어진다.',
+    K6: '봉인 전날 밤의 구 서고. 열두 번째 서가와 3년 전 0호의 흔적을 찾아 서고 안쪽을 살핀다.',
+    K7: '10월 31일 저녁, 봉인 직전의 낭독회. 마지막 장을 앞두고 둘만 남은 옥상에서 이야기의 끝을 고르게 된다.'
+  }
+};
+let logSummaryOpen = false;
+function sceneSummaryOf(cid) {
+  const story = storyOf(cid);
+  if (!story || !story.scenes) return null;
+  const p = state.progress && state.progress[cid];
+  const scId = (p && story.scenes[p.scene]) ? p.scene : story.start;
+  const sc = story.scenes[scId];
+  if (!sc) return null;
+  const chKey = sc.ch || `Ch.${sc.day || 1}`;
+  const situ = (CHAPTER_SUMMARIES[cid] && CHAPTER_SUMMARIES[cid][chKey]) || '';
+  if (!situ) return null;
+  const chapter = String(sc.title || '').trim(); // 같은 장의 모든 장면 title이 같다
+  const place = String(sc.place || '').trim();
+  return { cid, scId, chKey, chapter, place, situ, ended: !!(p && p.ended) };
+}
+function syncLogSummaryOpen() {
+  const card = $('vnLogSummary'), btn = $('vnLogSummaryBtn');
+  if (card) card.hidden = !(logSummaryOpen && card.innerHTML);
+  if (btn) { btn.setAttribute('aria-expanded', logSummaryOpen ? 'true' : 'false'); btn.textContent = logSummaryOpen ? '📝 장면 요약 접기' : '📝 장면 요약'; }
+}
+function hideLogSummary() {
+  logSummaryOpen = false;
+  const card = $('vnLogSummary'), btn = $('vnLogSummaryBtn');
+  if (card) { card.hidden = true; card.innerHTML = ''; card.dataset.key = ''; }
+  if (btn) { btn.hidden = false; btn.setAttribute('aria-expanded', 'false'); btn.textContent = '📝 장면 요약'; }
+}
+function renderLogSummary(cid) {
+  const card = $('vnLogSummary'), btn = $('vnLogSummaryBtn');
+  if (!card || !btn) return;
+  const info = sceneSummaryOf(cid);
+  if (!info) { hideLogSummary(); btn.hidden = true; return; }
+  btn.hidden = false;
+  const key = `${cid}|${info.scId}|${info.chKey}`;
+  if (card.dataset.key !== key) {
+    card.dataset.key = key;
+    card.innerHTML = `<div class="ls-head"><span class="ls-kicker">📝 현재 장면 요약</span><span class="ls-chapter">${esc(info.chapter)}</span></div>` +
+      `<p class="ls-situation">${esc(info.situ)}</p>` +
+      `<p class="ls-now"><span class="ls-now-k">지금</span>${esc(info.place)}${info.ended ? ' · 엔딩 도달' : ''}</p>` +
+      `<p class="ls-foot">지금까지 읽은 곳까지의 요약이에요 · 진행·호감도에는 영향이 없어요</p>`;
+  }
+  syncLogSummaryOpen();
+}
 function openVnLog() {
   const list = $('vnLogList'); if (!list) return;
   list.innerHTML = '';
@@ -6235,11 +6367,13 @@ function openVnLog() {
     row.innerHTML = `<span class="log-who">${esc(h.who)}</span><span class="log-text">${esc(h.text)}</span>`;
     list.appendChild(row);
   });
+  logSummaryOpen = false; // v2.36 — 열 때마다 접힌 상태로 시작(토글로 펼침)
+  renderLogSummary(activeCharId);
   $('vnLogBack').classList.add('open');
   pauseChoiceTimer();
   list.scrollTop = list.scrollHeight;
 }
-function closeVnLog() { $('vnLogBack')?.classList.remove('open'); resumeChoiceTimer(); }
+function closeVnLog() { logSummaryOpen = false; syncLogSummaryOpen(); $('vnLogBack')?.classList.remove('open'); resumeChoiceTimer(); } // v2.36 — 닫으면 장면 요약도 접힘
 
 function resetVnTransient() {
   stopDraftTyping();
@@ -6258,6 +6392,8 @@ function resetVnTransient() {
   hideScenePlaceStamp(); // v2.32 — 화면 이탈·불러오기·초기화 시 장면 시간·장소 스탬프 정리
   hideChoiceHook(); // v2.32 — 화면 이탈·불러오기·초기화 시 선택지 속마음 훅 정리
   hideRecheck(); // v2.33 — 화면 이탈·불러오기·초기화 시 다시 살펴보기 정리
+  hideNextScenePreview(); // v2.36 — 화면 이탈·불러오기·초기화 시 다음 장면 예고 줄 정리
+  hideLogSummary(); // v2.36 — 화면 이탈·불러오기·초기화 시 장면 요약 카드 정리
   vnJumping = false;
   if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }
   vnSilence = null;
@@ -6937,6 +7073,7 @@ $('btnLog').onclick = openVnLog;
 /* v2.28 — 말풍선 누적 컷: 왼쪽 말풍선 레이어를 직접 눌러도 다음 말풍선으로 넘어간다(대사창 클릭과 같은 advanceStory) */
 $('vnBubbleStack')?.addEventListener('click', (ev) => { ev.stopPropagation(); advanceStory(); });
 $('vnLogClose').onclick = closeVnLog;
+$('vnLogSummaryBtn').onclick = () => { logSummaryOpen = !logSummaryOpen; syncLogSummaryOpen(); }; // v2.36 — 「장면 요약 보기」 토글
 $('vnLogBack').addEventListener('click', (e) => { if (e.target === $('vnLogBack')) closeVnLog(); });
 /* 챕터 타임라인(챕터 맵) — 상단 HUD · 컨트롤 바 · 드로어에서 열기 */
 $('vnMapTopBtn')?.addEventListener('click', openChapterMap);

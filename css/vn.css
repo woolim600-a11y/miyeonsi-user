@@ -2309,3 +2309,73 @@ html[data-vn-dlg="light"] .dialogue .tape-wave[data-kind="tape"] i,
 @media (prefers-reduced-motion: reduce) {
   .dialogue .tape-wave i { animation: none; opacity: 1; transform: none; }
 }
+
+/* ============================================================
+   v2.36 — 33회차 정기 자동 개선 (32회차 아사 『go back (고백)』 $0 이식 2건 + 스탬프 sessionStorage)
+     ① 「다음 장면 예고 줄」 (#nextScenePreview · 대사창 하단 왼쪽 · 장 마지막 줄·엔딩 직전에만)
+     ② 「장면 요약 보기」 (#vnLogSummaryBtn · #vnLogSummary · LOG 헤더 보조 토글 + 읽기 전용 미니 카드)
+   ============================================================ */
+
+/* ① 다음 장면 예고 줄 — 대사창 하단을 .dialogue-foot(예고 줄 + 다음 힌트) 한 줄로 묶는다.
+   예고 줄은 장식 레이어(pointer-events:none) · hidden이면 자리를 차지하지 않는다. */
+.dialogue .dialogue-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; min-height: 16px; pointer-events: none; }
+.dialogue .dialogue-foot .next-hint { align-self: auto; margin-top: 0; flex: 0 0 auto; white-space: nowrap; }
+.next-scene-preview {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 1.35; color: #bccbe4; opacity: .92;
+  animation: nextScenePreviewIn .45s ease both;
+}
+.next-scene-preview[hidden] { display: none; }
+.next-scene-preview .nsp-mark { margin-right: 5px; font-size: 9px; color: #ffd98a; opacity: .85; }
+@keyframes nextScenePreviewIn { from { opacity: 0; transform: translateY(3px); } to { opacity: .92; transform: none; } }
+html[data-vn-dlg="light"] .next-scene-preview { color: #4a5b76; }
+html[data-vn-dlg="light"] .next-scene-preview .nsp-mark { color: #a06e1c; }
+#stageBox.memory-scene .dialogue .next-scene-preview { color: #5a4024; }
+#stageBox.memory-scene .dialogue .next-scene-preview .nsp-mark { color: #8a5a2a; }
+.vn-stage.ui-hidden .next-scene-preview { opacity: 0; }
+@media (max-width: 480px) {
+  .dialogue .dialogue-foot { gap: 8px; margin-top: 3px; min-height: 15px; }
+  .next-scene-preview { font-size: 10.5px; letter-spacing: .01em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-scene-preview { animation: none; }
+}
+
+/* ② 장면 요약 보기 — LOG 헤더 오른쪽 보조 토글 + 헤더 아래 읽기 전용 미니 카드 */
+.log-head-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.log-summary-toggle {
+  display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(232,182,88,.5); background: rgba(232,182,88,.12); color: #ffe6b0;
+  font-family: inherit; font-size: 11.5px; font-weight: 800; letter-spacing: .01em; line-height: 1; white-space: nowrap;
+  transition: background .16s ease, border-color .16s ease;
+}
+.log-summary-toggle:hover, .log-summary-toggle:focus-visible { border-color: rgba(255,214,150,.85); background: rgba(232,182,88,.2); }
+.log-summary-toggle[aria-expanded="true"] { border-color: rgba(255,214,150,.92); background: rgba(232,182,88,.24); }
+.log-summary-toggle[hidden] { display: none; }
+.log-summary {
+  margin: 10px 16px 0; padding: 11px 13px 10px; border-radius: 16px;
+  border: 1px solid rgba(232,182,88,.36); border-left: 3px solid rgba(232,182,88,.72);
+  background: linear-gradient(135deg, rgba(28,34,54,.9), rgba(18,26,48,.78)); color: #eef4ff;
+  animation: logSummaryIn .3s ease both;
+}
+.log-summary[hidden] { display: none; }
+.log-summary .ls-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.log-summary .ls-kicker { flex: 0 0 auto; font-size: 11px; font-weight: 800; letter-spacing: .04em; color: #ffd98a; }
+.log-summary .ls-chapter { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 800; color: #c9d6ec; }
+.log-summary .ls-situation { margin: 6px 0 0; font-size: 13px; line-height: 1.62; font-weight: 600; color: #f4f8ff; word-break: keep-all; }
+.log-summary .ls-now { margin: 7px 0 0; font-size: 11.5px; font-weight: 700; color: #b9c8e2; word-break: keep-all; }
+.log-summary .ls-now-k { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(140,205,255,.4); background: rgba(92,184,245,.14); color: #a6dcff; font-size: 10px; font-weight: 800; }
+.log-summary .ls-foot { margin: 7px 0 0; font-size: 10px; font-weight: 600; color: #8194b3; letter-spacing: .01em; }
+@keyframes logSummaryIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) {
+  .log-head { padding: 12px 12px; }
+  .log-head strong { font-size: 14.5px; }
+  .log-head-actions { gap: 6px; }
+  .log-summary-toggle { height: 28px; padding: 0 9px; font-size: 10.5px; }
+  .log-summary { margin: 8px 12px 0; padding: 9px 11px 8px; }
+  .log-summary .ls-situation { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .log-summary-toggle { transition: none; }
+  .log-summary { animation: none; }
+}
