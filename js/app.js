@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_39";
-import { HARU_STORY } from "./story-haru.js?v=v2_39";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_39";
-import { vnAudio } from "./audio.js?v=v2_39";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_39";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_39";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_39";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_39";
+} from "./defaults.js?v=v2_40";
+import { HARU_STORY } from "./story-haru.js?v=v2_40";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_40";
+import { vnAudio } from "./audio.js?v=v2_40";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_40";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_40";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_40";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_40";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -288,6 +288,17 @@ function hideDialogueSignal() {
 const NARRATION_LABELS = { haru: 'NIGHT BROADCAST', kyodol: 'AUTUMN LIBRARY' };
 function narrationLabelOf(cid) {
   return (typeof cid === 'string' && Object.prototype.hasOwnProperty.call(NARRATION_LABELS, cid)) ? NARRATION_LABELS[cid] : '';
+}
+/* v2.40 — 「화자 스포트라이트 디밍」 판정(순수 조회 · 36회차 아사 『The Midnight Key』 보너스 제안 $0 이식):
+   대사창에서 인물이 직접 말하는 일반 대사 줄(line.who가 캐릭터·주인공 '나')일 때만 true.
+   나레이터 · 속마음/지문(isInnerLine) · 연출 지문(isStageDirLine) · 말풍선 · 침묵 줄 · 엔딩은 false. */
+function speakerSpotlightOn(line, opts) {
+  if (!line || typeof line !== 'object') return false;
+  const o = opts || {};
+  if (o.ended || o.bubble || o.silence) return false;
+  if (line.who === '나레이터') return false;
+  if (isInnerLine(line) || isStageDirLine(line)) return false;
+  return true;
 }
 /* v2.17 — "한 줄 컷" 내레이션 판정(14차 이식 아이디어): line.cut === true(명시) 또는 6자 이하의 짧은 나레이터 한 줄(예: g1_1 「톡.」) */
 function isCutLine(line) {
@@ -1851,6 +1862,44 @@ let noteReact = null;
 let noteReactTarget = null;
 let noteTab = 'deduce'; // v2.6 — 관찰 노트 미니 탭: 'deduce'(🔎 추리) | 'glossary'(📖 용어집)
 let noteFocusGot = false; // v2.38 — 증거 카드 그리드 「획득 단서 강조」 보기 토글(메모리 전용 · 저장값 무변경)
+/* v2.40 — 「사건 보드 요약」 (36회차 아사 『The Midnight Key』 Caseboard $0 이식):
+   관찰 노트 상단의 읽기 전용 요약 바 — 수집 단서 n/전체 · 확정 추리 n/전체 + 진행 상태에 맞는 증거 회수 한 줄.
+   캐릭터별 격리(극야↔쿄돌) · 상태·localStorage 쓰기 0(진행/meta 읽기만) · 추리 판정 로직 무변경. */
+const CASE_BOARD_LINES = {
+  zero: '작은 위화감부터 모아 보세요',
+  mid: '모인 단서가 하나의 그림으로 이어지고 있어요',
+  full: '모든 단서가 제자리를 찾았어요 · 마지막 선택만 남았어요'
+};
+function caseBoardLineOf(done, total) {
+  const t = Number(total) || 0, d = Number(done) || 0;
+  if (t <= 0 || d <= 0) return CASE_BOARD_LINES.zero;
+  if (d >= t) return CASE_BOARD_LINES.full;
+  return CASE_BOARD_LINES.mid;
+}
+function caseBoardSummaryOf(cid) {
+  if (typeof cid !== 'string' || !Object.prototype.hasOwnProperty.call(STORIES, cid) || !hasStory(cid)) return null;
+  const prog = state.progress;
+  const p = (prog && isPlainObj(prog) && isPlainObj(prog[cid])) ? prog[cid] : null;
+  const cat = clueCatalogOf(cid);
+  const isNoteClue = id => !['M', 'X'].includes(clueTargetOf(id));
+  const totalClues = Object.keys(cat).filter(isNoteClue).length;
+  const gotClues = clueIdsOf(p).filter(k => cat[k] && isNoteClue(k)).length;
+  const list = (Object.prototype.hasOwnProperty.call(DEDUCTION_TARGETS, cid) && Array.isArray(DEDUCTION_TARGETS[cid])) ? DEDUCTION_TARGETS[cid] : [];
+  const done = list.filter(t => deduced(cid, t)).length;
+  const total = list.length;
+  return { got: gotClues, clues: totalClues, done, total, line: caseBoardLineOf(done, total), complete: total > 0 && done >= total };
+}
+function renderCaseBoard(cid) {
+  const el = $('noteCaseBoard');
+  if (!el) return;
+  const s = noteTab === 'glossary' ? null : caseBoardSummaryOf(cid);
+  if (!s) { el.hidden = true; el.innerHTML = ''; el.classList.remove('is-complete'); delete el.dataset.got; delete el.dataset.done; return; }
+  el.classList.toggle('is-complete', !!s.complete);
+  el.dataset.got = String(s.got);
+  el.dataset.done = String(s.done);
+  el.innerHTML = `<span class="ncb-title"><span class="ncb-ic" aria-hidden="true">🗂</span>사건 보드</span><span class="ncb-stats">수집 단서 <b>${s.got}</b>/${s.clues} · 확정 추리 <b>${s.done}</b>/${s.total}</span><span class="ncb-line">${esc(s.line)}</span>`;
+  el.hidden = false;
+}
 function noteGlossaryOf(cid) {
   const g = GLOSSARY && GLOSSARY[cid];
   return (g && Array.isArray(g.terms)) ? g : { title: '', sub: '', terms: [] };
@@ -1917,6 +1966,7 @@ function renderNoteBook() {
   const clocks = $('vnNoteClocks');
   if (clocks) clocks.innerHTML = clockStripHtml(cid, 'note');
   syncNoteTabs();
+  renderCaseBoard(cid); // v2.40 — 사건 보드 요약 바(읽기 전용 · 수집 단서 n/전체 · 확정 추리 n/전체 · 증거 회수 한 줄)
   const isGloss = noteTab === 'glossary';
   const sub = $('vnNoteSub');
   if (sub) sub.textContent = isGloss
@@ -1967,7 +2017,7 @@ function renderNoteBook() {
         <span class="note-badge nb-${st.key}">${esc(st.label)}</span>
       </div>
       <div class="note-sub">${esc(TARGET_NOTE[t] || '')} · 단서 ${st.n}/3</div>
-      <ul class="note-clues" aria-label="관찰 단서 증거 카드">${rows}</ul>
+      <ul class="note-clues" aria-label="수집한 단서">${rows}</ul>
       ${confirmed}
       ${reactLine}
       ${action}
@@ -1980,7 +2030,7 @@ function renderNoteBook() {
       <div class="note-memo-title">🗒 관찰 메모 (추리가 아닌 기록)</div>
       ${memoIds.length ? `<ul>${memoIds.map(id => `<li>${esc(MEMO_CLUES[id] || id)}</li>`).join('')}</ul>` : '<p class="muted">아직 기록된 메모가 없어요. 씬에서 본 것을 지나치지 않으면 자동으로 남아요.</p>'}
     </div>`;
-  body.innerHTML = head + `<div class="note-evidence-bar"><span class="note-evidence-label">🧾 증거 카드 그리드</span><button class="note-focus-btn${noteFocusGot ? ' active' : ''}" id="noteFocusBtn" type="button" aria-pressed="${noteFocusGot ? 'true' : 'false'}">● 획득 단서 강조</button></div>` + `<div class="note-cards${noteFocusGot ? ' focus-got' : ''}">${cards}</div>` + memoBlock;
+  body.innerHTML = head + `<div class="note-evidence-bar"><span class="note-evidence-label">🧾 수집한 단서</span><button class="note-focus-btn${noteFocusGot ? ' active' : ''}" id="noteFocusBtn" type="button" aria-pressed="${noteFocusGot ? 'true' : 'false'}">● 획득 단서 강조</button></div>` + `<div class="note-cards${noteFocusGot ? ' focus-got' : ''}">${cards}</div>` + memoBlock;
   const nfb = $('noteFocusBtn');
   if (nfb) nfb.onclick = () => {
     noteFocusGot = !noteFocusGot; // v2.38 — 선택형 단서 강조 하이라이트 토글(보기 전용 · 저장값 무변경)
@@ -5328,6 +5378,7 @@ function renderStory(c) {
     $('speakerName').textContent = c.name;
     $('speakerName').dataset.who = ''; // v2.35 — 스토리 없는 캐릭터: 호칭 갱신 대상 아님
     $('dialogueBox').classList.remove('is-narrator', 'is-narr-label'); // v2.37 — 나레이션 라벨 잔상 정리
+    $('stageBox')?.classList.remove('is-speaker-spot'); // v2.40 — 스토리 없는 캐릭터: 화자 스포트라이트 디밍 정리
     $('dialogueBox').dataset.who = '';
     $('dialogueText').textContent = `${c.quote || '반가워!'} — 이 크리에이터의 v4 데모 시나리오는 준비 중이에요.`;
     $('vnChoices').innerHTML = '';
@@ -5647,6 +5698,11 @@ function renderStory(c) {
   const narrLabelOn = !!narrLabel && !innerLine && !dirLine && !bubbleMode && !sil && !signalOn && !dbox.classList.contains('is-cut') && !dbox.classList.contains('is-word');
   dbox.classList.toggle('is-narr-label', narrLabelOn);
   if (narrLabelOn) spNameEl.textContent = narrLabel;
+  // v2.40 — 「화자 스포트라이트 디밍」 (36회차 아사 『The Midnight Key』 보너스 제안 $0 이식):
+  // 인물이 직접 말하는 일반 대사 줄에서만 배경 비네팅/디밍 레이어(#vnSpotLayer)를 켠다.
+  // 나레이터 · 속마음/지문(.is-inner) · 연출 지문(.is-dir) · 말풍선 · 침묵 줄 · 엔딩은 OFF — 표시 클래스만 바꾼다(저장·판정 무변경).
+  const speakerSpotOn = speakerSpotlightOn(line, { ended: !!p.ended, bubble: bubbleMode, silence: dbox.classList.contains('is-silence') });
+  if (stageEl) stageEl.classList.toggle('is-speaker-spot', speakerSpotOn);
   dbox.classList.remove('is-drafting', 'is-beat');
   const atLastLine = li >= lines.length - 1;
   const choices = sceneChoices(sc, c.id);
@@ -6713,6 +6769,7 @@ function resetVnTransient() {
   setVnDrawerA11y(false); // v2.19 — 화면 이탈·초기화 시에도 닫힘 접근성 상태(aria-hidden·inert)를 다시 적용
   vnDrawerReturnFocus = null;
   $('stageBox')?.classList.remove('ui-hidden');
+  $('stageBox')?.classList.remove('is-speaker-spot'); // v2.40 — 화면 이탈·불러오기·초기화 시 화자 스포트라이트 디밍 정리
   clearImmersionIdle(); // v2.30 — 화면 이탈·초기화 시 몰입 모드 타이머·클래스 정리
   syncVnControls();
 }

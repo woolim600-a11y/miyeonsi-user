@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_39">
+<link rel="stylesheet" href="css/vn.css?v=v2_40">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -677,6 +677,8 @@
       <div class="vn-tone-layer" id="vnToneLayer" aria-hidden="true"></div>
       <!-- v2.26 — 기억 회상 세피아 사진 모드 오버레이(회상 씬 .memory-scene에만 표시 · 필름 그레인·비네트 · pointer-events:none) -->
       <div class="vn-memory-layer" id="vnMemoryLayer" aria-hidden="true"></div>
+      <!-- v2.40 — 「화자 스포트라이트 디밍」 레이어: 인물이 직접 말하는 일반 대사 줄에서만 배경 가장자리를 아주 은은하게 가라앉힌다(스프라이트·대사창·UI 가림 0 · pointer-events none) -->
+      <div class="vn-spot-layer" id="vnSpotLayer" aria-hidden="true"></div>
 
       <!-- v2.15 — 몰입 모드 HUD: 기본 화면에는 뒤로가기(←) · 슬레이트 · 호감도(온도 배지) · 메뉴(≡)만 남기고,
            챕터·시간·장소·주파수·챕터 맵·속마음·관계·상태·프롤로그 스킵·처음부터 다시하기·코인·설정 칩은 .hud-extra(숨김 래퍼)로 접는다 (≡ 메뉴에서 전부 접근) -->
@@ -1260,6 +1262,8 @@
           <button class="note-tab active" id="noteTabDeduce" type="button" role="tab" aria-selected="true" aria-controls="vnNoteBody" data-note-tab="deduce">🔎 추리</button>
           <button class="note-tab" id="noteTabGlossary" type="button" role="tab" aria-selected="false" aria-controls="vnNoteBody" data-note-tab="glossary">📖 용어집</button>
         </div>
+        <!-- v2.40 — 「사건 보드 요약」 바(읽기 전용): 수집 단서 n/전체 · 확정 추리 n/전체 + 진행 상태에 맞는 증거 회수 한 줄 -->
+        <div class="note-caseboard" id="noteCaseBoard" role="note" aria-label="사건 보드 요약" hidden></div>
         <div class="note-body" id="vnNoteBody"></div>
         <p class="map-foot" id="vnNoteFootDeduce">인물은 자기 취향·약점을 말해 주지 않아요. 씬에서 포착한 단서 2개 이상을 모으면 추리할 수 있고, 3개를 모두 모아 「확정」으로 등재하면 제5회·제5장 기억 체크에서 근거와 함께 쓸 수 있어요. 추리는 무료예요.</p>
         <p class="map-foot" id="vnNoteFootGlossary" hidden>이야기 속 세계관 용어를 스포일러 없이 풀어 놓은 입문 용어집이에요. 극야와 쿄돌의 세계관 용어는 서로 다른 문서로 나뉘어 있어요.</p>
@@ -1352,7 +1356,7 @@
     } catch (e) {}
   })();
 </script>
-<script type="module" src="js/audio.js?v=v2_39"></script>
-<script type="module" src="js/app.js?v=v2_39"></script>
+<script type="module" src="js/audio.js?v=v2_40"></script>
+<script type="module" src="js/app.js?v=v2_40"></script>
 </body>
 </html>

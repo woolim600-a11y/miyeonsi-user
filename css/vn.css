@@ -1101,9 +1101,38 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
    서사 v2 — 📓 관찰 노트 (수첩) · 🕙 히든 에필로그
    ============================================================ */
 .vn-note-modal, .vn-ep-modal { max-height: 88vh; }
+/* v2.40 — 데스크톱 관찰 노트를 조금 넓게(760px): 대상 카드 2×2 안에서 단서 3칸이 3열 한 줄로 정렬된다(모바일 폭은 그대로 100%) */
+.vn-note-modal { max-width: 760px; }
 .note-body, .ep-body { overflow-y: auto; padding: 4px 14px 8px 18px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent; }
 .note-body::-webkit-scrollbar, .ep-body::-webkit-scrollbar { width: 6px; }
 .note-body::-webkit-scrollbar-thumb, .ep-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.26); border-radius: 999px; }
+/* v2.40 — 「사건 보드 요약」 바(36회차 아사 『The Midnight Key』 Caseboard $0 이식 · 읽기 전용)
+   관찰 노트 상단(미니 탭 아래 · 본문 위)에 수집 단서 n/전체 · 확정 추리 n/전체 와 진행 상태별 증거 회수 한 줄을 띄운다. */
+.note-caseboard {
+  margin: 8px 18px 0; padding: 9px 12px 8px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap;
+  background: linear-gradient(135deg, rgba(143,208,255,.10), rgba(244,134,176,.08));
+  border: 1px solid rgba(143,208,255,.30);
+  font-size: 11.5px; font-weight: 800; color: #dcecff;
+  transition: border-color .25s ease, background .25s ease;
+}
+.note-caseboard[hidden] { display: none; }
+.note-caseboard .ncb-title { display: inline-flex; align-items: center; gap: 5px; font-family: "Jua", "Pretendard", sans-serif; font-size: 12.5px; color: #fff; white-space: nowrap; }
+.note-caseboard .ncb-ic { font-size: 12px; line-height: 1; }
+.note-caseboard .ncb-stats { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; color: #cfe0f8; font-variant-numeric: tabular-nums; }
+.note-caseboard .ncb-stats b { color: #ffd0e4; font-weight: 800; }
+.note-caseboard .ncb-line { flex: 1 1 100%; font-size: 11px; font-weight: 700; color: #a9c6e8; line-height: 1.4; word-break: keep-all; }
+.note-caseboard .ncb-line::before { content: "▸ "; color: #8fd0ff; }
+.note-caseboard.is-complete { border-color: rgba(246,196,83,.55); background: linear-gradient(135deg, rgba(246,196,83,.16), rgba(255,255,255,.04)); }
+.note-caseboard.is-complete .ncb-line { color: #ffe2a4; }
+.note-caseboard.is-complete .ncb-line::before { color: #f6c453; }
+.note-caseboard.is-complete .ncb-stats b { color: #ffd76e; }
+@media (max-width: 480px) {
+  .note-caseboard { margin: 8px 12px 0; padding: 8px 10px 7px; font-size: 11px; }
+  .note-caseboard .ncb-title { font-size: 12px; }
+  .note-caseboard .ncb-line { font-size: 10.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .note-caseboard { transition: none; } }
 .note-overall { margin: 2px 0 10px; }
 /* 관찰 노트 완독(4/4) 금빛 배지 · 0~3/4 진행률 바 */
 .note-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1130,7 +1159,7 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .note-sub { font-size: 11px; font-weight: 700; color: #9fb3d1; }
 .note-clues {
   list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 /* v2.38 — 「증거 카드 그리드」 (35회차 · 아사 34차 『The Fifth Person』 $0 이식)
    관찰 노트 대상 카드의 단서 3칸을 평문 줄 목록에서 텍스트 전용 증거 카드 그리드(반응형 2~3열 · 이미지 0)로 업그레이드.
@@ -1148,9 +1177,9 @@ html[data-vn-dlg="light"] .dialogue.is-silence { border-color: rgba(201,138,20,.
 .note-focus-btn.active { border-color: rgba(255,214,150,.72); background: rgba(255,200,120,.18); color: #ffe6b0; }
 .note-clue.evidence-card {
   position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
-  min-width: 0; min-height: 64px; padding: 8px 9px 7px; border-radius: 11px;
+  min-width: 0; min-height: 64px; padding: 8px 8px 7px; border-radius: 11px;
   background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12);
-  font-size: 11.6px; line-height: 1.4; color: #dce8f7; word-break: keep-all;
+  font-size: 11.4px; line-height: 1.4; color: #dce8f7; word-break: keep-all;
   transition: opacity .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 .note-clue.evidence-card .ec-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
@@ -2657,3 +2686,34 @@ html[data-vn-dlg="light"] .clue-sparkle .cs-star { color: #a06e1c; }
 @media (prefers-reduced-motion: reduce) {
   .dialogue.is-narrator.is-narr-label .speaker { transition: none; }
 }
+
+/* ============================================================
+   v2.40 — 「화자 스포트라이트 디밍」 (36회차 아사 『The Midnight Key』 보너스 제안 $0 이식)
+   대사창에서 인물이 직접 말하는 일반 대사 줄에서만(JS: .vn-stage.is-speaker-spot) 배경 가장자리를
+   아주 은은한 비네팅/디밍으로 가라앉혀 대사와 인물 표정에 시선이 모이게 한다.
+   - z-index 2(배경 z0 · 앰비언트 z1 위 / 스프라이트 z2·DOM 뒤 · 대사창·선택지·HUD·토스트 아래) → 이미지·글자 가림 0
+   - 나레이터·속마음(.is-inner)·연출 지문(.is-dir)·말풍선·침묵 줄·엔딩은 JS에서 클래스 미적용(OFF)
+   - .ui-hidden(HIDE)·is-ended 에서 해제 · prefers-reduced-motion 전환 없음 · pointer-events none
+   ============================================================ */
+.vn-spot-layer {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
+  transition: opacity .5s ease;
+  background:
+    radial-gradient(ellipse 62% 60% at 50% 42%, rgba(4,8,18,0) 0%, rgba(4,8,18,0) 48%, rgba(4,8,18,.10) 72%, rgba(4,8,18,.30) 100%),
+    linear-gradient(180deg, rgba(4,8,18,.14) 0%, rgba(4,8,18,.02) 26%, rgba(4,8,18,0) 55%, rgba(4,8,18,.12) 100%);
+}
+.vn-stage.is-speaker-spot .vn-spot-layer { opacity: 1; }
+.vn-stage.ui-hidden .vn-spot-layer,
+.vn-stage.is-ended .vn-spot-layer { opacity: 0; }
+/* 루트 톤 — 극야는 밤 방송의 푸른 그림자, 쿄돌은 가을 도서관의 따뜻한 먹빛(아주 옅게) */
+.vn-stage.char-haru .vn-spot-layer {
+  background:
+    radial-gradient(ellipse 62% 60% at 50% 42%, rgba(4,10,24,0) 0%, rgba(4,10,24,0) 48%, rgba(4,10,24,.10) 72%, rgba(4,10,24,.32) 100%),
+    linear-gradient(180deg, rgba(4,12,30,.15) 0%, rgba(4,12,30,.02) 26%, rgba(4,12,30,0) 55%, rgba(4,12,30,.12) 100%);
+}
+.vn-stage.char-kyodol .vn-spot-layer {
+  background:
+    radial-gradient(ellipse 62% 60% at 50% 42%, rgba(14,10,6,0) 0%, rgba(14,10,6,0) 48%, rgba(14,10,6,.10) 72%, rgba(14,10,6,.30) 100%),
+    linear-gradient(180deg, rgba(18,12,6,.14) 0%, rgba(18,12,6,.02) 26%, rgba(18,12,6,0) 55%, rgba(18,12,6,.12) 100%);
+}
+@media (prefers-reduced-motion: reduce) { .vn-spot-layer { transition: none; } }
