@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_38";
-import { HARU_STORY } from "./story-haru.js?v=v2_38";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_38";
-import { vnAudio } from "./audio.js?v=v2_38";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_38";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_38";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_38";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_38";
+} from "./defaults.js?v=v2_39";
+import { HARU_STORY } from "./story-haru.js?v=v2_39";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_39";
+import { vnAudio } from "./audio.js?v=v2_39";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_39";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_39";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_39";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_39";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -614,6 +614,104 @@ function scheduleScenePlaceStamp(cid, scId, sc, delayMs) {
   else run();
 }
 
+/* ---------- v2.39 — 장 경계 '책갈피' 한 줄 (35차 아사 『AFTER SCHOOL LIBRARY』 $0 이식 아이디어 ② 변형) ----------
+   장(G1~G7 · K1~K7)이 바뀌어 그 장의 첫 장면에 들어올 때, 챕터 타이틀 카드(1.34초)와 장면 시간·장소 스탬프(2초)가
+   끝난 뒤 무대 상단 안전 영역에 그 장의 책갈피 한 줄을 약 2.2초 은은하게 보여 준다.
+   - 루트 톤 구분: 극야 = 밤 방송 주파수(📻 · 쿨 블루) / 쿄돌 = 가을 도서관 책갈피(🔖 · 웜 앰버)
+   - 스포일러 없는 짧은 한 줄(CHAPTER_SUMMARIES 와 별개 데이터 · 진행·호감도·flags·저장값 변경 0)
+   - 장면 스탬프(#scenePlaceStamp)와는 시점을 이어 띄우고(겹침 0), 단서 토스트·신뢰 토스트·히든 배너 등은
+     이미 떠 있는 책갈피 아래로 내려간다 · pointer-events none · aria-hidden · reduced-motion 전환 없음 */
+const CHAPTER_BOOKMARK_MS = 2200; // 페이드 인 .4s + 유지 + 페이드 아웃 .42s
+const CHAPTER_BOOKMARKS = {
+  haru: {
+    G1: '첫 주파수 · 밤 10시의 스튜디오',
+    G2: '0호 테이프 · 3년 전 주파수가 돌아오다',
+    G3: '12초의 잡음 · 비 오는 주파수',
+    G4: '창가의 목격자 · 주파수 너머의 누군가',
+    G5: '세 번의 질문 · 밤 10시의 답',
+    G6: '열두 번째 서가 · 주파수가 닿는 곳',
+    G7: '청취자 0의 밤 · 마지막 전파'
+  },
+  kyodol: {
+    K1: '첫 책갈피 · 낙엽 장서록의 점심시간',
+    K2: '반납되지 않은 책 · 10월 31일의 책갈피',
+    K3: '비 오는 낭독회 · 우산 한 자루',
+    K4: '폐쇄 통보문 · 마지막 장서록의 밤',
+    K5: '기록 대조 · 책갈피 속 세 가지 질문',
+    K6: '봉인 전날 · 열두 번째 서가의 반송 메모',
+    K7: '10월 31일의 장서록 · 마지막 책갈피'
+  }
+};
+function chapterBookmarkOf(cid, sc) {
+  const m = (typeof cid === 'string' && Object.prototype.hasOwnProperty.call(CHAPTER_BOOKMARKS, cid)) ? CHAPTER_BOOKMARKS[cid] : null;
+  const ch = (sc && sc.ch) ? String(sc.ch) : '';
+  return (m && ch && Object.prototype.hasOwnProperty.call(m, ch)) ? m[ch] : '';
+}
+function chapterBookmarkMarkOf(cid) { return cid === 'kyodol' ? '🔖' : '📻'; }
+let chapterBookmarkDelayTimer = null, chapterBookmarkTimer = null, chapterBookmarkFadeTimer = null, chapterBookmarkPending = '';
+function hideChapterBookmark() {
+  clearTimeout(chapterBookmarkDelayTimer); clearTimeout(chapterBookmarkTimer); clearTimeout(chapterBookmarkFadeTimer);
+  chapterBookmarkDelayTimer = chapterBookmarkTimer = chapterBookmarkFadeTimer = null;
+  chapterBookmarkPending = '';
+  const el = $('chapterBookmark'); if (!el) return;
+  el.classList.remove('show');
+  el.hidden = true;
+  el.innerHTML = '';
+}
+/* 상단 안전 영역 배치 — HUD 아래에서 시작해, 가로로 겹치는 다른 상단 요소가 있으면 그 아래로 내린다 */
+function positionChapterBookmark(el) {
+  const stage = $('stageBox'); if (!stage || !el) return;
+  const sr = stage.getBoundingClientRect();
+  const hud = stage.querySelector('.vn-hud');
+  let top = hud ? Math.round(hud.getBoundingClientRect().bottom - sr.top + 8) : 66;
+  const me = el.getBoundingClientRect();
+  ['hiddenNotice', 'clueGainToast', 'soundCaption', 'memoryStamp', 'scenePlaceStamp', 'trustLineToast'].forEach(id => {
+    const o = $(id); if (!o || o.hidden) return;
+    if (o.style && o.style.display === 'none') return;
+    const r = o.getBoundingClientRect();
+    if (r.height <= 0 || r.width <= 0) return;
+    if (r.right <= me.left || r.left >= me.right) return; // 가로로 겹치지 않으면 그대로 둔다
+    const below = Math.round(r.bottom - sr.top + 8);
+    if (below > top) top = below;
+  });
+  el.style.top = `${Math.max(56, top)}px`;
+}
+function showChapterBookmark(cid, sc) {
+  if (currentView !== 'play' || !sc || vnUiHidden) return false;
+  const el = $('chapterBookmark'); if (!el) return false;
+  const text = chapterBookmarkOf(cid, sc);
+  if (!text) return false;
+  el.dataset.route = cid === 'kyodol' ? 'kyodol' : 'haru';
+  el.innerHTML = `<span class="cbk-mark" aria-hidden="true">${chapterBookmarkMarkOf(cid)}</span><span class="cbk-text">${esc(text)}</span>`;
+  el.hidden = false;
+  positionChapterBookmark(el);
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(chapterBookmarkTimer); clearTimeout(chapterBookmarkFadeTimer);
+  chapterBookmarkTimer = setTimeout(() => {
+    chapterBookmarkTimer = null;
+    el.classList.remove('show');
+    chapterBookmarkFadeTimer = setTimeout(() => { chapterBookmarkFadeTimer = null; el.hidden = true; el.innerHTML = ''; }, 420);
+  }, CHAPTER_BOOKMARK_MS);
+  return true;
+}
+/* 장 첫 진입 시 호출 — 챕터 카드·장면 스탬프가 끝난 뒤에 이어서 띄운다(겹침 0 · 그 사이 장면이 바뀌면 취소) */
+function scheduleChapterBookmark(cid, scId, sc, delayMs) {
+  clearTimeout(chapterBookmarkDelayTimer); chapterBookmarkDelayTimer = null;
+  clearTimeout(chapterBookmarkTimer); clearTimeout(chapterBookmarkFadeTimer);
+  const key = `${cid}:${scId}`;
+  chapterBookmarkPending = key;
+  const run = () => {
+    chapterBookmarkDelayTimer = null;
+    if (currentView !== 'play' || activeCharId !== cid || vnUiHidden) { chapterBookmarkPending = ''; return; }
+    const p2 = state.progress && state.progress[cid];
+    if (!p2 || p2.scene !== scId || p2.ended) { chapterBookmarkPending = ''; return; }
+    showChapterBookmark(cid, sc);
+    chapterBookmarkPending = '';
+  };
+  if (delayMs > 0) chapterBookmarkDelayTimer = setTimeout(run, delayMs);
+  else run();
+}
+
 /* ---------- v2.18 — 장면 전환 전면 카드(15차 이식 아이디어) + 히든 대사 배너 상단 배치(15차 지적) ----------
    - showSceneTransition: 새 장면에 들어올 때 '시간·장소'를 #215 퍼스널컬러 톤의 전면 카드로 1.3초 짧게 보여 준다.
      포인터를 막지 않는 장식 레이어(pointer-events:none · aria-hidden)라 대사 진행·선택지 터치에 영향이 없다.
@@ -632,6 +730,7 @@ function hideSceneTransition() {
 function showSceneTransition(cid, sc) {
   if (currentView !== 'play' || !sc || vnUiHidden) return;
   hideScenePlaceStamp(); // v2.32 — 앞 장면의 시간·장소 스탬프가 전환 카드와 겹쳐 보이지 않게 먼저 정리
+  hideChapterBookmark(); // v2.39 — 앞 장의 책갈피 한 줄도 새 장면 전환 카드와 겹치지 않게 정리
   const el = $('sceneTransition'); if (!el) return;
   const c = getChar(cid);
   const place = String(sc.place || '').trim();
@@ -687,6 +786,7 @@ function hideChapterTitleCard() {
 function showChapterTitleCard(cid, sc) {
   if (currentView !== 'play' || !sc || vnUiHidden) return false;
   hideScenePlaceStamp(); // v2.32 — 앞 장면의 시간·장소 스탬프가 챕터 카드와 겹쳐 보이지 않게 먼저 정리
+  hideChapterBookmark(); // v2.39 — 앞 장의 책갈피 한 줄이 새 챕터 카드와 겹치지 않게 정리(아래에서 다시 예약)
   if (!vnDraftMotionOk()) { hideChapterTitleCard(); return false; } // reduced-motion: 즉시 숨김
   const el = $('chapterCard'); if (!el) return false;
   const n = chapterNumOf(sc);
@@ -1055,6 +1155,12 @@ function positionClueGainToast(el) {
   if (sp && !sp.hidden && sp.getBoundingClientRect().height > 0) {
     const sb = Math.round(sp.getBoundingClientRect().bottom - sr.top + 8);
     if (sb > top) top = sb;
+  }
+  // v2.39 — 장 경계 '책갈피' 한 줄이 머무는 중이면 그 아래로 내려 겹치지 않게 한다
+  const bm = $('chapterBookmark');
+  if (bm && !bm.hidden && bm.getBoundingClientRect().height > 0) {
+    const bb = Math.round(bm.getBoundingClientRect().bottom - sr.top + 8);
+    if (bb > top) top = bb;
   }
   el.style.top = `${Math.max(56, top)}px`;
 }
@@ -3580,7 +3686,7 @@ function positionTrustLineToast(el) {
   }
   el.style.top = `${Math.max(56, top)}px`;
   const me = el.getBoundingClientRect();
-  const avoid = ['hiddenNotice', 'clueGainToast', 'scenePlaceStamp', 'soundCaption', 'memoryStamp'].map(id => $(id)).filter(Boolean);
+  const avoid = ['hiddenNotice', 'clueGainToast', 'scenePlaceStamp', 'soundCaption', 'memoryStamp', 'chapterBookmark'].map(id => $(id)).filter(Boolean);
   const crystal = document.querySelector('#choiceCrystalLayer .choice-crystal');
   if (crystal) avoid.push(crystal); // 선택 직후 우상단 「좋은 선택」 배지
   avoid.forEach(o => {
@@ -5141,6 +5247,65 @@ function applyNextScenePreview(cid, scId, sc, li, on) {
   el.hidden = false;
 }
 
+/* ---------- v2.39 — 「탐색 스파클 ✦」 (35차 아사 『AFTER SCHOOL LIBRARY』 $0 이식 · 읽기 전용) ----------
+   관찰 단서가 붙은 줄(line.clue)에만 대사창 하단 오른쪽에 작은 ✦ 버튼을 은은하게 띄운다.
+   누르면 그 줄에서 스친 조각(단서 라벨 · 관찰 경로 · 추리 열쇠/관찰 메모)을 미니 툴팁으로 보여 준다.
+   - 읽기 전용: clue · deductions 저장·판정 로직 무변경(acquireClue 가 이미 기록한 값을 조회만 한다)
+   - 비차단: 누르기는 stopPropagation 으로 대사 진행에 번지지 않는다 · 놓쳐도 진행·호감도·flags 변화 0
+   - 스토리 없는 캐릭터 · 정지 컷 · 침묵 반응 · 엔딩 · 컷/단어 컷/지문/말풍선 줄에서는 숨김 */
+let clueSparkleKey = '';
+function clueSparkleOf(cid, line, p) {
+  if (!line || !line.clue || !line.clue.id) return null;
+  const id = line.clue.id;
+  if (!hasClue(p, id)) return null; // 아직 기록되지 않은 조각은 띄우지 않는다
+  const cat = clueCatalogOf(cid);
+  const label = line.clue.label || (cat[id] && cat[id].label) || '관찰 단서';
+  const via = (line.clue.via || (cat[id] && cat[id].via)) === 'choice' ? '직접 관찰' : '씬 관찰';
+  const target = clueTargetOf(id);
+  let kind = 'clue', note = '';
+  if (target === 'M') { kind = 'memo'; note = '관찰 메모 · 관찰 노트에 함께 남아요'; }
+  else if (DEDUCTIONS && DEDUCTIONS[target]) { kind = 'deduce'; note = `추리 열쇠 · ${DEDUCTIONS[target].title}`; }
+  return { id, label, via, target, kind, note };
+}
+function hideClueSparkle() {
+  clueSparkleKey = '';
+  const btn = $('clueSparkle'), tip = $('clueSparkleTip');
+  if (btn) { btn.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.dataset.key = ''; }
+  if (tip) { tip.hidden = true; tip.innerHTML = ''; tip.dataset.key = ''; }
+}
+function renderClueSparkleTipHtml(info) {
+  return `<div class="cst-head"><span class="cst-k">✦ 탐색 조각</span><span class="cst-via">${esc(info.via)}</span></div>` +
+    `<div class="cst-label">${esc(info.label)}</div>` +
+    (info.note ? `<div class="cst-note">${esc(info.note)}</div>` : '');
+}
+function applyClueSparkle(cid, scId, li, line, p, on) {
+  const btn = $('clueSparkle'), tip = $('clueSparkleTip');
+  if (!btn) return;
+  const info = on ? clueSparkleOf(cid, line, p) : null;
+  if (!info) { if (!btn.hidden || clueSparkleKey) hideClueSparkle(); else btn.dataset.key = ''; return; }
+  const key = `${cid}|${scId}|${li}|${info.id}`;
+  if (clueSparkleKey && clueSparkleKey !== key) clueSparkleKey = ''; // 줄이 바뀌면 열린 툴팁은 닫힌 상태로
+  btn.dataset.key = key;
+  btn.hidden = false;
+  btn.setAttribute('aria-expanded', clueSparkleKey === key ? 'true' : 'false');
+  btn.title = `탐색 조각 · ${info.label}`;
+  if (tip) {
+    if (tip.dataset.key !== key) { tip.dataset.key = key; tip.innerHTML = renderClueSparkleTipHtml(info); }
+    tip.hidden = clueSparkleKey !== key;
+    tip.onclick = (ev) => { // 툴팁을 누르면 닫기만 한다(대사 진행으로 번지지 않음)
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      clueSparkleKey = ''; tip.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    };
+  }
+  btn.onclick = (ev) => {
+    if (ev && ev.stopPropagation) ev.stopPropagation(); // 대사창 클릭(다음 줄)으로 번지지 않는다
+    clueSparkleKey = (clueSparkleKey === key) ? '' : key;
+    const open = clueSparkleKey === key;
+    if (tip) tip.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+}
+
 function renderStory(c) {
   // 방어 가드: 미해금 루트면 Ch.1-1을 열지 않고 홈으로 복귀 (switchView('play') 가드와 2중 방어)
   if (hasStory(c.id) && !routeUnlocked(c.id)) { switchView('home'); return; }
@@ -5169,6 +5334,7 @@ function renderStory(c) {
     hideChoiceHook(); // v2.32 — 스토리 없는 캐릭터: 이전 선택지 속마음 훅 정리
     hideRecheck(); // v2.33 — 스토리 없는 캐릭터: 다시 살펴보기 정리
     hideNextScenePreview(); // v2.36 — 스토리 없는 캐릭터: 다음 장면 예고 줄 정리
+    hideClueSparkle(); // v2.39 — 스토리 없는 캐릭터: 탐색 스파클 정리
     hideDialogueSignal(); // v2.34 — 스토리 없는 캐릭터: 파형 배지 정리
     $('hiddenNotice').style.display = 'none';
     $('dialogueNext').style.display = 'none';
@@ -5313,10 +5479,18 @@ function renderStory(c) {
   //   챕터 타이틀 카드(1.34초)나 장면 전환 카드(1.3초)가 먼저 뜨면 그 카드가 끝난 뒤에 이어서 띄운다.
   const sceneStampNow = sceneStampTextOf(sc);
   const sceneStampKeyNow = `${c.id}:${scId}`; // v2.34 — charId:sceneId 기준(같은 장면 재진입 중복 억제 · 새 장면·캐릭터 전환에만 표시)
-  if (!p.ended && sceneStampNow && sceneStampKeyNow !== sceneStampKey && sceneStampKeyNow !== sceneStampPending) {
+  const sceneStampWillShow = !!(!p.ended && sceneStampNow && sceneStampKeyNow !== sceneStampKey && sceneStampKeyNow !== sceneStampPending);
+  if (sceneStampWillShow) {
     sceneStampPending = sceneStampKeyNow;
     const sceneStampDelay = (chapterCardWanted && vnDraftMotionOk()) ? (CHAPTER_CARD_MS + 440) : (transitionWillShow ? 1360 : 0);
     scheduleScenePlaceStamp(c.id, scId, sc, sceneStampDelay);
+  }
+  // v2.39 — 장 경계 '책갈피' 한 줄: 그 장의 첫 장면 진입(챕터 카드가 허용된 순간)에만.
+  //   챕터 카드(1.34초) → 장면 시간·장소 스탬프(2초 + 페이드)가 끝난 뒤 이어서 띄우므로 스탬프와 겹치지 않는다.
+  if (!p.ended && chapterCardWanted && chapterBookmarkOf(c.id, sc)) {
+    const cardLead = (vnDraftMotionOk()) ? (CHAPTER_CARD_MS + 440) : 0; // reduced-motion: 카드는 건너뛰고 스탬프 뒤에 바로
+    const bookmarkDelay = cardLead + (sceneStampWillShow ? (SCENE_STAMP_MS + 380 + 80) : 0);
+    scheduleChapterBookmark(c.id, scId, sc, bookmarkDelay);
   }
 
   // 엔딩 카드
@@ -5389,6 +5563,7 @@ function renderStory(c) {
     hideChoiceHook(); // v2.32 — 선택 직후 정지 컷에서는 속마음 훅 숨김
     hideRecheck(); // v2.33 — 선택 직후 정지 컷에서는 다시 살펴보기 숨김
     hideNextScenePreview(); // v2.36 — 선택 직후 정지 컷에서는 다음 장면 예고 숨김
+    hideClueSparkle(); // v2.39 — 정지 컷에서는 탐색 스파클 숨김
     const bprops = $('vnPropLayer'); if (bprops) bprops.innerHTML = '';
     const blegend = $('choiceLegend'); if (blegend) { blegend.hidden = true; blegend.innerHTML = ''; }
     stopDraftTyping();
@@ -5467,8 +5642,9 @@ function renderStory(c) {
   if (tapeWaveEl) { tapeWaveEl.hidden = !signalOn; tapeWaveEl.dataset.kind = signalOn ? sigKind : ''; }
   // v2.37 — 「나레이션 라벨」: 일반 나레이터 서술 줄의 빈 #speakerName 자리에만 루트 고정 소형 대문자 라벨
   // (연출 지문 .is-dir · 컷 .is-cut · 한 단어 컷 .is-word · 말풍선 · 침묵 반응 · 속마음과 배타)
+  // v2.39 — 파형 배지(.is-signal) 줄과도 배타: 파형이 이미 '방송' 표시라 같은 줄에 라벨을 이중으로 붙이지 않는다(35차 P3 관찰 정리)
   const narrLabel = narrLine ? narrationLabelOf(c.id) : '';
-  const narrLabelOn = !!narrLabel && !innerLine && !dirLine && !bubbleMode && !sil && !dbox.classList.contains('is-cut') && !dbox.classList.contains('is-word');
+  const narrLabelOn = !!narrLabel && !innerLine && !dirLine && !bubbleMode && !sil && !signalOn && !dbox.classList.contains('is-cut') && !dbox.classList.contains('is-word');
   dbox.classList.toggle('is-narr-label', narrLabelOn);
   if (narrLabelOn) spNameEl.textContent = narrLabel;
   dbox.classList.remove('is-drafting', 'is-beat');
@@ -5496,6 +5672,8 @@ function renderStory(c) {
   applyRecheck(c.id, scId, sc, lines, li, p, !p.ended && (!sil || sil.kind === 'react') && (sc.memoryCheck ? (atLastLine && hasChoices) : true));
   // v2.36 — 「다음 장면 예고 줄」: 장 마지막 줄(또는 엔딩 직전 줄)에서만 대사창 하단에 다음 장/장면을 한 줄 예고(스포일러 없음 · 진행 무변경)
   applyNextScenePreview(c.id, scId, sc, li, !p.ended && !sil && atLastLine);
+  // v2.39 — 「탐색 스파클 ✦」: 관찰 단서가 붙은 줄에서만 대사창 하단 오른쪽에 은은하게 뜨는 읽기 전용 조각 버튼
+  applyClueSparkle(c.id, scId, li, line, p, !p.ended && !sil && !bubbleMode && !dirLine && !dbox.classList.contains('is-cut') && !dbox.classList.contains('is-word'));
   // v2.16 — 선택지 소품 사진 프레임 레이어(장면 전환 시 이전 프레임 정리)
   const propLayer = $('vnPropLayer');
   if (propLayer) propLayer.innerHTML = '';
@@ -6511,9 +6689,11 @@ function resetVnTransient() {
   hideClueGainToast(); // v2.31 — 화면 이탈·불러오기·초기화 시 단서 획득 토스트 정리
   hideTrustLineToast(); // v2.38 — 화면 이탈·불러오기·초기화·캐릭터 전환 시 신뢰 한 줄 토스트 정리
   hideScenePlaceStamp(); // v2.32 — 화면 이탈·불러오기·초기화 시 장면 시간·장소 스탬프 정리
+  hideChapterBookmark(); // v2.39 — 화면 이탈·불러오기·초기화 시 장 경계 책갈피 한 줄 정리
   hideChoiceHook(); // v2.32 — 화면 이탈·불러오기·초기화 시 선택지 속마음 훅 정리
   hideRecheck(); // v2.33 — 화면 이탈·불러오기·초기화 시 다시 살펴보기 정리
   hideNextScenePreview(); // v2.36 — 화면 이탈·불러오기·초기화 시 다음 장면 예고 줄 정리
+  hideClueSparkle(); // v2.39 — 화면 이탈·불러오기·초기화 시 탐색 스파클·미니 툴팁 정리
   hideLogSummary(); // v2.36 — 화면 이탈·불러오기·초기화 시 장면 요약 카드 정리
   vnJumping = false;
   if (vnJumpTimer) { clearTimeout(vnJumpTimer); vnJumpTimer = null; }

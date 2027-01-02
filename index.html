@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_38">
+<link rel="stylesheet" href="css/vn.css?v=v2_39">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -731,6 +731,8 @@
       <div class="trust-line-toast" id="trustLineToast" role="status" aria-live="polite" hidden></div>
       <!-- v2.32 — 장면 시간·장소 스탬프 한 줄(29회차 · 『Nine years』 이식): 새 장면 진입 때 무대 상단 안전 영역에 은은하게 약 2초(◇ 요일 · 장소 · 시간대 · pointer-events none · 장식 레이어 aria-hidden) -->
       <div class="scene-place-stamp" id="scenePlaceStamp" aria-hidden="true" hidden></div>
+      <!-- v2.39 — 장 경계 '책갈피' 한 줄: 장이 바뀌어 첫 장면에 들어올 때(챕터 카드 → 장면 스탬프 뒤) 무대 상단 안전 영역에 그 장의 책갈피 한 줄을 약 2.2초 은은하게 보여 준다(루트 톤 구분 · pointer-events none · 장식 레이어 aria-hidden) -->
+      <div class="chapter-bookmark" id="chapterBookmark" aria-hidden="true" hidden></div>
 
       <div class="sprite-wrap"><img class="sprite vn-sprite--alpha" id="vnSprite" src="assets/geukya-default.webp?v=geukya7" width="864" height="1152" loading="lazy" decoding="async" alt="극야"></div>
       <div class="vn-fx-layer" id="vnFxLayer" aria-hidden="true"></div>
@@ -779,8 +781,12 @@
           <!-- v2.36 — 「다음 장면 예고 줄」: 장 마지막 줄(다음 장·씬 경계 또는 엔딩 직전)에서만 대사창 하단 왼쪽에 다음 장면을 작고 은은하게 한 줄 예고(pointer-events none · 장식 레이어) -->
           <div class="dialogue-foot">
             <span class="next-scene-preview" id="nextScenePreview" role="note" aria-label="다음 장면 예고" hidden></span>
+            <!-- v2.39 — 「탐색 스파클 ✦」: 관찰 단서가 붙은 줄에서만 은은하게 뜨는 읽기 전용 조각 버튼(누르면 미니 툴팁 · stopPropagation으로 대사 진행과 무관) -->
+            <button class="clue-sparkle" id="clueSparkle" type="button" aria-label="탐색 조각 보기" aria-expanded="false" aria-controls="clueSparkleTip" hidden><span class="cs-star" aria-hidden="true">✦</span><span class="cs-label">조각</span></button>
             <span class="next-hint" id="dialogueNext">다음 ▾</span>
           </div>
+          <!-- v2.39 — 탐색 조각 미니 툴팁(읽기 전용 오버레이 · pointer-events none · 대사창 안에서만 표시) -->
+          <div class="clue-sparkle-tip" id="clueSparkleTip" role="note" aria-label="탐색 조각" hidden></div>
         </div>
         <!-- v2.15 몰입 모드 — 하단에는 핵심 컨트롤(AUTO · SKIP · LOG · HIDE)만, 나머지(⏭ 선택지 · 챕터 맵 · SAVE · LOAD · BGM · SFX)는 ≡ 메뉴로 접는다 -->
         <div class="vn-controls">
@@ -1346,7 +1352,7 @@
     } catch (e) {}
   })();
 </script>
-<script type="module" src="js/audio.js?v=v2_38"></script>
-<script type="module" src="js/app.js?v=v2_38"></script>
+<script type="module" src="js/audio.js?v=v2_39"></script>
+<script type="module" src="js/app.js?v=v2_39"></script>
 </body>
 </html>
