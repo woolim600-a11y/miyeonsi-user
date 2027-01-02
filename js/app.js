@@ -22,14 +22,14 @@ import {
   ITEM_PRICES, MAX_SAVE_SLOTS, MBTI_CHANGE_MAX, MBTI_CHANGE_COST, COIN_JOB,
   ITEM_AFF_MIN, ITEM_COIN_COST, MONEY_ENDING_COINS, HIDDEN_LINE_COST, CARD_UNLOCK_COST,
   EPILOGUE_ENDINGS, ENDING_RANKS
-} from "./defaults.js?v=v2_40";
-import { HARU_STORY } from "./story-haru.js?v=v2_40";
-import { KYODOL_STORY } from "./story-kyodol.js?v=v2_40";
-import { vnAudio } from "./audio.js?v=v2_40";
-import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_40";
-import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_40";
-import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_40";
-import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_40";
+} from "./defaults.js?v=v2_41";
+import { HARU_STORY } from "./story-haru.js?v=v2_41";
+import { KYODOL_STORY } from "./story-kyodol.js?v=v2_41";
+import { vnAudio } from "./audio.js?v=v2_41";
+import { POV_CARDS, XOVER_POV_CARDS } from "./pov.js?v=v2_41";
+import { XOVER_EPILOGUE } from "./story-xover.js?v=v2_41";
+import { DEDUCTIONS, DEDUCTION_TARGETS, TARGET_NOTE, TARGET_CONFIRMED, MEMO_CLUES, clueTargetOf, GLOSSARY } from "./deductions.js?v=v2_41";
+import { CHOICE_DIRS, CHOICE_DIR_ORDER, choiceDirOf, choiceDirsOf } from "./choice-dirs.js?v=v2_41";
 
 /* ---------- Firebase 프로젝트 (atelier-select · miyeonsi_* 네임스페이스만 사용) ---------- */
 const firebaseConfig = {
@@ -692,8 +692,10 @@ function showChapterBookmark(cid, sc) {
   const el = $('chapterBookmark'); if (!el) return false;
   const text = chapterBookmarkOf(cid, sc);
   if (!text) return false;
+  const wc = weekCountdownOf(sc); // v2.41 — 7일 카운트다운 헤더(D-6 ~ D-DAY · 순수 조회)
   el.dataset.route = cid === 'kyodol' ? 'kyodol' : 'haru';
-  el.innerHTML = `<span class="cbk-mark" aria-hidden="true">${chapterBookmarkMarkOf(cid)}</span><span class="cbk-text">${esc(text)}</span>`;
+  el.innerHTML = `<span class="cbk-mark" aria-hidden="true">${chapterBookmarkMarkOf(cid)}</span><span class="cbk-text">${esc(text)}</span>` +
+    (wc ? `<span class="cbk-day">${esc(wc.label)}</span>` : '');
   el.hidden = false;
   positionChapterBookmark(el);
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
@@ -780,6 +782,35 @@ let chapterCardTimer = null, chapterCardFadeTimer = null;
 function chapterNumOf(sc) {
   const n = Number(String((sc && sc.ch) || '').replace(/[^0-9]/g, ''));
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+/* ---------- v2.41 — 「7일 카운트다운 헤더」 (37회차 아사 『Cafelov』 $0 이식 아이디어 ②) ----------
+   현재 장(day 1~7 · G1~G7 / K1~K7)에서 파생한 남은 날 배지 — D-6 ~ D-1 · D-DAY.
+   새 데이터·저장값 없이 장면의 day/ch만 읽는 순수 조회(스포일러 0 · 진행/호감도/flags 무변경).
+   표시 자리: HUD 라우트 칩 옆(데스크톱) · 관찰 노트 헤더 배지 · 장 경계 책갈피 끝 · ≡ 드로어 장면 정보. */
+const WEEK_DAYS = 7;
+function weekCountdownOf(sc) {
+  if (!sc || typeof sc !== 'object') return null;
+  let day = Number(sc.day);
+  if (!Number.isFinite(day) || day < 1) day = chapterNumOf(sc); // day가 없으면 ch(G1~G7 / K1~K7)에서 파생
+  if (!Number.isFinite(day) || day < 1) return null;
+  day = Math.min(WEEK_DAYS, Math.floor(day));
+  const left = WEEK_DAYS - day;
+  return {
+    day, total: WEEK_DAYS, left,
+    label: left <= 0 ? 'D-DAY' : `D-${left}`,
+    dayLabel: `Day ${day}/${WEEK_DAYS}`,
+    title: `7일 카운트다운 · Day ${day}/${WEEK_DAYS} · ${left <= 0 ? '마지막 날' : `${left}일 남음`}`
+  };
+}
+function applyWeekDayChip(sc) {
+  const el = $('hudDayChip'); if (!el) return;
+  const wc = weekCountdownOf(sc);
+  if (!wc) { el.hidden = true; el.removeAttribute('data-day'); return; }
+  el.hidden = false;
+  el.dataset.day = String(wc.day);
+  el.title = wc.title;
+  const t = $('hudDayText');
+  if (t) t.textContent = wc.label;
 }
 function chapterTitleOf(sc) {
   const raw = String((sc && sc.title) || '').trim();
@@ -1945,7 +1976,7 @@ function noteStateOf(p, target) {
   const n = clueCountOf(p, target);
   if (deduced(activeCharId, target)) return { key: 'done', label: '확정', n };
   if (n >= 2) return { key: 'ready', label: '추리 가능', n };
-  if (n >= 1) return { key: `ing${n}`, label: `관찰 중 ${n}/3`, n };
+  if (n >= 1) return { key: `ing${n}`, label: '관찰 중', n }; // v2.41 — n/3 은 카드 헤더의 3칸 도트(◆◆◇)가 보여 준다
   return { key: 'locked', label: '???', n };
 }
 function renderNoteBook() {
@@ -1962,6 +1993,14 @@ function renderNoteBook() {
   const done = note.done;
   const badge = $('vnNoteCompleteBadge');
   if (badge) badge.hidden = !note.complete;
+  /* v2.41 — 「7일 카운트다운 헤더」: 관찰 노트 헤더에 현재 장에서 파생한 남은 날 배지(D-6 ~ D-DAY · 순수 조회) */
+  const scNow = storyOf(cid).scenes[p.scene];
+  const wc = weekCountdownOf(scNow);
+  const dayBadge = $('vnNoteDayBadge');
+  if (dayBadge) {
+    if (wc) { dayBadge.hidden = false; dayBadge.textContent = `${wc.dayLabel} · ${wc.label}`; dayBadge.title = wc.title; }
+    else { dayBadge.hidden = true; dayBadge.textContent = ''; }
+  }
   /* v2.7 — 관찰 노트 상단 원형 눈금 클록(챕터 진행 7칸 · 관찰 추리 4칸 · 호감 게이지) */
   const clocks = $('vnNoteClocks');
   if (clocks) clocks.innerHTML = clockStripHtml(cid, 'note');
@@ -1969,17 +2008,20 @@ function renderNoteBook() {
   renderCaseBoard(cid); // v2.40 — 사건 보드 요약 바(읽기 전용 · 수집 단서 n/전체 · 확정 추리 n/전체 · 증거 회수 한 줄)
   const isGloss = noteTab === 'glossary';
   const sub = $('vnNoteSub');
+  /* v2.41 — 37차 P3 중복 정리: 수집 단서 n/12 · 확정 추리 n/4 는 사건 보드(#noteCaseBoard)가 한 번만 보여 준다 */
   if (sub) sub.textContent = isGloss
     ? `${c.name} · 용어 ${noteGlossaryOf(cid).terms.length}개 · 스포일러 없는 입문 설명`
-    : `${c.name} · 수집 ${gotClues}/${totalClues} · 확정 ${done}/${note.total} · 추리는 무료(슬레이트 0)`;
+    : `${c.name} · 추리는 무료(슬레이트 0)`;
   const body = $('vnNoteBody');
   if (!body) return;
   if (isGloss) { body.innerHTML = renderNoteGlossaryHtml(cid); return; }
+  const memChecked = Math.min(3, Math.floor(Number(p.flags.memAll) || 0));
+  /* v2.41 — 아래 진행 바의 중복 수치 정리: 확정 추리(n/4)·관찰 단서(n/12)는 위 사건 보드와 클록이 보여 주므로
+     진행 바는 막대(진행률)와 기억 체크(n/3)만 남긴다. */
   const head = `
     <div class="map-overall note-overall${note.complete ? ' is-complete' : ''}">
-      <div class="map-overall-top"><span>관찰 노트 확정</span><span class="note-prog"><b>${done} / ${note.total}</b><em>· ${note.pct}%</em></span></div>
-      <div class="mo-track"><div class="mo-fill" style="width:${note.pct}%"></div></div>
-      <div class="mo-meta"><span>관찰 단서 ${gotClues} / ${totalClues}</span><span>기억 체크 ${Math.min(3, Math.floor(Number(p.flags.memAll) || 0))} / 3</span></div>
+      <div class="map-overall-top"><span>관찰 노트 확정 진행</span><span class="mo-side">기억 체크 ${memChecked} / 3</span></div>
+      <div class="mo-track" role="img" aria-label="관찰 노트 확정 진행률 ${note.pct}%"><div class="mo-fill" style="width:${note.pct}%"></div></div>
     </div>`;
   const cards = targets.map(t => {
     const d = DEDUCTIONS[t];
@@ -2011,12 +2053,13 @@ function renderNoteBook() {
     const action = deduced(cid, t)
       ? ''
       : `<button class="btn sm note-deduce ${st.n >= 2 ? '' : 'disabled'}" type="button" data-deduce="${esc(t)}" ${st.n >= 2 ? '' : 'disabled'}>${st.n >= 2 ? '🔎 추리하기' : '단서 2개 이상 필요'}</button>`;
+    const dots = [1, 2, 3].map(i => `<span class="nd${i <= st.n ? ' on' : ''}" aria-hidden="true">◆</span>`).join('');
     return `<div class="note-card note-${st.key}">
       <div class="note-head">
         <div class="note-title">${esc(d.title)}</div>
-        <span class="note-badge nb-${st.key}">${esc(st.label)}</span>
+        <span class="note-head-r"><span class="note-dots" role="img" aria-label="획득 단서 ${st.n}/3" title="획득 단서 ${st.n}/3">${dots}</span><span class="note-badge nb-${st.key}">${esc(st.label)}</span></span>
       </div>
-      <div class="note-sub">${esc(TARGET_NOTE[t] || '')} · 단서 ${st.n}/3</div>
+      <div class="note-sub">${esc(TARGET_NOTE[t] || '')}</div>
       <ul class="note-clues" aria-label="수집한 단서">${rows}</ul>
       ${confirmed}
       ${reactLine}
@@ -5089,9 +5132,14 @@ function updateDrawerSceneInfo() {
   // v2.31 — 관찰 단서 카운터(현재 루트 전용 · n/전체)를 드로어 장면 정보에도 함께 보여 준다(모바일 HUD 칩의 짝)
   const cidD = activeCharId;
   const cgD = hasStory(cidD) ? clueProgressOf(cidD, ensureProg(cidD)) : { got: 0, total: 0 };
+  // v2.41 — 7일 카운트다운 헤더(현재 장에서 파생한 남은 날 · 순수 조회 · 모바일 HUD 대체 표시)
+  const pD = hasStory(cidD) ? (state.progress && state.progress[cidD]) : null;
+  const scD = pD ? storyOf(cidD).scenes[pD.scene] : null;
+  const wcD = weekCountdownOf(scD);
   box.innerHTML = `
     ${ch ? `<div class="ds-chapter">${esc(ch)}</div>` : ''}
     ${(tm || pl) ? `<div class="ds-meta">${esc([tm, pl].filter(Boolean).join(' · '))}</div>` : ''}
+    ${wcD ? `<div class="ds-meta">⌛ 7일 카운트다운 · ${esc(wcD.dayLabel)} · ${esc(wcD.label)}</div>` : ''}
     ${radio ? `<div class="ds-meta">${esc(radio)}</div>` : ''}
     ${cgD.total ? `<div class="ds-meta">📓 관찰 단서 <b>${cgD.got}</b> / ${cgD.total}</div>` : ''}
     <div class="ds-meta">${esc(compat)} · 🪙 코인 <b>${coinsDisplayValue()}</b> · 🎟 슬레이트 <b>${state.slates}</b></div>`;
@@ -5321,7 +5369,39 @@ function hideClueSparkle() {
   clueSparkleKey = '';
   const btn = $('clueSparkle'), tip = $('clueSparkleTip');
   if (btn) { btn.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.dataset.key = ''; }
-  if (tip) { tip.hidden = true; tip.innerHTML = ''; tip.dataset.key = ''; }
+  if (tip) { tip.hidden = true; tip.innerHTML = ''; tip.dataset.key = ''; tip.style.bottom = ''; }
+}
+/* v2.41 — 37차 P3 수정: 미니 툴팁을 대사창 본문 위(안쪽)에 겸치는 대신 대사창 바같 위쪽으로 올린다.
+   대사창 바로 위에 '다시 살펴보기' 버튼·선택지 등이 떠 있으면 가로로 겸치는 만큼 그 위로 올려
+   대사 끝 글자·버튼 어느 쪽도 가리지 않게 한다(순수 배치 · 저장값 무변경). */
+function positionClueSparkleTip() {
+  const db = $('dialogueBox'), tip = $('clueSparkleTip');
+  if (!db || !tip || tip.hidden) return;
+  tip.style.bottom = ''; // 기본값 = CSS bottom: calc(100% + 8px) (대사창 바로 위)
+  const dbr = db.getBoundingClientRect();
+  const tir = tip.getBoundingClientRect();
+  if (!tir.height || !dbr.height) return;
+  let bottomPx = Math.round(dbr.height + 8); // tip bottom = 대사창 top - 8
+  let minTop = dbr.top - 8;
+  ['recheckWrap', 'tierShiftBanner', 'choiceHook', 'choiceTimer', 'choiceLegend', 'choiceCondTip', 'vnChoices'].forEach(id => {
+    const o = $(id); if (!o || o.hidden) return;
+    const cs = getComputedStyle(o);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    const r = o.getBoundingClientRect();
+    if (r.height <= 0 || r.width <= 0) return;
+    if (r.bottom > dbr.top + 1) return; // 대사창 위쪽에 있는 요소만
+    if (r.right <= tir.left || r.left >= tir.right) return; // 가로로 겸치지 않으면 그대로
+    const top = r.top - 8;
+    if (top < minTop) minTop = top;
+  });
+  bottomPx = Math.max(bottomPx, Math.round(dbr.bottom - minTop));
+  // 화면 위로 넘치지 않게 상단(뷰포트 8px) 기준으로 클램프
+  const hud = document.querySelector('.vn-hud');
+  const hudBottom = hud ? hud.getBoundingClientRect().bottom : 0;
+  const topLimit = Math.max(8, Math.round(hudBottom) + 6);
+  const maxBottom = Math.round(dbr.bottom - topLimit - tir.height);
+  if (bottomPx > maxBottom) bottomPx = Math.max(Math.round(dbr.height + 8), maxBottom);
+  tip.style.bottom = `${bottomPx}px`;
 }
 function renderClueSparkleTipHtml(info) {
   return `<div class="cst-head"><span class="cst-k">✦ 탐색 조각</span><span class="cst-via">${esc(info.via)}</span></div>` +
@@ -5342,6 +5422,7 @@ function applyClueSparkle(cid, scId, li, line, p, on) {
   if (tip) {
     if (tip.dataset.key !== key) { tip.dataset.key = key; tip.innerHTML = renderClueSparkleTipHtml(info); }
     tip.hidden = clueSparkleKey !== key;
+    if (!tip.hidden) positionClueSparkleTip(); // v2.41 — 열린 상태로 다시 그릴 때도 대사창 위쪽 배치 유지
     tip.onclick = (ev) => { // 툴팁을 누르면 닫기만 한다(대사 진행으로 번지지 않음)
       if (ev && ev.stopPropagation) ev.stopPropagation();
       clueSparkleKey = ''; tip.hidden = true; btn.setAttribute('aria-expanded', 'false');
@@ -5352,6 +5433,7 @@ function applyClueSparkle(cid, scId, li, line, p, on) {
     clueSparkleKey = (clueSparkleKey === key) ? '' : key;
     const open = clueSparkleKey === key;
     if (tip) tip.hidden = !open;
+    if (open) { collapseRecheckPanel(); positionClueSparkleTip(); } // v2.41 — 대사창 위로 올리고 선택 전 패널은 접는다
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   };
 }
@@ -5374,6 +5456,7 @@ function renderStory(c) {
     $('sceneLabel').textContent = '준비 중';
     const rcNs = $('hudRouteChip'); if (rcNs) rcNs.hidden = true; // v2.31 — 스토리 없는 캐릭터는 라우트/단서 칩 숨김
     const ccNs = $('hudClueChip'); if (ccNs) ccNs.hidden = true;
+    const wdNs = $('hudDayChip'); if (wdNs) wdNs.hidden = true; // v2.41 — 스토리 없는 캐릭터는 7일 카운트다운 배지 숨김
     applySceneTimeChip(null);
     $('speakerName').textContent = c.name;
     $('speakerName').dataset.who = ''; // v2.35 — 스토리 없는 캐릭터: 호칭 갱신 대상 아님
@@ -5443,6 +5526,7 @@ function renderStory(c) {
     rcEl.title = `현재 루트 · ${routeMetaOf(c.id).label}${sc.title ? ` · ${sc.title}` : ''}`;
   }
   applySceneTimeChip(sc);
+  applyWeekDayChip(sc); // v2.41 — 7일 카운트다운 헤더(HUD 라우트 칩 옆 D-6 ~ D-DAY)
   const spFill = $('sceneProgressFill'), spLabel = $('sceneProgressLabel');
   if (spFill) spFill.style.width = `${Math.round(((sm.index || 1) / (sm.total || sInfo.seq.length)) * 1000) / 10}%`;
   if (spLabel) spLabel.textContent = `${sm.index || 1} / ${sm.total || sInfo.seq.length}`;
@@ -5797,6 +5881,7 @@ function renderStory(c) {
       btn.innerHTML = `<span class="cb-main">${yn}${esc(ch.text)}${sub ? `<span class="cb-sub">${esc(sub)}</span>` : ''}${cond ? `<span class="cb-cond" id="${esc(condId)}" role="note">${esc(cond)}</span>` : ''}</span>` +
         `<span class="cb-tail">${cond ? '<span class="cb-cond-ic" aria-hidden="true">ⓘ</span>' : ''}${disabled ? '🔒' : '›'}</span>`;
       if (cond) btn.setAttribute('aria-describedby', condId);
+      btn.setAttribute('aria-keyshortcuts', String(chIdx + 1)); // v2.41 — 숫자키 1~4 단축키 안내(키캡 글리프 없이 aria로만)
       btn.onclick = () => { if (disabled) { toast('조건을 충족하지 않아 선택할 수 없어요.'); return; } clearChoiceTimer(); vnAudio.playSfx('choice'); captionSfx('choice'); handleChoice(c, sc, scId, ch); };
       if (cond) {
         const ic = btn.querySelector('.cb-cond-ic');
@@ -7643,6 +7728,50 @@ $('vnDrawerClose').addEventListener('touchstart', (e) => { e.preventDefault(); e
 $('vnDrawerScrim')?.addEventListener('pointerdown', () => closeVnDrawer());
 $('vnDrawerScrim')?.addEventListener('click', closeVnDrawer);
 $('playSaveBtn').onclick = () => { openSaveSheet(); };
+/* ---------- v2.41 — 보너스 키보드 단축키 (37회차 아사 『Cafelov』 $0 이식: 선택지 숫자키 · L 로그) ----------
+   - 숫자 1~4: 선택지가 열려 있고(choices.pending 아님) 해당 인덱스가 존재할 때만 그 선택지를 고른다.
+   - L: 백로그(LOG) 열기/닫기 토글. 힌트는 aria-keyshortcuts로만(별도 키캡 글리프 없음).
+   - 안전 가드: 플레이 뷰 아님 · 모달/드로어/관찰 노트/도감·속마음/맵/설정/에피소드/엔딩 카드 열림 ·
+     INPUT/TEXTAREA/SELECT/contentEditable 포커스 · HIDE(.ui-hidden) · Ctrl/Meta/Alt 조합 · key repeat에서 무시. */
+function shortcutInputBlocked() {
+  const ae = document.activeElement;
+  if (!ae) return false;
+  const tag = ae.tagName || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable) return true;
+  return false;
+}
+function pickChoiceByKey(n) {
+  if (currentView !== 'play') return false;
+  if (shortcutInputBlocked() || choiceTimerBlocked()) return false;
+  const box = $('vnChoices'); if (!box) return false;
+  if (box.classList.contains('pending')) return false; // 타이핑·정착 전에는 무시
+  const btns = Array.prototype.slice.call(box.querySelectorAll('.choice-btn'));
+  const btn = btns[n - 1];
+  if (!btn) return false;
+  btn.click();
+  return true;
+}
+function toggleVnLogByKey() {
+  if (currentView !== 'play') return false;
+  if (shortcutInputBlocked()) return false;
+  const log = $('vnLogBack');
+  if (log && log.classList.contains('open')) { closeVnLog(); return true; }
+  if (choiceTimerBlocked()) return false; // 다른 오버레이·드로어가 열려 있으면 열지 않는다
+  if (!$('vnLogList')) return false;
+  openVnLog();
+  return true;
+}
+document.addEventListener('keydown', (e) => {
+  if (currentView !== 'play') return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.key >= '1' && e.key <= '4' && e.key.length === 1) {
+    if (pickChoiceByKey(Number(e.key))) e.preventDefault();
+    return;
+  }
+  if (e.key === 'l' || e.key === 'L') {
+    if (toggleVnLogByKey()) e.preventDefault();
+  }
+});
 document.addEventListener('keydown', (e) => {
   if (currentView !== 'play') return;
   if (e.key === 'Escape') {
@@ -7768,6 +7897,7 @@ function setVnViewportHeight() {
 }
 setVnViewportHeight();
 window.addEventListener('resize', setVnViewportHeight);
+window.addEventListener('resize', () => { const tip = $('clueSparkleTip'); if (tip && !tip.hidden) positionClueSparkleTip(); }); // v2.41 — 열린 툴팁 위치 재계산
 window.addEventListener('orientationchange', () => setTimeout(setVnViewportHeight, 120));
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', setVnViewportHeight);

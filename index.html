@@ -526,7 +526,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="css/vn.css?v=v2_40">
+<link rel="stylesheet" href="css/vn.css?v=v2_41">
 <!-- v2.29 — CWV: LCP 히어로 배경(bg-campus.webp · ~137KB)을 HTML 파서가 히어로를 만나기 전에 미리 요청 -->
 <link rel="preload" as="image" href="assets/bg-campus.webp?v=v2_29" fetchpriority="high">
 </head>
@@ -687,6 +687,8 @@
           <button class="vn-icon-btn" id="backFromPlayBtn" aria-label="홈으로">←</button>
           <!-- v2.31 — 상단 라우트/챕터 표시: 현재 루트명 + 챕터(장이 바뀌면 갱신 · 480px 이하에서는 Ch.n만) -->
           <span class="hud-chip hud-route-chip" id="hudRouteChip" title="현재 루트 · 챕터"><span class="rc-route" id="hudRouteName">심야 주파수 10PM</span><span class="rc-sep" aria-hidden="true">·</span><span class="rc-ch" id="hudRouteChapter">Ch.1</span></span>
+          <!-- v2.41 — 「7일 카운트다운 헤더」: 현재 장(1~7)에서 파생한 남은 날 배지(D-6 ~ D-DAY · 순수 조회 · 데스크톱 HUD · 480px 이하에서는 드로어·관찰 노트·책갈피에 표시) -->
+          <span class="hud-chip hud-day-chip" id="hudDayChip" title="7일 카운트다운" hidden><b id="hudDayText">D-6</b></span>
           <div class="hud-extra" hidden>
             <span class="hud-chip day-chip" id="chapterChip">Ch.1 · 첫 만남</span>
             <span class="hud-chip time-chip" id="sceneTimeChip" title="가상 시간대">🌅 아침</span>
@@ -794,7 +796,7 @@
         <div class="vn-controls">
           <button class="vn-ctrl" id="btnAuto">AUTO</button>
           <button class="vn-ctrl" id="btnSkip">SKIP</button>
-          <button class="vn-ctrl" id="btnLog">LOG</button>
+          <button class="vn-ctrl" id="btnLog" aria-keyshortcuts="L">LOG</button>
           <button class="vn-ctrl" id="btnHide">HIDE</button>
           <button class="vn-ctrl vn-ctrl-jump" id="btnJumpChoice" type="button" title="현재 장면의 대사를 빠르게 넘겨 다음 선택지·관찰 단서·엔딩 직전에서 멈춰요 (다시 누르면 중지)" aria-pressed="false" hidden>⏭ 선택지</button>
           <button class="vn-ctrl" id="btnMap" hidden>🗺 챕터 맵</button>
@@ -1250,6 +1252,8 @@
           <div class="map-head-txt">
             <div class="note-title-row">
               <strong id="vnNoteTitle">📓 관찰 노트</strong>
+              <!-- v2.41 — 「7일 카운트다운 헤더」: 현재 장에서 파생한 남은 날 배지(D-6 ~ D-DAY · 순수 조회 · 스포일러 0) -->
+              <span class="note-day-badge" id="vnNoteDayBadge" title="7일 카운트다운" hidden>Day 1/7 · D-6</span>
               <span class="note-complete-badge" id="vnNoteCompleteBadge" hidden>🏅 관찰 완독 · 히든 대사 해금</span>
             </div>
             <span class="map-sub" id="vnNoteSub"></span>
@@ -1356,7 +1360,7 @@
     } catch (e) {}
   })();
 </script>
-<script type="module" src="js/audio.js?v=v2_40"></script>
-<script type="module" src="js/app.js?v=v2_40"></script>
+<script type="module" src="js/audio.js?v=v2_41"></script>
+<script type="module" src="js/app.js?v=v2_41"></script>
 </body>
 </html>
